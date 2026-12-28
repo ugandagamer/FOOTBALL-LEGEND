@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
@@ -28,6 +29,7 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
     private var selectedDef: TournamentDef? = null
     private var state: TournamentState? = null
     private var detailMatch: BracketMatch? = null
+    private var backMode = 2
 
     private var downX = 0f
     private var downY = 0f
@@ -53,24 +55,13 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
     }
 
     override fun show() {
-    game.lastResult?.let { result ->
-        val t = game.currentTournament
-        if (t != null) {
-            val pm = t.bracket[t.currentRound][t.playerMatchIndex]
-            val playerIsHome = pm.home == t.playerTeam
-            if (playerIsHome) {
-                pm.homeScore = result.homeScore
-                pm.awayScore = result.awayScore
-            } else {
-                pm.homeScore = result.awayScore
-                pm.awayScore = result.homeScore
-            }
-            pm.played = true
-            t.needsAdvance = true
+        game.lastResult?.let { result ->
+            val t = game.currentTournament
+            if (t != null) applyLastResult(t, result)
+            game.lastResult = null
         }
-        game.lastResult = null
-    }
-    val t = game.currentTournament
+
+        val t = game.currentTournament
         if (t != null) {
             state = t
             if (t.needsAdvance) {
@@ -88,19 +79,25 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             mode = 0
             state = null
         }
+
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
                 downX = tmp.x; downY = tmp.y; touchMoved = false
                 downAction = null
+
                 if (mode == 4) {
                     if (detailCloseRect.contains(tmp.x, tmp.y)) { downAction = { mode = backMode }; return true }
                     return true
                 }
                 if (backRect.contains(tmp.x, tmp.y)) { downAction = { handleBack() }; return true }
-                if (playRect.contains(tmp.x, tmp.y)) { downAction = { playMatch() }; return true }
-                if (exitRect.contains(tmp.x, tmp.y)) { downAction = { exitTournament() }; return true }
-                // Match detail tap
+                if (mode == 3) {
+                    if (playRect.contains(tmp.x, tmp.y)) { downAction = { playMatch() }; return true }
+                } else if (mode == 2) {
+                    if (playRect.contains(tmp.x, tmp.y)) { downAction = { playMatch() }; return true }
+                    if (exitRect.contains(tmp.x, tmp.y)) { downAction = { exitTournament() }; return true }
+                }
+
                 playedMatchRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                     val m = it.second
                     downAction = {
@@ -110,9 +107,9 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                     }
                     return true
                 }
+
                 itemRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let { hit ->
-                    val item: Any = hit.second
-                    when (item) {
+                    when (val item = hit.second) {
                         is TournamentDef -> downAction = { selectedDef = item; mode = 1 }
                         is Team -> downAction = { startTournament(item) }
                         else -> {}
@@ -121,11 +118,13 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                 }
                 return true
             }
+
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
                 if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) touchMoved = true
                 return true
             }
+
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 if (!touchMoved) downAction?.invoke()
                 downAction = null
@@ -134,7 +133,37 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    private var backMode = 2
+    private fun applyLastResult(t: TournamentState, result: MatchResult) {
+        if (t.stage == TournamentStage.GROUP) {
+            val idx = t.playerMatchIndices?.getOrNull(t.currentGroupRound) ?: return
+            val pm = t.groupMatches?.getOrNull(idx) ?: return
+            recordResult(pm, result, pm.home == t.playerTeam)
+            t.needsAdvance = true
+        } else {
+            val pm = t.bracket.getOrNull(t.currentRound)?.getOrNull(t.playerMatchIndex) ?: return
+            recordResult(pm, result, pm.home == t.playerTeam)
+            t.needsAdvance = true
+        }
+    }
+
+    private fun recordResult(pm: BracketMatch, result: MatchResult, playerIsHome: Boolean) {
+        if (playerIsHome) {
+            pm.homeScore = result.homeScore
+            pm.awayScore = result.awayScore
+        } else {
+            pm.homeScore = result.awayScore
+            pm.awayScore = result.homeScore
+        }
+        pm.homeScorers.clear()
+        pm.awayScorers.clear()
+        for (g in result.goals) {
+            val isPlayerGoal = g.team == 0
+            val goesHome = if (playerIsHome) isPlayerGoal else !isPlayerGoal
+            val scorer = MatchScorer(g.minute, g.scorer)
+            if (goesHome) pm.homeScorers.add(scorer) else pm.awayScorers.add(scorer)
+        }
+        pm.played = true
+    }
 
     private fun handleBack() {
         when (mode) {
@@ -170,7 +199,8 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             if (m.home == picked || m.away == picked) { pmIdx = i; break }
         }
         val t = TournamentState(
-            name = def.name, playerTeam = picked,
+            name = def.name,
+            playerTeam = picked,
             format = TournamentFormat.KNOCKOUT,
             bracket = bracket,
             playerMatchIndex = pmIdx,
@@ -188,13 +218,10 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         groupA.addAll(others.take(3))
         val groupB = mutableListOf<Team>()
         groupB.addAll(others.drop(3).take(4))
-        // Group round-robin matches for 4 teams: 6 matches per group
-        // Rounds:
-        // R1: A1-A2, A3-A4
-        // R2: A1-A3, A2-A4
-        // R3: A1-A4, A2-A3
+
         val groupMatches = mutableListOf<BracketMatch>()
         val playerIdx = mutableListOf<Int>()
+
         for (g in listOf(groupA, groupB)) {
             val r1a = BracketMatch(g[0], g[1])
             val r1b = BracketMatch(g[2], g[3])
@@ -206,19 +233,21 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             groupMatches.add(r1a); groupMatches.add(r1b)
             groupMatches.add(r2a); groupMatches.add(r2b)
             groupMatches.add(r3a); groupMatches.add(r3b)
+
             if (g[0] == picked || g[1] == picked || g[2] == picked || g[3] == picked) {
-                // Player is in this group — the player always plays match[round] where playerMatchIndices[r] is the index
-                // Player plays r1a (offset+0), r2a (offset+2), r3a (offset+4) since they're g[0]
                 playerIdx.add(offset + 0)
                 playerIdx.add(offset + 2)
                 playerIdx.add(offset + 4)
             }
         }
+
         val t = TournamentState(
-            name = def.name, playerTeam = picked,
+            name = def.name,
+            playerTeam = picked,
             format = TournamentFormat.GROUP_KNOCKOUT,
             bracket = mutableListOf(),
-            groupA = groupA, groupB = groupB,
+            groupA = groupA,
+            groupB = groupB,
             groupMatches = groupMatches,
             playerMatchIndices = playerIdx,
             currentGroupRound = 0,
@@ -233,14 +262,14 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
     private fun simulateOtherGroupMatches(t: TournamentState) {
         val gm = t.groupMatches ?: return
         val pIdx = t.playerMatchIndices ?: return
-        // Simulate all matches that don't involve the player and aren't played
         for (i in gm.indices) {
             val m = gm[i]
             if (m.played) continue
-            val isPlayerMatch = i in pIdx
-            if (isPlayerMatch) continue
+            if (i in pIdx) continue
             val (hg, ag) = simulateMatch(m.home, m.away)
-            m.homeScore = hg; m.awayScore = ag; m.played = true
+            m.homeScore = hg
+            m.awayScore = ag
+            m.played = true
         }
     }
 
@@ -249,6 +278,7 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         val matches = mutableListOf<BracketMatch>()
         for (i in ordered.indices step 2) matches.add(BracketMatch(ordered[i], ordered[i + 1]))
         bracket.add(matches)
+
         var count = matches.size / 2
         val placeholder = ordered.first()
         while (count >= 1) {
@@ -267,7 +297,9 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             val m = r[i]
             if (m.played) continue
             val (hg, ag) = simulateMatch(m.home, m.away)
-            m.homeScore = hg; m.awayScore = ag; m.played = true
+            m.homeScore = hg
+            m.awayScore = ag
+            m.played = true
         }
     }
 
@@ -292,20 +324,27 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         for (m in gm) {
             if (!m.played) continue
             val homeIsA = groupA.any { it == m.home }
-            val homeIsB = groupB.any { it == m.home }
             val homeEntry = if (homeIsA) tableA.firstOrNull { it.team == m.home } else tableB.firstOrNull { it.team == m.home }
             val awayEntry = if (homeIsA) tableA.firstOrNull { it.team == m.away } else tableB.firstOrNull { it.team == m.away }
             if (homeEntry == null || awayEntry == null) continue
             homeEntry.played++; awayEntry.played++
             homeEntry.gf += m.homeScore; homeEntry.ga += m.awayScore
             awayEntry.gf += m.awayScore; awayEntry.ga += m.homeScore
-            if (m.homeScore > m.awayScore) { homeEntry.won++; awayEntry.lost++ }
-            else if (m.awayScore > m.homeScore) { awayEntry.won++; homeEntry.lost++ }
-            else { homeEntry.drawn++; awayEntry.drawn++ }
+            if (m.homeScore > m.awayScore) {
+                homeEntry.won++; awayEntry.lost++
+            } else if (m.awayScore > m.homeScore) {
+                awayEntry.won++; homeEntry.lost++
+            } else {
+                homeEntry.drawn++; awayEntry.drawn++
+            }
         }
 
         val sort = { list: List<GroupEntry> ->
-            list.sortedWith(compareByDescending<GroupEntry> { it.points }.thenByDescending { it.gd }.thenByDescending { it.gf })
+            list.sortedWith(
+                compareByDescending<GroupEntry> { it.points }
+                    .thenByDescending { it.gd }
+                    .thenByDescending { it.gf }
+            )
         }
         return sort(tableA) to sort(tableB)
     }
@@ -317,52 +356,59 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                 simulateOtherGroupMatches(t)
                 return
             }
-            // Group stage done — compute standings and advance if player is top 2
             val (tableA, tableB) = computeGroupTables(t)
             val playerGroupA = tableA.any { it.team == t.playerTeam }
             val playerTable = if (playerGroupA) tableA else tableB
             val playerRank = playerTable.indexOfFirst { it.team == t.playerTeam } + 1
             if (playerRank == 0 || playerRank > 2) {
-                t.finished = true; t.playerWon = false; t.stage = TournamentStage.FINISHED
+                t.finished = true
+                t.playerWon = false
+                t.stage = TournamentStage.FINISHED
                 return
             }
-            // Build semis: A1 vs B2, B1 vs A2
+
             val semi1 = BracketMatch(tableA[0].team, tableB[1].team)
             val semi2 = BracketMatch(tableB[0].team, tableA[1].team)
             t.bracket.clear()
             t.bracket.add(mutableListOf(semi1, semi2))
-            t.bracket.add(mutableListOf(BracketMatch(tableA[0].team, tableB[0].team))) // placeholder final
+            t.bracket.add(mutableListOf(BracketMatch(tableA[0].team, tableB[0].team)))
             t.currentRound = 0
             t.stage = TournamentStage.KNOCKOUT
-            // Find player's semi
+
             var pmIdx = -1
             for (i in 0..1) {
                 val m = t.bracket[0][i]
                 if (m.home == t.playerTeam || m.away == t.playerTeam) { pmIdx = i; break }
             }
             t.playerMatchIndex = pmIdx
-            // Simulate other semi
             val other = 1 - pmIdx
             if (other in 0..1) {
                 val m = t.bracket[0][other]
                 val (hg, ag) = simulateMatch(m.home, m.away)
-                m.homeScore = hg; m.awayScore = ag; m.played = true
+                m.homeScore = hg
+                m.awayScore = ag
+                m.played = true
             }
             return
         }
-        // Knockout
+
         val pm = t.bracket[t.currentRound][t.playerMatchIndex]
         val playerIsHome = pm.home == t.playerTeam
         val pScore = if (playerIsHome) pm.homeScore else pm.awayScore
         val oScore = if (playerIsHome) pm.awayScore else pm.homeScore
         if (pScore <= oScore) {
-            t.finished = true; t.playerWon = false; t.stage = TournamentStage.FINISHED
+            t.finished = true
+            t.playerWon = false
+            t.stage = TournamentStage.FINISHED
             return
         }
         if (t.currentRound >= t.bracket.size - 1) {
-            t.finished = true; t.playerWon = true; t.stage = TournamentStage.FINISHED
+            t.finished = true
+            t.playerWon = true
+            t.stage = TournamentStage.FINISHED
             return
         }
+
         simulateOtherMatchesRound(t, t.currentRound)
         t.currentRound++
         val prevRound = t.bracket[t.currentRound - 1]
@@ -372,33 +418,37 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             val w2 = prevRound.getOrNull(i * 2 + 1)?.winner
             if (w1 != null && w2 != null) nextRound[i] = BracketMatch(w1, w2)
         }
+
         var pmIdx = -1
         for (i in nextRound.indices) {
             val m = nextRound[i]
             if (m.home == t.playerTeam || m.away == t.playerTeam) { pmIdx = i; break }
         }
         t.playerMatchIndex = pmIdx
-        if (pmIdx < 0) { t.finished = true; t.playerWon = false; t.stage = TournamentStage.FINISHED }
-        else simulateOtherMatchesRound(t, t.currentRound)
+        if (pmIdx < 0) {
+            t.finished = true
+            t.playerWon = false
+            t.stage = TournamentStage.FINISHED
+        } else {
+            simulateOtherMatchesRound(t, t.currentRound)
+        }
     }
 
     private fun playMatch() {
-    val t = state ?: return
-    val pm = t.bracket[t.currentRound][t.playerMatchIndex]
-    game.playerTeam = t.playerTeam
-    game.opponentTeam = if (pm.home == t.playerTeam) pm.away else pm.home
-    game.playerFormation = game.playerFormation ?: Db.formations.first()
-    game.currentTournament = t
-    game.matchContext = MatchContext.TOURNAMENT
-    game.setScreen(MatchScreen(game))
-    } else {
-            val pm = t.bracket[t.currentRound][t.playerMatchIndex]
-            game.playerTeam = t.playerTeam
-            game.opponentTeam = if (pm.home == t.playerTeam) pm.away else pm.home
-            game.playerFormation = game.playerFormation ?: Db.formations.first()
-            game.currentTournament = t
-            game.setScreen(MatchScreen(game))
+        val t = state ?: return
+        val pm: BracketMatch = if (t.stage == TournamentStage.GROUP) {
+            val idx = t.playerMatchIndices?.getOrNull(t.currentGroupRound) ?: return
+            t.groupMatches?.getOrNull(idx) ?: return
+        } else {
+            t.bracket.getOrNull(t.currentRound)?.getOrNull(t.playerMatchIndex) ?: return
         }
+
+        game.playerTeam = t.playerTeam
+        game.opponentTeam = if (pm.home == t.playerTeam) pm.away else pm.home
+        game.playerFormation = game.playerFormation ?: Db.formations.first()
+        game.currentTournament = t
+        game.matchContext = MatchContext.TOURNAMENT
+        game.setScreen(MatchScreen(game))
     }
 
     override fun render(delta: Float) {
@@ -442,14 +492,23 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         }
         layout.setText(game.font, title)
         game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h - headerH / 2f + layout.height / 2f)
+
         if (mode != 4) {
             game.font.data.setScale(1.4f)
             layout.setText(game.font, "<")
-            game.font.draw(game.batch, layout, backRect.x + backRect.width / 2f - layout.width / 2f, backRect.y + backRect.height / 2f + layout.height / 2f)
+            game.font.draw(
+                game.batch, layout,
+                backRect.x + backRect.width / 2f - layout.width / 2f,
+                backRect.y + backRect.height / 2f + layout.height / 2f
+            )
         }
         game.batch.end()
 
-        itemRects.clear(); playedMatchRects.clear()
+        itemRects.clear()
+        playedMatchRects.clear()
+        playRect.set(0f, 0f, 0f, 0f)
+        exitRect.set(0f, 0f, 0f, 0f)
+
         when (mode) {
             0 -> renderList(proj, w, h, headerH)
             1 -> renderTeamPick(proj, w, h, headerH)
@@ -459,14 +518,16 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    private fun renderList(proj: com.badlogic.gdx.math.Matrix4, w: Float, h: Float, headerH: Float) {
+    private fun renderList(proj: Matrix4, w: Float, h: Float, headerH: Float) {
         val margin = 60f
         val cardH = 90f
         val gap = 14f
         var y = h - headerH - 30f - cardH
-        tournamentDefs.forEachIndexed { _, def ->
+
+        tournamentDefs.forEach { def ->
             val rect = Rectangle(margin, y, w - margin * 2, cardH)
             itemRects.add(rect to def)
+
             game.shapes.projectionMatrix = proj
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(0.12f, 0.16f, 0.22f, 1f)
@@ -481,17 +542,19 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             game.font.data.setScale(1.6f)
             layout.setText(game.font, def.name)
             game.font.draw(game.batch, layout, rect.x + 30f, rect.y + rect.height - 30f)
+
             game.font.color = Color(0.7f, 0.85f, 0.95f, 1f)
             game.font.data.setScale(1f)
             val sub = if (def.hasGroupStage) "8 teams · group stage + knockout" else "${def.teamCount} teams · knockout bracket"
             layout.setText(game.font, sub)
             game.font.draw(game.batch, layout, rect.x + 30f, rect.y + 28f)
             game.batch.end()
+
             y -= cardH + gap
         }
     }
 
-    private fun renderTeamPick(proj: com.badlogic.gdx.math.Matrix4, w: Float, h: Float, headerH: Float) {
+    private fun renderTeamPick(proj: Matrix4, w: Float, h: Float, headerH: Float) {
         val def = selectedDef ?: return
         val cols = 2
         val margin = 60f
@@ -521,6 +584,7 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             game.font.data.setScale(1.2f)
             layout.setText(game.font, Ui.fit(game.font, team.name, tileW - 110f))
             game.font.draw(game.batch, layout, x + 22f, y + tileH - 30f)
+
             game.font.color = Color(0.7f, 0.85f, 0.95f, 1f)
             game.font.data.setScale(0.9f)
             layout.setText(game.font, "OVR ${team.overall}")
@@ -529,20 +593,18 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    private fun renderGroupStage(proj: com.badlogic.gdx.math.Matrix4, w: Float, h: Float, headerH: Float) {
+    private fun renderGroupStage(proj: Matrix4, w: Float, h: Float, headerH: Float) {
         val t = state ?: return
         val (tableA, tableB) = computeGroupTables(t)
         val margin = 60f
         val leftW = w / 2f - margin - 20f
 
-        // Group A
         renderGroupTable(proj, tableA, margin, h - headerH - 40f, leftW, "GROUP A", t.playerTeam)
-        // Group B
         renderGroupTable(proj, tableB, w / 2f + 20f, h - headerH - 40f, leftW, "GROUP B", t.playerTeam)
 
-        // Current match
         val idx = t.playerMatchIndices?.getOrNull(t.currentGroupRound) ?: return
-        val m = t.groupMatches!![idx]
+        val m = t.groupMatches?.getOrNull(idx) ?: return
+
         val playY = 160f
         game.batch.projectionMatrix = proj
         game.batch.begin()
@@ -550,6 +612,7 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         game.font.data.setScale(1.4f)
         layout.setText(game.font, "YOUR MATCH — ROUND ${t.currentGroupRound + 1}")
         game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, playY + 90f)
+
         game.font.data.setScale(1.6f)
         layout.setText(game.font, "${m.home.name}  vs  ${m.away.name}")
         game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, playY + 50f)
@@ -558,13 +621,23 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         playRect.set(w / 2f - 150f, playY - 10f, 300f, 50f)
         game.batch.projectionMatrix = proj
         game.batch.begin()
-        Ui.button(game.batch, game.shapes, game.font, layout, "PLAY MATCH",
+        Ui.button(
+            game.batch, game.shapes, game.font, layout, "PLAY MATCH",
             playRect.x, playRect.y, playRect.width, playRect.height,
-            Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE)
+            Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE
+        )
         game.batch.end()
     }
 
-    private fun renderGroupTable(proj: com.badlogic.gdx.math.Matrix4, table: List<GroupEntry>, x: Float, top: Float, width: Float, title: String, playerTeam: Team) {
+    private fun renderGroupTable(
+        proj: Matrix4,
+        table: List<GroupEntry>,
+        x: Float,
+        top: Float,
+        width: Float,
+        title: String,
+        playerTeam: Team
+    ) {
         game.batch.projectionMatrix = proj
         game.batch.begin()
         game.font.color = Color(0.9f, 0.7f, 0.1f, 1f)
@@ -575,12 +648,13 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
 
         val rowH = 46f
         var y = top - 20f
-        // Header
+
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(0.15f, 0.2f, 0.28f, 1f)
         game.shapes.rect(x, y - rowH, width, rowH)
         game.shapes.end()
+
         game.batch.projectionMatrix = proj
         game.batch.begin()
         game.font.color = Color(0.7f, 0.8f, 0.9f, 1f)
@@ -590,10 +664,12 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         layout.setText(game.font, "P W D L  GD  Pts")
         game.font.draw(game.batch, layout, x + width - layout.width - 8f, y - rowH / 2f - 6f)
         game.batch.end()
+
         y -= rowH + 4f
 
         table.forEachIndexed { i, entry ->
             val isPlayer = entry.team == playerTeam
+
             game.shapes.projectionMatrix = proj
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(if (isPlayer) Color(0.2f, 0.4f, 0.7f, 1f) else Color(0.08f, 0.12f, 0.18f, 1f))
@@ -606,20 +682,23 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             game.font.data.setScale(1f)
             layout.setText(game.font, "${i + 1}. ${Ui.fit(game.font, entry.team.name, width - 260f)}")
             game.font.draw(game.batch, layout, x + 8f, y - rowH / 2f - 6f)
+
             val stats = "${entry.played} ${entry.won} ${entry.drawn} ${entry.lost}  ${entry.gd}  ${entry.points}"
             layout.setText(game.font, stats)
             game.font.draw(game.batch, layout, x + width - layout.width - 8f, y - rowH / 2f - 6f)
             game.batch.end()
+
             y -= rowH + 4f
         }
     }
 
-    private fun renderBracket(proj: com.badlogic.gdx.math.Matrix4, w: Float, h: Float, headerH: Float) {
+    private fun renderBracket(proj: Matrix4, w: Float, h: Float, headerH: Float) {
         val t = state ?: return
         val margin = 60f
         val cardH = 70f
         val gap = 10f
         val round = t.bracket[t.currentRound]
+
         val roundName = when (t.bracket.size - t.currentRound) {
             4 -> "ROUND OF 16"
             3 -> "QUARTER-FINALS"
@@ -627,6 +706,7 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             1 -> "FINAL"
             else -> "ROUND ${t.currentRound + 1}"
         }
+
         game.batch.projectionMatrix = proj
         game.batch.begin()
         game.font.color = Color(0.9f, 0.7f, 0.1f, 1f)
@@ -637,11 +717,14 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
 
         var y = h - headerH - 70f - cardH
         var playerMatchPlayed = false
+
         round.forEachIndexed { i, m ->
             val isPlayerMatch = i == t.playerMatchIndex
             if (isPlayerMatch && m.played) playerMatchPlayed = true
+
             val rect = Rectangle(margin, y, w - margin * 2, cardH)
             if (m.played) playedMatchRects.add(rect to m)
+
             game.shapes.projectionMatrix = proj
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(if (isPlayerMatch) Color(0.2f, 0.4f, 0.7f, 1f) else Color(0.12f, 0.16f, 0.22f, 1f))
@@ -652,12 +735,15 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             game.batch.begin()
             game.font.color = Color.WHITE
             game.font.data.setScale(1.3f)
+
             val homeName = Ui.fit(game.font, m.home.name, (w - margin * 2 - 200f) / 2f)
             layout.setText(game.font, homeName)
             game.font.draw(game.batch, layout, margin + 20f, y + cardH / 2f + layout.height / 2f)
+
             val awayName = Ui.fit(game.font, m.away.name, (w - margin * 2 - 200f) / 2f)
             layout.setText(game.font, awayName)
             game.font.draw(game.batch, layout, w - margin - 20f - layout.width, y + cardH / 2f + layout.height / 2f)
+
             val scoreText = if (m.played) "${m.homeScore} - ${m.awayScore}" else "VS"
             game.font.color = Color(0.9f, 0.7f, 0.1f, 1f)
             layout.setText(game.font, scoreText)
@@ -668,26 +754,33 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                 playRect.set(w / 2f - 150f, y - 80f, 300f, 60f)
                 game.batch.projectionMatrix = proj
                 game.batch.begin()
-                Ui.button(game.batch, game.shapes, game.font, layout, "PLAY MATCH",
+                Ui.button(
+                    game.batch, game.shapes, game.font, layout, "PLAY MATCH",
                     playRect.x, playRect.y, playRect.width, playRect.height,
-                    Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE)
+                    Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE
+                )
                 game.batch.end()
             }
+
             y -= cardH + gap
         }
+
         if (playerMatchPlayed) playRect.set(0f, 0f, 0f, 0f)
 
         exitRect.set(margin, 30f, 240f, 60f)
         game.batch.projectionMatrix = proj
         game.batch.begin()
-        Ui.button(game.batch, game.shapes, game.font, layout, "EXIT TOURNAMENT",
+        Ui.button(
+            game.batch, game.shapes, game.font, layout, "EXIT TOURNAMENT",
             exitRect.x, exitRect.y, exitRect.width, exitRect.height,
-            Color(0.5f, 0.15f, 0.15f, 1f), Color.WHITE)
+            Color(0.5f, 0.15f, 0.15f, 1f), Color.WHITE
+        )
         game.batch.end()
     }
 
-    private fun renderDetail(proj: com.badlogic.gdx.math.Matrix4, w: Float, h: Float) {
+    private fun renderDetail(proj: Matrix4, w: Float, h: Float) {
         val m = detailMatch ?: return
+
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
@@ -698,10 +791,12 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
 
         game.font.data.setScale(1.4f)
         var y = h - 220f
+
         game.font.color = Color(0.9f, 0.9f, 0.5f, 1f)
         layout.setText(game.font, "${m.home.name} scorers:")
         game.font.draw(game.batch, layout, 100f, y)
         y -= 34f
+
         game.font.color = Color.WHITE
         if (m.homeScorers.isEmpty()) {
             layout.setText(game.font, "  none")
@@ -720,6 +815,7 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         layout.setText(game.font, "${m.away.name} scorers:")
         game.font.draw(game.batch, layout, 100f, y)
         y -= 34f
+
         game.font.color = Color.WHITE
         if (m.awayScorers.isEmpty()) {
             layout.setText(game.font, "  none")
@@ -734,9 +830,11 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
 
         detailCloseRect.set(w / 2f - 150f, 40f, 300f, 60f)
         game.font.data.setScale(1.4f)
-        Ui.button(game.batch, game.shapes, game.font, layout, "CLOSE",
+        Ui.button(
+            game.batch, game.shapes, game.font, layout, "CLOSE",
             detailCloseRect.x, detailCloseRect.y, detailCloseRect.width, detailCloseRect.height,
-            Color(0.3f, 0.3f, 0.4f, 1f), Color.WHITE)
+            Color(0.3f, 0.3f, 0.4f, 1f), Color.WHITE
+        )
         game.batch.end()
     }
 
