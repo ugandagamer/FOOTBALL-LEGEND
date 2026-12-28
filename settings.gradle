@@ -1,0 +1,2 @@
+rootProject.name = 'UDL'
+include 'core', 'android'
