@@ -5,14 +5,25 @@ import com.badlogic.gdx.InputAdapter
 import com.badlogic.gdx.Screen
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
+import com.badlogic.gdx.graphics.PerspectiveCamera
+import com.badlogic.gdx.graphics.VertexAttributes.Usage
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
+import com.badlogic.gdx.graphics.g3d.Environment
+import com.badlogic.gdx.graphics.g3d.Material
+import com.badlogic.gdx.graphics.g3d.Model
+import com.badlogic.gdx.graphics.g3d.ModelBatch
+import com.badlogic.gdx.graphics.g3d.ModelInstance
+import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute
+import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute
+import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight
+import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import java.util.Locale
-import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -31,14 +42,392 @@ class Entity(
     val isGK: Boolean = role == "GK"
     val radius: Float = if (isGK) 26f else 22f
     var animPhase: Float = (number * 1.7f)
+    var moveBlend: Float = 0f
+    var modelInstance: ModelInstance? = null
+    var shadowInstance: ModelInstance? = null
+}
+
+/** Shared 3D resources: built once, reused across matches. */
+object Match3D {
+    lateinit var modelBatch: ModelBatch
+    lateinit var environment: Environment
+    lateinit var pitchModel: Model
+    lateinit var stadiumModel: Model
+    lateinit var playerModel: Model
+    lateinit var ballModel: Model
+    lateinit var shadowModel: Model
+    lateinit var pointerModel: Model
+    var initialized = false
+
+    fun ensureInit() {
+        if (initialized) return
+        initialized = true
+
+        modelBatch = ModelBatch()
+        environment = Environment()
+        environment.set(ColorAttribute.createAmbient(Color(0.42f, 0.42f, 0.42f, 1f)))
+        val sun = DirectionalLight()
+        sun.set(Color(1f, 1f, 1f, 1f))
+        sun.direction.set(-0.45f, -1f, -0.55f).nor()
+        environment.add(sun)
+
+        pitchModel = buildPitchModel()
+        stadiumModel = buildStadiumModel()
+        playerModel = buildPlayerModel()
+        ballModel = buildBallModel()
+        shadowModel = buildShadowModel()
+        pointerModel = buildPointerModel()
+    }
+
+    private const val ATTRS = Usage.Position or Usage.Normal
+
+    private fun buildPitchModel(): Model {
+        val matGrassDark = Material("grass_dark", ColorAttribute.createDiffuse(Color(0.07f, 0.30f, 0.09f, 1f)))
+        val matGrassLight = Material("grass_light", ColorAttribute.createDiffuse(Color(0.14f, 0.46f, 0.16f, 1f)))
+        val matGrassMid = Material("grass_mid", ColorAttribute.createDiffuse(Color(0.11f, 0.39f, 0.13f, 1f)))
+        val matLine = Material("line", ColorAttribute.createDiffuse(Color(0.95f, 0.97f, 0.95f, 1f)))
+        val matGoal = Material("goal", ColorAttribute.createDiffuse(Color.WHITE))
+        val matNet = Material("net", ColorAttribute.createDiffuse(Color.WHITE), BlendingAttribute(0.35f))
+
+        val mb = ModelBuilder()
+        mb.begin()
+
+        // Base grass
+        val baseNode = mb.node("base")
+        baseNode.translation.set(0f, -0.10f, 0f)
+        val basePb = mb.part("base_part", GL20.GL_TRIANGLES, ATTRS, matGrassDark)
+        basePb.box(105f, 0.20f, 68f)
+
+        // Stripes
+        val stripes = 14
+        val sw = 105f / stripes
+        for (i in 0 until stripes) {
+            val cx = -52.5f + sw * i + sw / 2f
+            val mat = if (i % 2 == 0) matGrassLight else matGrassMid
+            val n = mb.node("stripe_$i")
+            n.translation.set(cx, 0.02f, 0f)
+            val pb = mb.part("stripe_part_$i", GL20.GL_TRIANGLES, ATTRS, mat)
+            pb.box(sw, 0.04f, 68f)
+        }
+
+        // Lines (all white parts in one mesh part)
+        val linesNode = mb.node("lines")
+        linesNode.translation.set(0f, 0f, 0f)
+        val lb = mb.part("lines_part", GL20.GL_TRIANGLES, ATTRS, matLine)
+
+        fun lineBox(w: Float, h: Float, d: Float, x: Float, y: Float, z: Float) {
+            lb.setVertexTransform(Matrix4().translate(x, y, z))
+            lb.box(w, h, d)
+        }
+
+        // Boundary
+        lineBox(105f, 0.04f, 0.18f, 0f, 0.05f, -34f)
+        lineBox(105f, 0.04f, 0.18f, 0f, 0.05f, 34f)
+        lineBox(0.18f, 0.04f, 68f, -52.5f, 0.05f, 0f)
+        lineBox(0.18f, 0.04f, 68f, 52.5f, 0.05f, 0f)
+        // Halfway
+        lineBox(0.18f, 0.04f, 68f, 0f, 0.05f, 0f)
+        // Center circle
+        val circleR = 9.15f
+        val segs = 40
+        for (i in 0 until segs) {
+            val a = i * (MathUtils.PI2 / segs)
+            val px = cos(a) * circleR
+            val pz = sin(a) * circleR
+            val deg = a * MathUtils.radiansToDegrees + 90f
+            lb.setVertexTransform(Matrix4().translate(px, 0.05f, pz).rotate(Vector3.Y, deg))
+            lb.box(1.55f, 0.04f, 0.18f)
+        }
+        // Center spot
+        lineBox(0.55f, 0.04f, 0.55f, 0f, 0.05f, 0f)
+
+        // Penalty boxes
+        val penW = 16.5f
+        val penH = 40.3f
+        for (side in listOf(-1f, 1f)) {
+            val goalLineX = side * 52.5f
+            val frontX = side * (52.5f - penW)
+            lineBox(0.18f, 0.04f, penH, frontX, 0.05f, 0f)
+            val midX = (goalLineX + frontX) / 2f
+            lineBox(penW, 0.04f, 0.18f, midX, 0.05f, -penH / 2f)
+            lineBox(penW, 0.04f, 0.18f, midX, 0.05f, penH / 2f)
+            lineBox(0.45f, 0.04f, 0.45f, side * (52.5f - 11f), 0.05f, 0f)
+        }
+
+        // Goal areas
+        val gaW = 5.5f
+        val gaH = 18.32f
+        for (side in listOf(-1f, 1f)) {
+            val goalLineX = side * 52.5f
+            val frontX = side * (52.5f - gaW)
+            lineBox(0.18f, 0.04f, gaH, frontX, 0.05f, 0f)
+            val midX = (goalLineX + frontX) / 2f
+            lineBox(gaW, 0.04f, 0.18f, midX, 0.05f, -gaH / 2f)
+            lineBox(gaW, 0.04f, 0.18f, midX, 0.05f, gaH / 2f)
+        }
+
+        // Goals frame
+        val goalsNode = mb.node("goals")
+        goalsNode.translation.set(0f, 0f, 0f)
+        val gb = mb.part("goal_frame_part", GL20.GL_TRIANGLES, ATTRS, matGoal)
+        val postH = 2.44f
+        val goalHalfW = 3.66f
+        for (side in listOf(-1f, 1f)) {
+            val gx = side * 52.5f
+            val backX = gx + side * 1.6f
+            gb.setVertexTransform(Matrix4().translate(gx, postH / 2f, -goalHalfW)); gb.box(0.14f, postH, 0.14f)
+            gb.setVertexTransform(Matrix4().translate(gx, postH / 2f, goalHalfW)); gb.box(0.14f, postH, 0.14f)
+            gb.setVertexTransform(Matrix4().translate(gx, postH, 0f)); gb.box(0.14f, 0.14f, goalHalfW * 2f)
+            gb.setVertexTransform(Matrix4().translate(backX, postH / 2f, -goalHalfW)); gb.box(0.10f, postH, 0.10f)
+            gb.setVertexTransform(Matrix4().translate(backX, postH / 2f, goalHalfW)); gb.box(0.10f, postH, 0.10f)
+            gb.setVertexTransform(Matrix4().translate(backX, 0.07f, 0f)); gb.box(0.10f, 0.10f, goalHalfW * 2f)
+        }
+
+        // Nets
+        val nb = mb.part("goal_net_part", GL20.GL_TRIANGLES, ATTRS, matNet)
+        for (side in listOf(-1f, 1f)) {
+            val gx = side * 52.5f
+            val backX = gx + side * 1.6f
+            val midX = (gx + backX) / 2f
+            nb.setVertexTransform(Matrix4().translate(backX, postH / 2f, 0f)); nb.box(0.04f, postH, goalHalfW * 2f)
+            nb.setVertexTransform(Matrix4().translate(midX, postH, 0f)); nb.box(1.6f, 0.04f, goalHalfW * 2f)
+            nb.setVertexTransform(Matrix4().translate(midX, postH / 2f, -goalHalfW)); nb.box(1.6f, postH, 0.04f)
+            nb.setVertexTransform(Matrix4().translate(midX, postH / 2f, goalHalfW)); nb.box(1.6f, postH, 0.04f)
+        }
+
+        return mb.end()
+    }
+
+    private fun buildStadiumModel(): Model {
+        val matStand = Material("stand", ColorAttribute.createDiffuse(Color(0.12f, 0.14f, 0.18f, 1f)))
+        val matRoof = Material("roof", ColorAttribute.createDiffuse(Color(0.05f, 0.06f, 0.09f, 1f)))
+        val matTunnel = Material("tunnel", ColorAttribute.createDiffuse(Color(0.02f, 0.02f, 0.03f, 1f)))
+        val crowdCols = listOf(
+            Color(0.85f, 0.20f, 0.20f, 1f), Color(0.90f, 0.85f, 0.75f, 1f),
+            Color(0.20f, 0.40f, 0.85f, 1f), Color(0.90f, 0.80f, 0.20f, 1f),
+            Color(0.20f, 0.70f, 0.30f, 1f), Color(0.25f, 0.25f, 0.30f, 1f)
+        )
+        val crowdMats = crowdCols.mapIndexed { i, c -> Material("crowd_$i", ColorAttribute.createDiffuse(c)) }
+
+        val mb = ModelBuilder()
+        mb.begin()
+
+        // Stands
+        val standsNode = mb.node("stands")
+        standsNode.translation.set(0f, 0f, 0f)
+        val sb = mb.part("stand_parts", GL20.GL_TRIANGLES, ATTRS, matStand)
+
+        val tierZ = listOf(-38f, -43f, -48f, -53f)
+        val tierY = listOf(2f, 4.5f, 7f, 9.5f)
+        for (i in tierZ.indices) {
+            sb.setVertexTransform(Matrix4().translate(0f, tierY[i] / 2f, tierZ[i]))
+            sb.box(130f, tierY[i], 5.0f)
+        }
+        // Back wall
+        sb.setVertexTransform(Matrix4().translate(0f, 8f, -58f)); sb.box(140f, 16f, 4f)
+        // Side walls behind goals
+        sb.setVertexTransform(Matrix4().translate(-62f, 6f, -10f)); sb.box(4f, 12f, 60f)
+        sb.setVertexTransform(Matrix4().translate(62f, 6f, -10f)); sb.box(4f, 12f, 60f)
+
+        // Tunnel
+        val tunnelNode = mb.node("tunnel_node")
+        tunnelNode.translation.set(0f, 0f, 0f)
+        val tb = mb.part("tunnel_part", GL20.GL_TRIANGLES, ATTRS, matTunnel)
+        tb.setVertexTransform(Matrix4().translate(0f, 3f, -36.8f)); tb.box(8f, 6f, 4f)
+
+        // Roof
+        val roofNode = mb.node("roof_node")
+        roofNode.translation.set(0f, 0f, 0f)
+        val rb = mb.part("roof_part", GL20.GL_TRIANGLES, ATTRS, matRoof)
+        rb.setVertexTransform(Matrix4().translate(0f, 15.5f, -48f)); rb.box(140f, 1.0f, 28f)
+
+        // Ad boards
+        val matAd1 = Material("ad1", ColorAttribute.createDiffuse(Color(0.92f, 0.94f, 0.96f, 1f)))
+        val matAd2 = Material("ad2", ColorAttribute.createDiffuse(Color(0.10f, 0.55f, 0.25f, 1f)))
+        val matAd3 = Material("ad3", ColorAttribute.createDiffuse(Color(0.12f, 0.35f, 0.75f, 1f)))
+        val adsNode = mb.node("ads")
+        adsNode.translation.set(0f, 0f, 0f)
+        val ad1b = mb.part("ad1_part", GL20.GL_TRIANGLES, ATTRS, matAd1)
+        ad1b.setVertexTransform(Matrix4().translate(0f, 0.75f, -35.2f)); ad1b.box(105f, 1.1f, 0.25f)
+        val ad2b = mb.part("ad2_part", GL20.GL_TRIANGLES, ATTRS, matAd2)
+        ad2b.setVertexTransform(Matrix4().translate(-26f, 0.78f, -35.05f)); ad2b.box(30f, 0.9f, 0.12f)
+        ad2b.setVertexTransform(Matrix4().translate(28f, 0.78f, -35.05f)); ad2b.box(28f, 0.9f, 0.12f)
+        val ad3b = mb.part("ad3_part", GL20.GL_TRIANGLES, ATTRS, matAd3)
+        ad3b.setVertexTransform(Matrix4().translate(0f, 0.78f, -35.05f)); ad3b.box(20f, 0.9f, 0.12f)
+
+        // Crowd
+        val crowdNode = mb.node("crowd")
+        crowdNode.translation.set(0f, 0f, 0f)
+        val crowdBuilders = crowdMats.map { mat ->
+            mb.part("crowd_${mat.id}", GL20.GL_TRIANGLES, ATTRS, mat)
+        }
+
+        var rnd = 12345
+        fun nextRand(): Int {
+            rnd = (rnd * 1103515245 + 12345) and 0x7fffffff
+            return rnd
+        }
+
+        for (t in tierZ.indices) {
+            val baseZ = tierZ[t]
+            val baseY = tierY[t] + 0.8f
+            for (row in 0 until 2) {
+                var x = -62f
+                while (x <= 62f) {
+                    val zJitter = ((nextRand() % 100) / 100f - 0.5f) * 1.6f
+                    val zPos = baseZ - 1.0f + row * 2.2f + zJitter
+                    val builder = crowdBuilders[nextRand() % crowdBuilders.size]
+                    builder.setVertexTransform(Matrix4().translate(x, baseY, zPos))
+                    builder.box(1.2f, 1.2f, 1.2f)
+                    x += 2.4f
+                }
+            }
+        }
+
+        return mb.end()
+    }
+
+    private fun buildPlayerModel(): Model {
+        val matJersey = Material("jersey", ColorAttribute.createDiffuse(Color.WHITE))
+        val matShorts = Material("shorts", ColorAttribute.createDiffuse(Color.WHITE))
+        val matSkin = Material("skin", ColorAttribute.createDiffuse(Color(0.78f, 0.58f, 0.42f, 1f)))
+        val matHair = Material("hair", ColorAttribute.createDiffuse(Color(0.08f, 0.05f, 0.03f, 1f)))
+        val matBoots = Material("boots", ColorAttribute.createDiffuse(Color(0.05f, 0.05f, 0.06f, 1f)))
+
+        val mb = ModelBuilder()
+        mb.begin()
+
+        // Torso
+        val torsoNode = mb.node("torso")
+        torsoNode.translation.set(0f, 1.32f, 0f)
+        val torsoPb = mb.part("torso_part", GL20.GL_TRIANGLES, ATTRS, matJersey)
+        torsoPb.box(0.56f, 0.68f, 0.34f)
+
+        // Shorts
+        val shortsNode = mb.node("shorts")
+        shortsNode.translation.set(0f, 0.92f, 0f)
+        val shortsPb = mb.part("shorts_part", GL20.GL_TRIANGLES, ATTRS, matShorts)
+        shortsPb.box(0.52f, 0.34f, 0.30f)
+
+        // Head
+        val headNode = mb.node("head")
+        headNode.translation.set(0f, 1.94f, 0f)
+        val headPb = mb.part("head_part", GL20.GL_TRIANGLES, ATTRS, matSkin)
+        headPb.sphere(0.30f, 0.32f, 0.30f, 14, 14)
+
+        // Hair
+        val hairNode = mb.node("hair")
+        hairNode.translation.set(0f, 2.08f, -0.03f)
+        val hairPb = mb.part("hair_part", GL20.GL_TRIANGLES, ATTRS, matHair)
+        hairPb.sphere(0.32f, 0.18f, 0.32f, 12, 10)
+
+        // Left leg (pivot at hip)
+        val lLegNode = mb.node("leftLeg")
+        lLegNode.translation.set(-0.16f, 0.86f, 0f)
+        val lLegPb = mb.part("leftLeg_part", GL20.GL_TRIANGLES, ATTRS, matSkin)
+        lLegPb.setVertexTransform(Matrix4().translate(0f, -0.41f, 0f))
+        lLegPb.box(0.15f, 0.82f, 0.18f)
+        val lBootPb = mb.part("leftBoot_part", GL20.GL_TRIANGLES, ATTRS, matBoots)
+        lBootPb.setVertexTransform(Matrix4().translate(0f, -0.86f, 0.07f))
+        lBootPb.box(0.18f, 0.14f, 0.30f)
+
+        // Right leg
+        val rLegNode = mb.node("rightLeg")
+        rLegNode.translation.set(0.16f, 0.86f, 0f)
+        val rLegPb = mb.part("rightLeg_part", GL20.GL_TRIANGLES, ATTRS, matSkin)
+        rLegPb.setVertexTransform(Matrix4().translate(0f, -0.41f, 0f))
+        rLegPb.box(0.15f, 0.82f, 0.18f)
+        val rBootPb = mb.part("rightBoot_part", GL20.GL_TRIANGLES, ATTRS, matBoots)
+        rBootPb.setVertexTransform(Matrix4().translate(0f, -0.86f, 0.07f))
+        rBootPb.box(0.18f, 0.14f, 0.30f)
+
+        // Left arm (pivot at shoulder)
+        val lArmNode = mb.node("leftArm")
+        lArmNode.translation.set(-0.38f, 1.58f, 0f)
+        val lArmPb = mb.part("leftArm_part", GL20.GL_TRIANGLES, ATTRS, matJersey)
+        lArmPb.setVertexTransform(Matrix4().translate(0f, -0.13f, 0f))
+        lArmPb.box(0.14f, 0.26f, 0.16f)
+        val lForePb = mb.part("leftForearm_part", GL20.GL_TRIANGLES, ATTRS, matSkin)
+        lForePb.setVertexTransform(Matrix4().translate(0f, -0.42f, 0f))
+        lForePb.box(0.12f, 0.30f, 0.14f)
+
+        // Right arm
+        val rArmNode = mb.node("rightArm")
+        rArmNode.translation.set(0.38f, 1.58f, 0f)
+        val rArmPb = mb.part("rightArm_part", GL20.GL_TRIANGLES, ATTRS, matJersey)
+        rArmPb.setVertexTransform(Matrix4().translate(0f, -0.13f, 0f))
+        rArmPb.box(0.14f, 0.26f, 0.16f)
+        val rForePb = mb.part("rightForearm_part", GL20.GL_TRIANGLES, ATTRS, matSkin)
+        rForePb.setVertexTransform(Matrix4().translate(0f, -0.42f, 0f))
+        rForePb.box(0.12f, 0.30f, 0.14f)
+
+        return mb.end()
+    }
+
+    private fun buildBallModel(): Model {
+        val matWhite = Material("ball_white", ColorAttribute.createDiffuse(Color.WHITE))
+        val matBlack = Material("ball_black", ColorAttribute.createDiffuse(Color(0.06f, 0.06f, 0.08f, 1f)))
+        val mb = ModelBuilder()
+        mb.begin()
+        val ballNode = mb.node("ball")
+        ballNode.translation.set(0f, 0f, 0f)
+        val whitePb = mb.part("ball_white_part", GL20.GL_TRIANGLES, ATTRS, matWhite)
+        whitePb.sphere(0.72f, 0.72f, 0.72f, 16, 16)
+        val blackPb = mb.part("ball_black_part", GL20.GL_TRIANGLES, ATTRS, matBlack)
+        val dirs = listOf(
+            Vector3(1f, 0f, 0f), Vector3(-1f, 0f, 0f),
+            Vector3(0f, 1f, 0f), Vector3(0f, -1f, 0f),
+            Vector3(0f, 0f, 1f), Vector3(0f, 0f, -1f)
+        )
+        for (d in dirs) {
+            blackPb.setVertexTransform(Matrix4().translate(d.x * 0.28f, d.y * 0.28f, d.z * 0.28f))
+            blackPb.box(0.16f, 0.16f, 0.16f)
+        }
+        return mb.end()
+    }
+
+    private fun buildShadowModel(): Model {
+        val mat = Material("shadow", ColorAttribute.createDiffuse(Color(0.03f, 0.15f, 0.05f, 1f)))
+        val mb = ModelBuilder()
+        mb.begin()
+        val node = mb.node("shadow")
+        node.translation.set(0f, 0f, 0f)
+        val pb = mb.part("shadow_part", GL20.GL_TRIANGLES, ATTRS, mat)
+        pb.sphere(1.5f, 0.04f, 1.5f, 16, 8)
+        return mb.end()
+    }
+
+    private fun buildPointerModel(): Model {
+        val mat = Material("pointer", ColorAttribute.createDiffuse(Color(0.15f, 0.90f, 0.35f, 1f)))
+        val mb = ModelBuilder()
+        mb.begin()
+        val node = mb.node("pointer")
+        node.translation.set(0f, 0f, 0f)
+        val pb = mb.part("pointer_part", GL20.GL_TRIANGLES, ATTRS, mat)
+        pb.sphere(0.45f, 0.55f, 0.45f, 12, 12)
+        return mb.end()
+    }
 }
 
 class MatchScreen(private val game: UdlGame) : Screen {
     private val viewport = ExtendViewport(1280f, 720f, game.camera)
     private val layout = GlyphLayout()
     private val tmp = Vector3()
+    private val p3 = Vector3()
 
-    // World physics field
+    private val cam3d = PerspectiveCamera(
+        48f,
+        Gdx.graphics.width.toFloat().coerceAtLeast(1280f),
+        Gdx.graphics.height.toFloat().coerceAtLeast(720f)
+    ).apply {
+        near = 0.5f
+        far = 260f
+        position.set(0f, 19f, 39f)
+        lookAt(0f, 1.8f, -4f)
+        update()
+    }
+
+    // 2D gameplay world (kept for physics & HUD)
     private var fieldLeft = 40f
     private var fieldRight = 1240f
     private var fieldBottom = 40f
@@ -49,14 +438,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var goalBottom = 260f
     private var fieldW = 1200f
     private var fieldH = 640f
-
-    // Perspective screen rect for pitch trapezoid
-    private var pitchScreenBottomY = 95f
-    private var pitchScreenTopY = 560f
-    private var pitchBottomLeftX = 24f
-    private var pitchBottomRightX = 1256f
-    private var pitchTopLeftX = 190f
-    private var pitchTopRightX = 1090f
 
     private val entities = mutableListOf<Entity>()
     private var ballX = 640f
@@ -85,7 +466,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var shootCharge = 0f
 
     private var btnAX = 1140f; private var btnAY = 130f; private val btnAR = 78f
-    private var btnBX = 960f;  private var btnBY = 150f; private val btnBR = 62f
+    private var btnBX = 960f; private var btnBY = 150f; private val btnBR = 62f
     private var btnCX = 1090f; private var btnCY = 300f; private val btnCR = 62f
 
     // Top HUD
@@ -106,7 +487,10 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var resetTimer = 0f
     private var gameOver = false
     private var initialized = false
-    private var matchTime = 0f
+
+    // Camera follow state
+    private var camFollowX = 0f
+    private var camFollowZ = 0f
 
     // Stats
     private val goals = mutableListOf<GoalEvent>()
@@ -126,7 +510,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private val ballControlRange = 85f
     private val dribbleSpeed = 160f
 
-    private val hair = Color(0.1f, 0.06f, 0.04f, 1f)
+    // 3D instances
+    private lateinit var pitchInstance: ModelInstance
+    private lateinit var stadiumInstance: ModelInstance
+    private lateinit var ballInstance: ModelInstance
+    private lateinit var ballShadowInstance: ModelInstance
+    private lateinit var pointerInstance: ModelInstance
 
     private val homeTeam: Team get() = game.playerTeam ?: Db.allTeams().first()
     private val awayTeam: Team get() = game.opponentTeam ?: Db.allTeams().last()
@@ -136,6 +525,22 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private val awayShorts = Color(0.08f, 0.1f, 0.15f, 1f)
     private val homeSkin = Color(0.78f, 0.58f, 0.42f, 1f)
     private val awaySkin = Color(0.55f, 0.4f, 0.28f, 1f)
+
+    private fun copyInstanceMaterials(mi: ModelInstance) {
+        for (i in 0 until mi.materials.size) {
+            mi.materials.set(i, Material(mi.materials.get(i)))
+        }
+    }
+
+    private fun init3DInstances() {
+        pitchInstance = ModelInstance(Match3D.pitchModel)
+        stadiumInstance = ModelInstance(Match3D.stadiumModel)
+        ballInstance = ModelInstance(Match3D.ballModel)
+        copyInstanceMaterials(ballInstance)
+        ballInstance.getMaterial("ball_white")?.set(ColorAttribute.createDiffuse(game.settings.ballColor))
+        ballShadowInstance = ModelInstance(Match3D.shadowModel)
+        pointerInstance = ModelInstance(Match3D.pointerModel)
+    }
 
     private fun recomputeField() {
         val w = viewport.worldWidth
@@ -147,13 +552,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         centerX = w / 2f; centerY = h / 2f
         goalTop = centerY + 100f; goalBottom = centerY - 100f
 
-        pitchScreenBottomY = 90f
-        pitchScreenTopY = h - 155f
-        pitchBottomLeftX = 28f
-        pitchBottomRightX = w - 28f
-        pitchTopLeftX = w * 0.15f
-        pitchTopRightX = w * 0.85f
-
         joyCenterX = 210f
         joyCenterY = 175f
 
@@ -163,6 +561,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         pauseRect.set(20f, h - 64f, 48f, 44f)
         boostRect.set(w - 74f, h - 64f, 54f, 44f)
+    }
+
+    private fun worldTo3D(wx2d: Float, wy2d: Float, out: Vector3) {
+        val nx = ((wx2d - fieldLeft) / fieldW).coerceIn(0f, 1f)
+        val ny = ((wy2d - fieldBottom) / fieldH).coerceIn(0f, 1f)
+        out.set(-52.5f + nx * 105f, 0f, 34f - ny * 68f)
     }
 
     private fun slotCompatible(slotRole: String, playerPos: String): Boolean {
@@ -188,6 +592,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun setupEntities() {
+        Match3D.ensureInit()
         entities.clear()
         val homeFormation = game.playerFormation ?: Db.formations.first()
         val awayFormation = Db.formations.first()
@@ -198,13 +603,36 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val homeOrdered = arrangeForFormation(homeFormation, homeStarters)
         val awayOrdered = arrangeForFormation(awayFormation, awayStarters)
 
+        fun createEntity(
+            team: Int, role: String, baseX: Float, baseY: Float, p: Player
+        ): Entity {
+            val e = Entity(team, 0f, 0f, if (team == 0) 1f else -1f, 0f, role, baseX, baseY, p.number, p.name, p.rating)
+            val mi = ModelInstance(Match3D.playerModel)
+            copyInstanceMaterials(mi)
+            val jerseyCol = if (role == "GK") {
+                if (team == 0) Color(0.95f, 0.80f, 0.15f, 1f) else Color(0.10f, 0.80f, 0.30f, 1f)
+            } else {
+                if (team == 0) homeColor else awayColor
+            }
+            val shortsCol = if (team == 0) homeShorts else awayShorts
+            val skinCol = if (team == 0) homeSkin else awaySkin
+            mi.getMaterial("jersey")?.set(ColorAttribute.createDiffuse(jerseyCol))
+            mi.getMaterial("shorts")?.set(ColorAttribute.createDiffuse(shortsCol))
+            mi.getMaterial("skin")?.set(ColorAttribute.createDiffuse(skinCol))
+            mi.getMaterial("hair")?.set(ColorAttribute.createDiffuse(Color(0.08f, 0.05f, 0.03f, 1f)))
+            mi.getMaterial("boots")?.set(ColorAttribute.createDiffuse(Color(0.05f, 0.05f, 0.06f, 1f)))
+            e.modelInstance = mi
+            e.shadowInstance = ModelInstance(Match3D.shadowModel)
+            return e
+        }
+
         homeFormation.positions.forEachIndexed { i, pos ->
             val p = homeOrdered.getOrNull(i) ?: Player("P${i + 1}", pos.role, 70, i + 1)
-            entities.add(Entity(0, 0f, 0f, 1f, 0f, pos.role, pos.x, pos.y, p.number, p.name, p.rating))
+            entities.add(createEntity(0, pos.role, pos.x, pos.y, p))
         }
         awayFormation.positions.forEachIndexed { i, pos ->
             val p = awayOrdered.getOrNull(i) ?: Player("P${i + 1}", pos.role, 70, i + 1)
-            entities.add(Entity(1, 0f, 0f, -1f, 0f, pos.role, pos.x, pos.y, p.number, p.name, p.rating))
+            entities.add(createEntity(1, pos.role, pos.x, pos.y, p))
         }
     }
 
@@ -241,8 +669,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
         homePossessionTime = 0f; awayPossessionTime = 0f
         lastKickerName = ""; lastKickerTeam = 0
         initialized = false
-        matchTime = 0f
         speedBoost = false
+        camFollowX = 0f; camFollowZ = 0f
 
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
@@ -383,6 +811,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
             e.x += dx / d * step; e.y += dy / d * step
             e.faceX = dx / d; e.faceY = dy / d
             e.animPhase += delta * 12f
+            e.moveBlend = (e.moveBlend + delta * 10f).coerceAtMost(1f)
         }
     }
 
@@ -395,6 +824,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
             e.faceX = vx / len
             e.faceY = vy / len
             e.animPhase += delta * 13f
+            e.moveBlend = (e.moveBlend + delta * 10f).coerceAtMost(1f)
         }
     }
 
@@ -502,7 +932,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun update(delta: Float) {
-        matchTime += delta
         if (paused) return
         if (shootCharging) shootCharge = (shootCharge + delta * 1.3f).coerceAtMost(1f)
         if (manualTimer > 0f) manualTimer -= delta
@@ -515,6 +944,11 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
         timeLeft -= delta
         if (timeLeft <= 0f) { timeLeft = 0f; gameOver = true; return }
+
+        // decay move animation blend
+        for (e in entities) {
+            e.moveBlend = (e.moveBlend - delta * 5f).coerceAtLeast(0f)
+        }
 
         val homeNear = nearestToBall(0)
         val awayNear = nearestToBall(1)
@@ -610,299 +1044,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    // ==================== PERSPECTIVE PROJECTION ====================
-
-    private fun project(wx: Float, wy: Float, out: FloatArray) {
-        val nx = ((wx - fieldLeft) / fieldW).coerceIn(0f, 1f)
-        val ny = ((wy - fieldBottom) / fieldH).coerceIn(0f, 1f)
-
-        val sy = pitchScreenBottomY + (pitchScreenTopY - pitchScreenBottomY) * ny
-        val leftX = pitchBottomLeftX + (pitchTopLeftX - pitchBottomLeftX) * ny
-        val rightX = pitchBottomRightX + (pitchTopRightX - pitchBottomRightX) * ny
-        val sx = leftX + (rightX - leftX) * nx
-
-        out[0] = sx
-        out[1] = sy
-        out[2] = 0.62f + 0.48f * (1f - ny)
-    }
-
-    private val pA = FloatArray(3)
-    private val pB = FloatArray(3)
-    private val pC = FloatArray(3)
-    private val pD = FloatArray(3)
-    private val pTmp = FloatArray(3)
-
-    // Fixed: no color parameter — caller sets shapes.setColor(...) first
-    private fun fillQuad(shapes: ShapeRenderer, ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float, dx: Float, dy: Float) {
-        shapes.triangle(ax, ay, bx, by, cx, cy)
-        shapes.triangle(ax, ay, cx, cy, dx, dy)
-    }
-
-    private fun drawPitch(shapes: ShapeRenderer, w: Float, h: Float) {
-        // Sky / stadium back
-        shapes.setColor(0.06f, 0.09f, 0.14f, 1f)
-        shapes.rect(0f, 0f, w, h)
-
-        // Stadium stands
-        val standBottom = pitchScreenTopY
-        val standTop = h
-        shapes.setColor(0.08f, 0.12f, 0.18f, 1f)
-        shapes.rect(0f, standBottom, w, standTop - standBottom)
-
-        val tiers = 4
-        val th = (standTop - standBottom) / tiers
-        for (t in 0 until tiers) {
-            val y = standBottom + t * th
-            val c = if (t % 2 == 0) Color(0.11f, 0.16f, 0.24f, 1f) else Color(0.09f, 0.13f, 0.2f, 1f)
-            shapes.setColor(c)
-            shapes.rect(0f, y, w, th)
-
-            var x = 12f + t * 7f
-            while (x < w - 12f) {
-                val shade = 0.25f + ((x.toInt() * 13 + t * 7) % 35) / 100f
-                shapes.setColor(shade, shade * 1.1f, shade * 0.9f, 0.85f)
-                val cw = 6f + ((x.toInt() * 3) % 5)
-                val ch = 5f + ((t * 3 + x.toInt()) % 4)
-                shapes.rect(x, y + th * 0.25f, cw, ch)
-                x += 14f
-            }
-        }
-
-        // Roof strip
-        shapes.setColor(0.04f, 0.06f, 0.1f, 1f)
-        shapes.rect(0f, h - 22f, w, 22f)
-
-        // Tunnel
-        shapes.setColor(0.15f, 0.17f, 0.2f, 1f)
-        shapes.rect(w / 2f - 52f, standBottom, 104f, 44f)
-        shapes.setColor(0.08f, 0.09f, 0.11f, 1f)
-        shapes.rect(w / 2f - 38f, standBottom + 4f, 76f, 30f)
-
-        // Ad boards
-        shapes.setColor(0.9f, 0.92f, 0.95f, 1f)
-        shapes.rect(pitchTopLeftX - 20f, pitchScreenTopY - 10f, pitchTopRightX - pitchTopLeftX + 40f, 12f)
-        shapes.setColor(0.08f, 0.45f, 0.2f, 1f)
-        shapes.rect(pitchTopLeftX, pitchScreenTopY - 8f, (pitchTopRightX - pitchTopLeftX) * 0.32f, 8f)
-        shapes.setColor(0.1f, 0.25f, 0.55f, 1f)
-        shapes.rect(pitchTopLeftX + (pitchTopRightX - pitchTopLeftX) * 0.36f, pitchScreenTopY - 8f,
-            (pitchTopRightX - pitchTopLeftX) * 0.28f, 8f)
-
-        // Surrounding grass
-        shapes.setColor(0.07f, 0.28f, 0.1f, 1f)
-        fillQuad(
-            shapes,
-            0f, 0f,
-            w, 0f,
-            pitchBottomRightX + 14f, pitchScreenBottomY - 18f,
-            pitchBottomLeftX - 14f, pitchScreenBottomY - 18f
-        )
-
-        // Pitch stripes
-        val stripes = 14
-        for (i in 0 until stripes) {
-            val nx0 = i / stripes.toFloat()
-            val nx1 = (i + 1) / stripes.toFloat()
-            val wx0 = fieldLeft + nx0 * fieldW
-            val wx1 = fieldLeft + nx1 * fieldW
-
-            project(wx0, fieldBottom, pA)
-            project(wx1, fieldBottom, pB)
-            project(wx1, fieldTop, pC)
-            project(wx0, fieldTop, pD)
-
-            val col = if (i % 2 == 0) Color(0.15f, 0.48f, 0.17f, 1f) else Color(0.12f, 0.41f, 0.14f, 1f)
-            shapes.setColor(col)
-            fillQuad(shapes, pA[0], pA[1], pB[0], pB[1], pC[0], pC[1], pD[0], pD[1])
-        }
-    }
-
-    private fun drawPitchLines(shapes: ShapeRenderer) {
-        shapes.begin(ShapeRenderer.ShapeType.Line)
-        shapes.setColor(1f, 1f, 1f, 0.9f)
-
-        project(fieldLeft, fieldBottom, pA)
-        project(fieldRight, fieldBottom, pB)
-        project(fieldRight, fieldTop, pC)
-        project(fieldLeft, fieldTop, pD)
-        shapes.line(pA[0], pA[1], pB[0], pB[1])
-        shapes.line(pB[0], pB[1], pC[0], pC[1])
-        shapes.line(pC[0], pC[1], pD[0], pD[1])
-        shapes.line(pD[0], pD[1], pA[0], pA[1])
-
-        project(centerX, fieldBottom, pA)
-        project(centerX, fieldTop, pB)
-        shapes.line(pA[0], pA[1], pB[0], pB[1])
-
-        project(centerX, centerY, pTmp)
-        val localScale = pTmp[2]
-        val rx = 62f * (fieldW / fieldH) * 0.52f * localScale
-        val ry = 62f * 0.42f * localScale
-        shapes.ellipse(pTmp[0] - rx, pTmp[1] - ry, rx * 2f, ry * 2f, 36)
-        shapes.circle(pTmp[0], pTmp[1], 2.5f, 10)
-
-        val penW = 150f
-        val penH = 400f
-        val penY0 = centerY - penH / 2f
-        val penY1 = centerY + penH / 2f
-        for (boxLeft in listOf(fieldLeft, fieldRight - penW)) {
-            project(boxLeft, penY0, pA)
-            project(boxLeft + penW, penY0, pB)
-            project(boxLeft + penW, penY1, pC)
-            project(boxLeft, penY1, pD)
-            shapes.line(pA[0], pA[1], pB[0], pB[1])
-            shapes.line(pB[0], pB[1], pC[0], pC[1])
-            shapes.line(pC[0], pC[1], pD[0], pD[1])
-            shapes.line(pD[0], pD[1], pA[0], pA[1])
-        }
-
-        val gaW = 70f
-        val gaH = 220f
-        val gaY0 = centerY - gaH / 2f
-        val gaY1 = centerY + gaH / 2f
-        for (boxLeft in listOf(fieldLeft, fieldRight - gaW)) {
-            project(boxLeft, gaY0, pA)
-            project(boxLeft + gaW, gaY0, pB)
-            project(boxLeft + gaW, gaY1, pC)
-            project(boxLeft, gaY1, pD)
-            shapes.line(pA[0], pA[1], pB[0], pB[1])
-            shapes.line(pB[0], pB[1], pC[0], pC[1])
-            shapes.line(pC[0], pC[1], pD[0], pD[1])
-            shapes.line(pD[0], pD[1], pA[0], pA[1])
-        }
-
-        shapes.end()
-    }
-
-    private fun drawGoals(shapes: ShapeRenderer) {
-        shapes.begin(ShapeRenderer.ShapeType.Filled)
-
-        // Left goal
-        project(fieldLeft, goalBottom, pA)
-        project(fieldLeft - 36f, goalBottom, pB)
-        project(fieldLeft - 36f, goalTop, pC)
-        project(fieldLeft, goalTop, pD)
-
-        shapes.setColor(1f, 1f, 1f, 0.22f)
-        fillQuad(shapes, pA[0], pA[1], pB[0], pB[1], pC[0], pC[1], pD[0], pD[1])
-
-        shapes.setColor(1f, 1f, 1f, 0.95f)
-        val postW = 5f * pA[2]
-        shapes.rectLine(pA[0], pA[1], pD[0], pD[1], postW)
-        shapes.rectLine(pB[0], pB[1], pC[0], pC[1], postW * 0.85f)
-
-        // Right goal
-        project(fieldRight, goalBottom, pA)
-        project(fieldRight + 36f, goalBottom, pB)
-        project(fieldRight + 36f, goalTop, pC)
-        project(fieldRight, goalTop, pD)
-        shapes.setColor(1f, 1f, 1f, 0.22f)
-        fillQuad(shapes, pA[0], pA[1], pB[0], pB[1], pC[0], pC[1], pD[0], pD[1])
-        shapes.setColor(1f, 1f, 1f, 0.95f)
-        shapes.rectLine(pA[0], pA[1], pD[0], pD[1], postW)
-        shapes.rectLine(pB[0], pB[1], pC[0], pC[1], postW * 0.85f)
-
-        shapes.end()
-    }
-
-    // ==================== DLS HUMANOID PLAYER SPRITE ====================
-
-    private fun drawFootballer(shapes: ShapeRenderer, e: Entity, jersey: Color, shorts: Color, skin: Color, controlled: Boolean) {
-        project(e.x, e.y, pTmp)
-        val sx = pTmp[0]
-        val sy = pTmp[1]
-        val s = pTmp[2]
-
-        val bodyW = 15f * s
-        val run = sin(e.animPhase)
-        val legSwing = run * 4.5f * s
-
-        shapes.begin(ShapeRenderer.ShapeType.Filled)
-
-        // Ground shadow
-        shapes.setColor(0f, 0f, 0f, 0.38f)
-        shapes.ellipse(sx - bodyW * 1.15f, sy - 5f * s, bodyW * 2.3f, 8.5f * s, 16)
-
-        // Legs
-        val legY = sy + 6f * s
-        shapes.setColor(skin)
-        shapes.rectLine(sx - 4.5f * s, legY, sx - 4.5f * s - legSwing * 0.4f, legY + 15f * s, 4.4f * s)
-        shapes.rectLine(sx + 4.5f * s, legY, sx + 4.5f * s + legSwing * 0.4f, legY + 15f * s, 4.4f * s)
-
-        // Boots
-        shapes.setColor(0.08f, 0.08f, 0.1f, 1f)
-        shapes.circle(sx - 5f * s - legSwing * 0.4f, legY - 1f * s, 3.2f * s, 10)
-        shapes.circle(sx + 5f * s + legSwing * 0.4f, legY - 1f * s, 3.2f * s, 10)
-
-        // Shorts
-        shapes.setColor(shorts)
-        shapes.rect(sx - 7.5f * s, legY + 12f * s, 15f * s, 10f * s)
-
-        // Jersey
-        shapes.setColor(jersey)
-        shapes.rect(sx - 8.5f * s, legY + 21f * s, 17f * s, 17f * s)
-        shapes.circle(sx - 9f * s, legY + 35f * s, 4f * s, 10)
-        shapes.circle(sx + 9f * s, legY + 35f * s, 4f * s, 10)
-
-        // Arms
-        shapes.setColor(skin)
-        shapes.rectLine(sx - 10f * s, legY + 33f * s, sx - 12f * s - legSwing * 0.3f, legY + 22f * s, 3.1f * s)
-        shapes.rectLine(sx + 10f * s, legY + 33f * s, sx + 12f * s + legSwing * 0.3f, legY + 22f * s, 3.1f * s)
-
-        // Head
-        val headY = legY + 43f * s
-        shapes.setColor(skin)
-        shapes.circle(sx, headY, 6.4f * s, 14)
-        shapes.setColor(hair)
-        shapes.arc(sx, headY, 6.5f * s, 20f, 140f, 12)
-
-        // Facing indicator dot
-        val ang = atan2(e.faceY, e.faceX)
-        val fx = cos(ang)
-        val fy = sin(ang)
-        shapes.setColor(1f, 1f, 1f, 0.85f)
-        val tipX = sx + fx * 15f * s
-        val tipY = sy + fy * 8f * s
-        shapes.circle(tipX, tipY, 2.2f * s, 8)
-
-        shapes.end()
-
-        if (controlled) {
-            shapes.begin(ShapeRenderer.ShapeType.Filled)
-            val mx = sx
-            val my = headY + 14f * s
-            shapes.setColor(0.15f, 0.9f, 0.35f, 1f)
-            shapes.triangle(
-                mx - 8f * s, my + 8f * s,
-                mx + 8f * s, my + 8f * s,
-                mx, my - 4f * s
-            )
-            shapes.end()
-        }
-    }
-
-    private fun drawBall(shapes: ShapeRenderer) {
-        project(ballX, ballY, pTmp)
-        val sx = pTmp[0]
-        val sy = pTmp[1]
-        val s = pTmp[2]
-        val r = ballR * 0.62f * s
-        val lift = ballZ * 0.28f * s
-
-        val bc = game.settings.ballColor
-
-        shapes.begin(ShapeRenderer.ShapeType.Filled)
-        shapes.setColor(0f, 0f, 0f, 0.35f)
-        shapes.ellipse(sx - r * 1.1f, sy - r * 0.35f, r * 2.2f, r * 0.7f, 12)
-
-        val by = sy + r * 0.7f + lift
-        shapes.setColor(bc)
-        shapes.circle(sx, by, r, 16)
-        shapes.setColor(0.08f, 0.08f, 0.1f, 1f)
-        shapes.circle(sx, by, r * 0.28f, 8)
-        shapes.end()
-    }
-
-    // ==================== DLS HUD ====================
+    // ==================== 2D HUD ====================
 
     private fun drawHudShapes(shapes: ShapeRenderer, proj: Matrix4, w: Float, h: Float) {
         shapes.projectionMatrix = proj
@@ -951,21 +1093,15 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(0.82f, 0.86f, 0.9f, 0.55f)
         shapes.circle(kx, ky, joyKnobR - 5f, 32)
 
-        // Buttons
-        shapes.setColor(1f, 1f, 1f, 0.18f)
-        shapes.circle(btnAX, btnAY, btnAR, 36)
-        shapes.setColor(0.9f, 0.92f, 0.95f, 0.32f)
-        shapes.circle(btnAX, btnAY, btnAR - 5f, 36)
+        // Action buttons
+        shapes.setColor(1f, 1f, 1f, 0.18f); shapes.circle(btnAX, btnAY, btnAR, 36)
+        shapes.setColor(0.9f, 0.92f, 0.95f, 0.32f); shapes.circle(btnAX, btnAY, btnAR - 5f, 36)
 
-        shapes.setColor(1f, 1f, 1f, 0.18f)
-        shapes.circle(btnBX, btnBY, btnBR, 32)
-        shapes.setColor(0.9f, 0.92f, 0.95f, 0.32f)
-        shapes.circle(btnBX, btnBY, btnBR - 5f, 32)
+        shapes.setColor(1f, 1f, 1f, 0.18f); shapes.circle(btnBX, btnBY, btnBR, 32)
+        shapes.setColor(0.9f, 0.92f, 0.95f, 0.32f); shapes.circle(btnBX, btnBY, btnBR - 5f, 32)
 
-        shapes.setColor(1f, 1f, 1f, 0.18f)
-        shapes.circle(btnCX, btnCY, btnCR, 32)
-        shapes.setColor(0.9f, 0.92f, 0.95f, 0.32f)
-        shapes.circle(btnCX, btnCY, btnCR - 5f, 32)
+        shapes.setColor(1f, 1f, 1f, 0.18f); shapes.circle(btnCX, btnCY, btnCR, 32)
+        shapes.setColor(0.9f, 0.92f, 0.95f, 0.32f); shapes.circle(btnCX, btnCY, btnCR - 5f, 32)
 
         if (shootCharging) {
             val barW2 = 140f
@@ -1054,69 +1190,98 @@ class MatchScreen(private val game: UdlGame) : Screen {
     override fun render(delta: Float) {
         recomputeField()
         if (!initialized) {
+            Match3D.ensureInit()
+            init3DInstances()
             setupEntities()
             resetPositions()
             initialized = true
         }
         update(delta)
 
-        Gdx.gl.glClearColor(0.05f, 0.28f, 0.07f, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        game.camera.update()
-        val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
 
-        // 1) Pitch + stadium shapes
-        game.shapes.projectionMatrix = proj
-        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-        drawPitch(game.shapes, w, h)
-        game.shapes.end()
+        // ---- 3D camera follow ----
+        worldTo3D(ballX, ballY, p3)
+        val targetX = (p3.x * 0.55f).coerceIn(-22f, 22f)
+        val targetZ = (p3.z * 0.25f).coerceIn(-10f, 10f)
+        val smooth = min(1f, delta * 3.5f)
+        camFollowX += (targetX - camFollowX) * smooth
+        camFollowZ += (targetZ - camFollowZ) * smooth
 
-        // 2) Pitch lines
-        game.shapes.projectionMatrix = proj
-        drawPitchLines(game.shapes)
+        cam3d.position.set(camFollowX, 19f, 39f + camFollowZ)
+        cam3d.lookAt(camFollowX * 0.9f, 1.8f, -4f + camFollowZ * 0.5f)
+        cam3d.update()
 
-        // 3) Goals
-        game.shapes.projectionMatrix = proj
-        drawGoals(game.shapes)
+        // ---- Clear + 3D ----
+        Gdx.gl.glClearColor(0.03f, 0.05f, 0.10f, 1f)
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT or GL20.GL_DEPTH_BUFFER_BIT)
+        Gdx.gl.glEnable(GL20.GL_DEPTH_TEST)
+        Gdx.gl.glDepthFunc(GL20.GL_LEQUAL)
 
-        // 4) Players sorted by world Y
-        val controlled = controlledEntity()
-        val sorted = entities.sortedBy { it.y }
-        for (e in sorted) {
-            val jersey = if (e.team == 0) homeColor else awayColor
-            val shorts = if (e.team == 0) homeShorts else awayShorts
-            val skin = if (e.team == 0) homeSkin else awaySkin
-            game.shapes.projectionMatrix = proj
-            drawFootballer(game.shapes, e, jersey, shorts, skin, e === controlled && !gameOver)
+        val mb = Match3D.modelBatch
+        val env = Match3D.environment
+        mb.begin(cam3d)
+
+        mb.render(pitchInstance, env)
+        mb.render(stadiumInstance, env)
+
+        // Shadows before players
+        for (e in entities) {
+            val sh = e.shadowInstance ?: continue
+            worldTo3D(e.x, e.y, p3)
+            sh.transform.setToTranslation(p3.x, 0.03f, p3.z)
+            sh.calculateTransforms()
+            mb.render(sh, env)
+        }
+        worldTo3D(ballX, ballY, p3)
+        ballShadowInstance.transform.setToTranslation(p3.x, 0.025f, p3.z).scale(0.55f, 1f, 0.55f)
+        ballShadowInstance.calculateTransforms()
+        mb.render(ballShadowInstance, env)
+
+        // Players
+        for (e in entities) {
+            val mi = e.modelInstance ?: continue
+            worldTo3D(e.x, e.y, p3)
+            val angleDeg = MathUtils.atan2(e.faceX, -e.faceY) * MathUtils.radiansToDegrees
+            mi.transform.setToTranslation(p3.x, 0.02f, p3.z)
+            mi.transform.rotate(Vector3.Y, angleDeg)
+            val swing = sin(e.animPhase) * 34f * e.moveBlend
+            mi.getNode("leftLeg")?.rotation?.setFromAxis(Vector3.X, swing)
+            mi.getNode("rightLeg")?.rotation?.setFromAxis(Vector3.X, -swing)
+            mi.getNode("leftArm")?.rotation?.setFromAxis(Vector3.X, -swing * 0.8f)
+            mi.getNode("rightArm")?.rotation?.setFromAxis(Vector3.X, swing * 0.8f)
+            mi.calculateTransforms()
+            mb.render(mi, env)
         }
 
-        // 5) Ball
-        game.shapes.projectionMatrix = proj
-        drawBall(game.shapes)
+        // Ball
+        worldTo3D(ballX, ballY, p3)
+        val ballHeight3D = 0.36f + ballZ * 0.012f
+        ballInstance.transform.setToTranslation(p3.x, ballHeight3D, p3.z)
+        ballInstance.calculateTransforms()
+        mb.render(ballInstance, env)
 
-        // 6) HUD shapes
+        // Green marker above controlled player
+        val ctrl = controlledEntity()
+        if (ctrl != null && !gameOver) {
+            worldTo3D(ctrl.x, ctrl.y, p3)
+            pointerInstance.transform.setToTranslation(p3.x, 3.0f, p3.z)
+            pointerInstance.calculateTransforms()
+            mb.render(pointerInstance, env)
+        }
+
+        mb.end()
+        Gdx.gl.glDisable(GL20.GL_DEPTH_TEST)
+
+        // ---- 2D HUD ----
+        game.camera.update()
+        val proj = game.camera.combined
+
         drawHudShapes(game.shapes, proj, w, h)
 
-        // 7) Batch text
         game.batch.projectionMatrix = proj
         game.batch.begin()
-
-        for (e in entities) {
-            project(e.x, e.y, pTmp)
-            val s = pTmp[2]
-            val numY = pTmp[1] + 26f * s
-            drawCentered("${e.number}", pTmp[0], numY, 0.55f * s, Color(1f, 1f, 1f, 0.9f))
-        }
-
-        if (controlled != null && !gameOver) {
-            project(controlled.x, controlled.y, pTmp)
-            val s = pTmp[2]
-            val surname = controlled.name.trim().split(" ").lastOrNull()?.uppercase() ?: controlled.name
-            drawCentered(surname, pTmp[0], pTmp[1] + 66f * s, 0.62f, Color(1f, 1f, 0.85f, 0.95f))
-        }
-
         drawHudText(w, h)
 
         if (resetTimer > 0f) {
@@ -1196,6 +1361,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
     override fun resize(width: Int, height: Int) {
         viewport.update(width, height, true)
+        cam3d.viewportWidth = width.toFloat()
+        cam3d.viewportHeight = height.toFloat()
+        cam3d.update()
         recomputeField()
     }
     override fun pause() {}
