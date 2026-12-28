@@ -47,6 +47,9 @@ class AndroidLauncher : AndroidApplication() {
                 useImmersiveMode(true)
                 useAccelerometer = false
                 useCompass = false
+                // Required for 3D MatchScreen (ModelBatch / depth sorting)
+                depth = 24
+                stencil = 8
             }
             initialize(UdlGame(), config)
         } catch (t: Throwable) {
