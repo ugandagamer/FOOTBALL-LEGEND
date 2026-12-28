@@ -53,6 +53,13 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         else -> Color(0.82f, 0.58f, 0.36f, 1f)
     }
 
+    private fun roleColor(role: String): Color = when (role) {
+        "GK" -> Color(1f, 0.82f, 0.25f, 1f)
+        "CB", "RB", "LB", "LWB", "RWB" -> Color(0.3f, 0.62f, 1f, 1f)
+        "CDM", "CM", "CAM", "LM", "RM" -> Color(0.3f, 0.85f, 0.45f, 1f)
+        else -> Color(1f, 0.35f, 0.35f, 1f)
+    }
+
     override fun show() {
         scroll.reset()
         Gdx.input.inputProcessor = object : InputAdapter() {
@@ -149,6 +156,11 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         game.setScreen(MatchScreen(game))
     }
 
+    private fun readable(c: Color): Color {
+        val lum = 0.299f * c.r + 0.587f * c.g + 0.114f * c.b
+        return if (lum < 0.35f) Color(0.95f, 0.95f, 0.95f, 1f) else c
+    }
+
     override fun render(delta: Float) {
         scroll.update(delta)
         Gdx.gl.glClearColor(0.05f, 0.08f, 0.12f, 1f)
@@ -172,7 +184,6 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
 
         // ---- Content shapes ----
         if (step == 0 || step == 1) {
-            // Tabs
             val tabW = (w - 40f) / Db.leagues.size
             val tabY = contentTop - tabsH
             Db.leagues.forEachIndexed { i, lg ->
@@ -229,17 +240,19 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 val pitchY = y + 40f
                 game.shapes.setColor(0.11f, 0.42f, 0.16f, 1f)
                 game.shapes.rect(pitchX, pitchY, pitchW, pitchH)
-                // Pitch dots
-                game.shapes.setColor(1f, 1f, 1f, 0.9f)
-                val dotR = 3.5f
+
+                // Colored role badges instead of plain dots
+                val bw = 11f
+                val bh = 9f
                 f.positions.forEach { pos ->
-                    val cx = pitchX + 4f + (1f - pos.y) * (pitchW - 8f)
-                    val cy = pitchY + 4f + pos.x * (pitchH - 8f)
-                    game.shapes.circle(cx, cy, dotR, 10)
+                    val cx = pitchX + 6f + (1f - pos.y) * (pitchW - 12f)
+                    val cy = pitchY + 6f + pos.x * (pitchH - 12f)
+                    roundedRect(game.shapes, cx - bw / 2f, cy - bh / 2f, bw, bh, 3f, roleColor(pos.role))
+                    game.shapes.setColor(1f, 1f, 1f, 0.95f)
+                    game.shapes.circle(cx, cy, 1.9f, 8)
                 }
             }
         } else {
-            // Ready screen
             val home = homeTeam
             val away = awayTeam
             if (home != null && away != null) {
@@ -257,11 +270,9 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                     Color(0.56f, 0.22f, 0.22f, 1f), Color(0.30f, 0.10f, 0.10f, 1f), 14)
                 roundedRect(game.shapes, awayCardX + cardW - 12f, cardY, 12f, cardH, 6f, away.primary)
 
-                // VS circle
                 game.shapes.setColor(0.05f, 0.08f, 0.14f, 1f)
                 game.shapes.circle(w / 2f, cardY + cardH / 2f, 44f, 30)
 
-                // Info pills below
                 val infoY = cardY - 40f
                 val infoW = 300f
                 val infoH = 44f
@@ -270,7 +281,6 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 roundedRect(game.shapes, info1X, infoY - infoH, infoW, infoH, 12f, Color(0.10f, 0.14f, 0.22f, 1f))
                 roundedRect(game.shapes, info2X, infoY - infoH, infoW, infoH, 12f, Color(0.10f, 0.14f, 0.22f, 1f))
 
-                // KICK OFF
                 playRect.set(w / 2f - 200f, 30f, 400f, 70f)
                 roundedRect(game.shapes, playRect.x, playRect.y, playRect.width, playRect.height, 14f,
                     Color(0.2f, 0.7f, 0.3f, 1f))
@@ -297,7 +307,7 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
             game.shapes.rect(trackX, thumbY, trackW, thumbH)
         }
 
-        // Header (last so it stays on top)
+        // Header on top
         game.shapes.setColor(0.03f, 0.05f, 0.09f, 0.96f)
         game.shapes.rect(0f, h - headerH, w, headerH)
         roundedRect(game.shapes, backRect.x, backRect.y, backRect.width, backRect.height, 10f,
@@ -309,9 +319,7 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
-        // ---- Content text ----
         if (step == 0 || step == 1) {
-            // Tab labels
             game.font.data.setScale(0.95f)
             game.font.color = Color.WHITE
             leagueTabs.forEach { (rect, lg) ->
@@ -319,7 +327,6 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 game.font.draw(game.batch, layout, rect.x + rect.width / 2f - layout.width / 2f,
                     rect.y + rect.height / 2f + layout.height / 2f)
             }
-            // Team cards
             teamRects.forEach { (rect, team) ->
                 drawLeft(fitText(team.name, rect.width - 100f, 0.95f), rect.x + 20f, rect.y + rect.height - 26f, 0.95f, Color.WHITE)
                 drawLeft("ATK ${team.attack}  MID ${team.midfield}  DEF ${team.defense}",
@@ -342,22 +349,18 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 val homeCardX = w / 2f - cardW - 30f
                 val awayCardX = w / 2f + 30f
 
-                // Home card text
                 drawCentered(fitText(home.name, cardW - 80f, 1.55f),
                     homeCardX + 30f + (cardW - 30f) / 2f, cardY + cardH - 50f, 1.55f, Color.WHITE)
                 drawCentered("OVR ${home.overall}", homeCardX + 30f + (cardW - 30f) / 2f,
                     cardY + 40f, 1.1f, Color(0.85f, 0.95f, 1f, 1f))
 
-                // Away card text
                 drawCentered(fitText(away.name, cardW - 80f, 1.55f),
                     awayCardX + (cardW - 30f) / 2f, cardY + cardH - 50f, 1.55f, Color.WHITE)
                 drawCentered("OVR ${away.overall}", awayCardX + (cardW - 30f) / 2f,
                     cardY + 40f, 1.1f, Color(0.85f, 0.95f, 1f, 1f))
 
-                // VS
                 drawCentered("VS", w / 2f, cardY + cardH / 2f, 1.8f, Color(1f, 0.86f, 0.35f, 1f))
 
-                // Info pills
                 val infoY = cardY - 40f
                 val infoW = 300f
                 val infoH = 44f
@@ -368,13 +371,11 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 drawCentered("DIFFICULTY: ${game.settings.difficulty.label}  ·  ${game.settings.matchSeconds}s",
                     info2X + infoW / 2f, infoY - infoH / 2f, 0.9f, Color.WHITE)
 
-                // KICK OFF
                 drawCentered("KICK OFF", playRect.x + playRect.width / 2f,
                     playRect.y + playRect.height / 2f, 1.5f, Color.WHITE)
             }
         }
 
-        // Header text
         val stepTitle = when (step) {
             0 -> "PICK YOUR TEAM"
             1 -> "PICK OPPONENT"
@@ -385,7 +386,6 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         drawCentered("<", backRect.x + backRect.width / 2f,
             backRect.y + backRect.height / 2f, 1.4f, Color.WHITE)
 
-        // Summary chips (home/away picked)
         var sumX = backRect.x + backRect.width + 20f
         game.font.data.setScale(0.9f)
         if (homeTeam != null) {
