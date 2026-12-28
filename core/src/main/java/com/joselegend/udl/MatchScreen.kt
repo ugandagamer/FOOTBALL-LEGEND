@@ -468,29 +468,69 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun drawPerson(e: Entity, jersey: Color, skin: Color) {
-        val cx = e.x; val cy = e.y; val r = e.radius
+        val cx = e.x
+        val cy = e.y
+        val r = e.radius
         val n = max(1f, sqrt(e.faceX * e.faceX + e.faceY * e.faceY))
-        val ux = e.faceX / n; val uy = e.faceY / n
-        val px = -uy; val py = ux
+        val ux = e.faceX / n
+        val uy = e.faceY / n
+        val px = -uy
+        val py = ux
+
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-        game.shapes.setColor(0f, 0f, 0f, 0.3f)
-        game.shapes.circle(cx + 2f, cy - r * 0.25f, r * 1.05f, 14)
+
+        // shadow
+        game.shapes.setColor(0f, 0f, 0f, 0.30f)
+        game.shapes.circle(cx + 2f, cy - r * 0.30f, r * 1.15f, 16)
+
+        // legs
+        game.shapes.setColor(0.15f, 0.17f, 0.22f, 1f)
+        game.shapes.rectLine(
+            cx - ux * r * 0.9f + px * r * 0.35f, cy - uy * r * 0.9f + py * r * 0.35f,
+            cx - ux * r * 1.35f + px * r * 0.35f, cy - uy * r * 1.35f + py * r * 0.35f,
+            r * 0.28f
+        )
+        game.shapes.rectLine(
+            cx - ux * r * 0.9f - px * r * 0.35f, cy - uy * r * 0.9f - py * r * 0.35f,
+            cx - ux * r * 1.35f - px * r * 0.35f, cy - uy * r * 1.35f - py * r * 0.35f,
+            r * 0.28f
+        )
+
+        // shoulders / jersey
         game.shapes.setColor(jersey)
-        game.shapes.circle(cx, cy, r, 16)
+        game.shapes.circle(cx, cy, r * 0.95f, 20)
+        game.shapes.circle(cx + px * r * 0.55f, cy + py * r * 0.55f, r * 0.65f, 16)
+        game.shapes.circle(cx - px * r * 0.55f, cy - py * r * 0.55f, r * 0.65f, 16)
+
+        // darker back of shirt
         game.shapes.setColor(jersey.r * 0.7f, jersey.g * 0.7f, jersey.b * 0.7f, 1f)
-        game.shapes.circle(cx - ux * r * 0.4f, cy - uy * r * 0.4f, r * 0.42f, 10)
+        game.shapes.circle(cx - ux * r * 0.35f, cy - uy * r * 0.35f, r * 0.45f, 14)
+
+        // sleeves
+        game.shapes.setColor(jersey.r * 0.85f, jersey.g * 0.85f, jersey.b * 0.85f, 1f)
+        game.shapes.circle(cx + px * r * 0.95f + ux * r * 0.15f, cy + py * r * 0.95f + uy * r * 0.15f, r * 0.30f, 12)
+        game.shapes.circle(cx - px * r * 0.95f + ux * r * 0.15f, cy - py * r * 0.95f + uy * r * 0.15f, r * 0.30f, 12)
+
+        // head
         game.shapes.setColor(skin)
-        game.shapes.circle(cx + ux * r * 0.18f, cy + uy * r * 0.18f, r * 0.58f, 12)
+        game.shapes.circle(cx + ux * r * 0.25f, cy + uy * r * 0.25f, r * 0.50f, 16)
+
+        // hair
         game.shapes.setColor(hair)
-        game.shapes.circle(cx + ux * r * 0.18f - ux * r * 0.22f, cy + uy * r * 0.18f - uy * r * 0.22f, r * 0.42f, 10)
+        game.shapes.circle(cx, cy, r * 0.42f, 14)
+
+        // facing arrow
         game.shapes.setColor(1f, 1f, 1f, 0.9f)
-        val baseX = cx + ux * r * 0.8f; val baseY = cy + uy * r * 0.8f
-        val tipX = cx + ux * r * 1.2f; val tipY = cy + uy * r * 1.2f
+        val baseX = cx + ux * r * 0.8f
+        val baseY = cy + uy * r * 0.8f
+        val tipX = cx + ux * r * 1.25f
+        val tipY = cy + uy * r * 1.25f
         game.shapes.triangle(
             baseX + px * r * 0.22f, baseY + py * r * 0.22f,
             baseX - px * r * 0.22f, baseY - py * r * 0.22f,
             tipX, tipY
         )
+
         game.shapes.end()
     }
 
@@ -553,6 +593,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.camera.update()
         val proj = game.camera.combined
 
+        // Pitch
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(0.1f, 0.5f, 0.1f, 1f)
@@ -563,6 +604,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         for (i in 0 until stripes step 2) game.shapes.rect(sw * i, 0f, sw, viewport.worldHeight)
         game.shapes.end()
 
+        // Pitch lines
         game.shapes.begin(ShapeRenderer.ShapeType.Line)
         game.shapes.setColor(Color.WHITE)
         game.shapes.line(fieldLeft, fieldBottom, fieldRight, fieldBottom)
@@ -584,12 +626,14 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.shapes.rect(fieldRight - goalAreaW, gaY, goalAreaW, goalAreaH)
         game.shapes.end()
 
+        // Goal nets
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(1f, 1f, 1f, 0.3f)
         game.shapes.rect(fieldLeft - 30f, goalBottom, 30f, goalTop - goalBottom)
         game.shapes.rect(fieldRight, goalBottom, 30f, goalTop - goalBottom)
         game.shapes.end()
 
+        // Posts
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(Color.WHITE)
         val postS = 10f
@@ -599,11 +643,13 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.shapes.rect(fieldRight, goalTop - postS / 2f, postS, postS)
         game.shapes.end()
 
+        // Players
         for (e in entities) {
             if (e.team == 0) drawPerson(e, homeColor, homeSkin)
             else drawPerson(e, awayColor, awaySkin)
         }
 
+        // Controlled highlight ring
         val controlled = controlledEntity()
         if (controlled != null && !gameOver) {
             game.shapes.begin(ShapeRenderer.ShapeType.Line)
@@ -614,6 +660,32 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         drawBall(ballX, ballY, ballR)
 
+        // Floating name tag above controlled player
+        if (controlled != null && !gameOver) {
+            val tagW = 92f
+            val tagH = 22f
+            val tx = controlled.x - tagW / 2f
+            val ty = controlled.y + controlled.radius + 16f
+
+            game.shapes.projectionMatrix = proj
+            game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+            game.shapes.setColor(0f, 0f, 0f, 0.65f)
+            game.shapes.rect(tx, ty, tagW, tagH)
+            game.shapes.setColor(homeColor.r, homeColor.g, homeColor.b, 1f)
+            game.shapes.rect(tx, ty, 4f, tagH)
+            game.shapes.end()
+
+            game.batch.projectionMatrix = proj
+            game.batch.begin()
+            game.font.data.setScale(0.75f)
+            game.font.color = Color.WHITE
+            val surname = controlled.name.trim().split(" ").lastOrNull()?.uppercase() ?: controlled.name
+            layout.setText(game.font, surname)
+            game.font.draw(game.batch, layout, controlled.x - layout.width / 2f + 2f, ty + 15f)
+            game.batch.end()
+        }
+
+        // HUD
         game.batch.projectionMatrix = proj
         game.batch.begin()
         game.font.color = Color.WHITE
@@ -639,10 +711,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
         drawControls(proj)
 
         if (gameOver) {
+            game.shapes.projectionMatrix = proj
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(0f, 0f, 0f, 0.75f)
             game.shapes.rect(0f, 0f, viewport.worldWidth, viewport.worldHeight)
             game.shapes.end()
+
             game.batch.begin()
             game.font.color = Color.WHITE
             game.font.data.setScale(3.2f)
