@@ -24,7 +24,11 @@ import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -43,6 +47,10 @@ class Entity(
     val radius: Float = if (isGK) 26f else 22f
     var animPhase: Float = (number * 1.7f)
     var moveBlend: Float = 0f
+    var vx: Float = 0f
+    var vy: Float = 0f
+    var noControlTimer: Float = 0f
+    var kickCooldown: Float = 0f
     var modelInstance: ModelInstance? = null
     var shadowInstance: ModelInstance? = null
 }
@@ -59,7 +67,6 @@ object Match3D {
     lateinit var pointerModel: Model
     var initialized = false
 
-    // Fixed: convert both flags to Long before OR-ing
     private val ATTRS: Long = Usage.Position.toLong() or Usage.Normal.toLong()
 
     fun ensureInit() {
@@ -110,7 +117,6 @@ object Match3D {
         }
 
         val linePb = mb.part("lines", GL20.GL_TRIANGLES, ATTRS, matLine)
-
         fun lineBox(w: Float, h: Float, d: Float, x: Float, y: Float, z: Float) {
             linePb.setVertexTransform(Matrix4().translate(x, y, z))
             linePb.box(w, h, d)
@@ -382,6 +388,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var ballVZ = 0f
     private val ballR = 14f
 
+    private var possessor: Entity? = null
+
     private var joyPointer = -1
     private var joyCenterX = 210f
     private var joyCenterY = 175f
@@ -429,15 +437,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var awayPossessionTime = 0f
     private var lastKickerName = ""
     private var lastKickerTeam = 0
-
-    private val playerSpeed = 420f
-    private val aiSpeed = 340f
-    private val kickPower = 720f
-    private val passPower = 540f
-    private val friction = 0.985f
-    private val kickThreshold = 150f
-    private val ballControlRange = 85f
-    private val dribbleSpeed = 160f
 
     private lateinit var pitchInstance: ModelInstance
     private lateinit var stadiumInstance: ModelInstance
@@ -570,21 +569,42 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
     }
 
+    private fun baseWorldX(e: Entity): Float =
+        if (e.team == 0) fieldLeft + e.baseX * fieldW else fieldRight - e.baseX * fieldW
+
+    private fun baseWorldY(e: Entity): Float =
+        if (e.team == 0) fieldBottom + e.baseY * fieldH else fieldBottom + (1f - e.baseY) * fieldH
+
+    private fun maxSpeedFor(e: Entity): Float {
+        val roleBase = when (e.role) {
+            "GK" -> 178f
+            "CB", "RB", "LB", "LWB", "RWB" -> 232f
+            "CDM", "CM", "CAM", "LM", "RM" -> 244f
+            else -> 254f
+        }
+        val ratingScale = 0.90f + ((e.rating.coerceIn(50, 99) - 50) / 49f) * 0.14f
+        return roleBase * ratingScale
+    }
+
+    private fun accelFor(e: Entity): Float = if (e.isGK) 900f else 680f
+
     private fun resetPositions() {
         entities.forEach { e ->
-            if (e.team == 0) {
-                e.x = fieldLeft + e.baseX * fieldW
-                e.y = fieldBottom + e.baseY * fieldH
-                e.faceX = 1f; e.faceY = 0f
-            } else {
-                e.x = fieldRight - e.baseX * fieldW
-                e.y = fieldBottom + (1f - e.baseY) * fieldH
-                e.faceX = -1f; e.faceY = 0f
-            }
+            e.x = baseWorldX(e)
+            e.y = baseWorldY(e)
+            e.faceX = if (e.team == 0) 1f else -1f
+            e.faceY = 0f
+            e.vx = 0f
+            e.vy = 0f
+            e.noControlTimer = 0f
+            e.kickCooldown = 0f
+            e.animPhase = e.number * 1.7f
+            e.moveBlend = 0f
         }
         ballX = centerX; ballY = centerY
         ballVX = 0f; ballVY = 0f
         ballZ = 0f; ballVZ = 0f
+        possessor = null
         joyActive = false; joyVectorX = 0f; joyVectorY = 0f; joyPointer = -1
         manualIndex = -1; manualTimer = 0f
     }
@@ -605,6 +625,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         initialized = false
         speedBoost = false
         camFollowX = 0f; camFollowZ = 0f
+        possessor = null
 
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
@@ -621,6 +642,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
                 if (pauseRect.contains(wx, wy)) { paused = true; return true }
                 if (boostRect.contains(wx, wy)) { speedBoost = !speedBoost; return true }
+                if (wy > viewport.worldHeight - 80f) return true
 
                 if (inCircle(wx, wy, btnAX, btnAY, btnAR)) {
                     shootCharging = true; shootCharge = 0f; btnAPointer = pointer
@@ -722,152 +744,482 @@ class MatchScreen(private val game: UdlGame) : Screen {
         return best
     }
 
-    private fun nearestAIToBall(team: Int, exclude: Entity?): Entity? {
-        var best: Entity? = null; var bestD = Float.MAX_VALUE
-        for (e in entities) {
-            if (e.team != team || e === exclude) continue
-            val d = dist2(e.x, e.y, ballX, ballY)
-            if (d < bestD) { bestD = d; best = e }
-        }
-        return best
-    }
-
     private fun controlledEntity(): Entity? {
         if (manualTimer > 0f && manualIndex in entities.indices) return entities[manualIndex]
         return nearestToBall(0)
     }
 
-    private fun moveToward(e: Entity, tx: Float, ty: Float, speed: Float, delta: Float) {
-        val dx = tx - e.x; val dy = ty - e.y
-        val d = sqrt(dx * dx + dy * dy)
-        if (d > 5f) {
-            val step = min(speed * delta, d)
-            e.x += dx / d * step; e.y += dy / d * step
-            e.faceX = dx / d; e.faceY = dy / d
-            e.animPhase += delta * 12f
-            e.moveBlend = (e.moveBlend + delta * 10f).coerceAtMost(1f)
-        }
-    }
+    // ================= MOVEMENT HELPERS =================
 
-    private fun moveByVector(e: Entity, vx: Float, vy: Float, speed: Float, delta: Float) {
-        val len = sqrt(vx * vx + vy * vy)
-        if (len > 0.05f) {
-            val step = speed * delta * min(1f, len)
-            e.x += (vx / len) * step
-            e.y += (vy / len) * step
-            e.faceX = vx / len
-            e.faceY = vy / len
-            e.animPhase += delta * 13f
-            e.moveBlend = (e.moveBlend + delta * 10f).coerceAtMost(1f)
-        }
-    }
-
-    private fun clampEntity(e: Entity) {
-        e.x = e.x.coerceIn(fieldLeft + e.radius, fieldRight - e.radius)
-        e.y = e.y.coerceIn(fieldBottom + e.radius, fieldTop - e.radius)
-    }
-
-    private fun updateFormationAI(e: Entity, delta: Float) {
-        val speed = aiSpeed * game.settings.difficulty.aiSpeedMul
-        if (e.isGK) {
-            val gkX = if (e.team == 0) fieldLeft + 50f else fieldRight - 50f
-            val gkY = centerY + (ballY - centerY) * 0.4f
-            moveToward(e, gkX, gkY, speed * 1.1f, delta)
-            return
-        }
-        var targetX: Float; var targetY: Float
-        if (e.team == 0) {
-            targetX = fieldLeft + e.baseX * fieldW; targetY = fieldBottom + e.baseY * fieldH
+    private fun steerVelocity(e: Entity, targetVx: Float, targetVy: Float, accel: Float, delta: Float) {
+        val dvx = targetVx - e.vx
+        val dvy = targetVy - e.vy
+        val dv = sqrt(dvx * dvx + dvy * dvy)
+        val maxDv = accel * delta
+        if (dv <= maxDv || dv < 0.0001f) {
+            e.vx = targetVx
+            e.vy = targetVy
         } else {
-            targetX = fieldRight - e.baseX * fieldW; targetY = fieldBottom + (1f - e.baseY) * fieldH
+            e.vx += dvx / dv * maxDv
+            e.vy += dvy / dv * maxDv
         }
-        targetX += (ballX - centerX) * 0.3f
-        targetY += (ballY - centerY) * 0.3f
-        moveToward(e, targetX, targetY, speed, delta)
     }
+
+    private fun faceToward(e: Entity, dx: Float, dy: Float, delta: Float) {
+        if (abs(dx) + abs(dy) < 0.001f) return
+        val targetAngle = atan2(dy, dx)
+        val curLen = sqrt(e.faceX * e.faceX + e.faceY * e.faceY)
+        val curX = if (curLen > 0.001f) e.faceX / curLen else 1f
+        val curY = if (curLen > 0.001f) e.faceY / curLen else 0f
+        val curAngle = atan2(curY, curX)
+        var diff = targetAngle - curAngle
+        while (diff > PI) diff -= (2 * PI).toFloat()
+        while (diff < -PI) diff += (2 * PI).toFloat()
+        val maxTurn = 9f * delta
+        val step = diff.coerceIn(-maxTurn, maxTurn)
+        val newAngle = curAngle + step
+        e.faceX = cos(newAngle).toFloat()
+        e.faceY = sin(newAngle).toFloat()
+    }
+
+    private fun steerToTarget(e: Entity, tx: Float, ty: Float, maxSp: Float, accel: Float, delta: Float) {
+        val dx = tx - e.x
+        val dy = ty - e.y
+        val d = sqrt(dx * dx + dy * dy)
+        if (d > 6f) {
+            val speedFactor = min(1f, d / 55f)
+            val desired = maxSp * speedFactor
+            steerVelocity(e, dx / d * desired, dy / d * desired, accel, delta)
+            faceToward(e, dx, dy, delta)
+        } else {
+            steerVelocity(e, 0f, 0f, accel * 1.4f, delta)
+        }
+    }
+
+    private fun integrateEntity(e: Entity, delta: Float) {
+        e.x += e.vx * delta
+        e.y += e.vy * delta
+        val left = fieldLeft + e.radius
+        val right = fieldRight - e.radius
+        val bottom = fieldBottom + e.radius
+        val top = fieldTop - e.radius
+        if (e.x < left) { e.x = left; if (e.vx < 0f) e.vx = 0f }
+        if (e.x > right) { e.x = right; if (e.vx > 0f) e.vx = 0f }
+        if (e.y < bottom) { e.y = bottom; if (e.vy < 0f) e.vy = 0f }
+        if (e.y > top) { e.y = top; if (e.vy > 0f) e.vy = 0f }
+
+        val sp = sqrt(e.vx * e.vx + e.vy * e.vy)
+        val maxSp = maxSpeedFor(e).coerceAtLeast(1f)
+        val ratio = (sp / maxSp).coerceIn(0f, 1.3f)
+        e.animPhase += delta * (5f + ratio * 11f)
+        e.moveBlend += (ratio.coerceAtMost(1f) - e.moveBlend) * min(1f, delta * 9f)
+    }
+
+    private fun separatePlayers() {
+        val n = entities.size
+        val minDist = 36f
+        for (i in 0 until n) {
+            val a = entities[i]
+            for (j in i + 1 until n) {
+                val b = entities[j]
+                if (a.isGK && b.isGK) continue
+                val dx = b.x - a.x
+                val dy = b.y - a.y
+                val d2 = dx * dx + dy * dy
+                if (d2 > 0.0001f && d2 < minDist * minDist) {
+                    val d = sqrt(d2)
+                    val push = (minDist - d) * 0.5f
+                    val nx = dx / d
+                    val ny = dy / d
+                    a.x -= nx * push
+                    a.y -= ny * push
+                    b.x += nx * push
+                    b.y += ny * push
+                }
+            }
+        }
+        for (e in entities) {
+            e.x = e.x.coerceIn(fieldLeft + e.radius, fieldRight - e.radius)
+            e.y = e.y.coerceIn(fieldBottom + e.radius, fieldTop - e.radius)
+        }
+    }
+
+    // ================= BALL / POSSESSION =================
+
+    private fun computePossessor(controlled: Entity?): Entity? {
+        val speed = sqrt(ballVX * ballVX + ballVY * ballVY)
+        if (ballZ > 34f || speed > 600f) return null
+
+        if (controlled != null && controlled.noControlTimer <= 0f) {
+            val d = dist(controlled.x, controlled.y, ballX, ballY)
+            if (d < controlled.radius + ballR + 16f) return controlled
+        }
+
+        var best: Entity? = null
+        var bestD = Float.MAX_VALUE
+        for (e in entities) {
+            if (e.noControlTimer > 0f) continue
+            val d = dist(e.x, e.y, ballX, ballY)
+            if (d < e.radius + ballR + 12f && d < bestD) {
+                bestD = d
+                best = e
+            }
+        }
+        return best
+    }
+
+    private fun kickBall(e: Entity, vx: Float, vy: Float, vz: Float, isShot: Boolean) {
+        e.noControlTimer = 0.35f
+        e.kickCooldown = max(e.kickCooldown, 0.45f)
+        ballVX = vx
+        ballVY = vy
+        ballVZ = vz
+        if (vz > 0f) ballZ = max(ballZ, 2f)
+        lastKickerName = e.name
+        lastKickerTeam = e.team
+        if (isShot) {
+            if (e.team == 0) homeShots++ else awayShots++
+        }
+        possessor = null
+    }
+
+    private fun switchTo(receiver: Entity) {
+        val idx = entities.indexOf(receiver)
+        if (idx >= 0) {
+            manualIndex = idx
+            manualTimer = 2.2f
+        }
+    }
+
+    private fun aimVector(e: Entity): Pair<Float, Float> {
+        if (joyActive) {
+            val len = sqrt(joyVectorX * joyVectorX + joyVectorY * joyVectorY)
+            if (len > 0.2f) return (joyVectorX / len) to (joyVectorY / len)
+        }
+        val len = sqrt(e.faceX * e.faceX + e.faceY * e.faceY)
+        if (len > 0.001f) return (e.faceX / len) to (e.faceY / len)
+        return 1f to 0f
+    }
+
+    private fun bestPassTarget(from: Entity, ax: Float, ay: Float): Entity? {
+        var best: Entity? = null
+        var bestScore = -Float.MAX_VALUE
+        val dir = if (from.team == 0) 1f else -1f
+        for (e in entities) {
+            if (e === from || e.team != from.team || e.isGK) continue
+            val dx = e.x - from.x
+            val dy = e.y - from.y
+            val d = sqrt(dx * dx + dy * dy)
+            if (d < 50f || d > 650f) continue
+            val dot = (dx * ax + dy * ay) / d.coerceAtLeast(0.001f)
+            if (dot < 0.15f) continue
+            var oppDist = 260f
+            for (o in entities) {
+                if (o.team != from.team && !o.isGK) {
+                    val od = dist(o.x, o.y, e.x, e.y)
+                    if (od < oppDist) oppDist = od
+                }
+            }
+            val forward = dx * dir
+            val score = dot * 430f + forward * 0.55f - d * 0.35f + oppDist * 0.7f
+            if (score > bestScore) { bestScore = score; best = e }
+        }
+        return best
+    }
+
+    private fun bestLoftedTarget(from: Entity, ax: Float, ay: Float): Entity? {
+        var best: Entity? = null
+        var bestScore = -Float.MAX_VALUE
+        val dir = if (from.team == 0) 1f else -1f
+        for (e in entities) {
+            if (e === from || e.team != from.team || e.isGK) continue
+            val dx = e.x - from.x
+            val dy = e.y - from.y
+            val d = sqrt(dx * dx + dy * dy)
+            if (d < 80f || d > 720f) continue
+            val forward = dx * dir
+            if (forward < 40f) continue
+            val dot = (dx * ax + dy * ay) / d.coerceAtLeast(0.001f)
+            if (dot < 0.05f) continue
+            val score = forward * 0.9f + dot * 180f - d * 0.25f
+            if (score > bestScore) { bestScore = score; best = e }
+        }
+        return best
+    }
+
+    private fun bestAIPassTarget(from: Entity): Entity? {
+        val dir = if (from.team == 0) 1f else -1f
+        var best: Entity? = null
+        var bestScore = -Float.MAX_VALUE
+        for (e in entities) {
+            if (e === from || e.team != from.team || e.isGK) continue
+            val dx = e.x - from.x
+            val dy = e.y - from.y
+            val d = sqrt(dx * dx + dy * dy)
+            if (d < 60f || d > 620f) continue
+            var oppDist = 300f
+            for (o in entities) {
+                if (o.team != from.team && !o.isGK) {
+                    val od = dist(o.x, o.y, e.x, e.y)
+                    if (od < oppDist) oppDist = od
+                }
+            }
+            val forward = dx * dir
+            val score = forward * 0.8f - d * 0.35f + oppDist.coerceAtMost(180f) * 1.1f - abs(dy) * 0.15f
+            if (score > bestScore) { bestScore = score; best = e }
+        }
+        return best
+    }
+
+    private fun bestGKPassTarget(gk: Entity): Entity? {
+        val dir = if (gk.team == 0) 1f else -1f
+        var best: Entity? = null
+        var bestScore = -Float.MAX_VALUE
+        for (e in entities) {
+            if (e === gk || e.team != gk.team || e.isGK) continue
+            val dx = e.x - gk.x
+            val dy = e.y - gk.y
+            val d = sqrt(dx * dx + dy * dy)
+            if (d < 120f || d > 560f) continue
+            var oppDist = 320f
+            for (o in entities) {
+                if (o.team != gk.team && !o.isGK) {
+                    val od = dist(o.x, o.y, e.x, e.y)
+                    if (od < oppDist) oppDist = od
+                }
+            }
+            val forward = dx * dir
+            val score = forward * 0.6f - d * 0.4f + oppDist.coerceAtMost(160f) * 1.0f - abs(dy) * 0.2f
+            if (score > bestScore) { bestScore = score; best = e }
+        }
+        return best
+    }
+
+    // ================= USER ACTIONS =================
 
     private fun doHardKick(charge: Float) {
-        val controlled = controlledEntity() ?: return
-        if (dist(controlled.x, controlled.y, ballX, ballY) > ballControlRange) return
-        val goalX = fieldRight; val goalY = centerY
-        val dx = goalX - controlled.x; val dy = goalY - controlled.y
-        val d = max(sqrt(dx * dx + dy * dy), 1f)
-        val effectiveCharge = if (charge < 0.15f) 0.45f else charge
-        val power = kickPower * (0.65f + effectiveCharge * 0.85f)
-        ballVX = dx / d * power
-        ballVY = dy / d * power
-        ballVZ = 90f + effectiveCharge * 90f
-        homeShots++
-        lastKickerName = controlled.name
-        lastKickerTeam = 0
+        val c = controlledEntity() ?: return
+        if (possessor !== c) return
+        val goalX = fieldRight
+        val aimY = if (joyActive) (centerY + joyVectorY * 95f) else centerY
+        val targetY = aimY.coerceIn(goalBottom + 16f, goalTop - 16f)
+        val dx = goalX - c.x
+        val dy = targetY - c.y
+        val d = max(1f, sqrt(dx * dx + dy * dy))
+        val eff = if (charge < 0.15f) 0.45f else charge
+        val power = 760f * (0.68f + eff * 0.55f)
+        kickBall(c, dx / d * power, dy / d * power, 30f + eff * 50f, true)
         manualTimer = 0f
     }
 
     private fun doLowPass() {
-        val controlled = controlledEntity() ?: return
-        if (dist(controlled.x, controlled.y, ballX, ballY) > ballControlRange) return
-        val fx = controlled.faceX; val fy = controlled.faceY
-        val fLen = max(sqrt(fx * fx + fy * fy), 0.01f)
-        val ux = fx / fLen; val uy = fy / fLen
-        var best: Entity? = null; var bestScore = Float.MAX_VALUE
-        for (e in entities) {
-            if (e.team != 0 || e === controlled) continue
-            val dx = e.x - controlled.x; val dy = e.y - controlled.y
-            val d = sqrt(dx * dx + dy * dy)
-            if (d < 40f || d > 620f) continue
-            val dot = (dx * ux + dy * uy) / d
-            if (dot < 0.15f) continue
-            val score = d / (dot + 0.25f)
-            if (score < bestScore) { bestScore = score; best = e }
-        }
-        if (best != null) {
-            val dx = best.x - controlled.x; val dy = best.y - controlled.y
-            val d = max(sqrt(dx * dx + dy * dy), 1f)
-            ballVX = dx / d * passPower; ballVY = dy / d * passPower
+        val c = controlledEntity() ?: return
+        if (possessor !== c) return
+        val (ax, ay) = aimVector(c)
+        val rec = bestPassTarget(c, ax, ay)
+        if (rec != null) {
+            val dx = rec.x - c.x
+            val dy = rec.y - c.y
+            val d = max(1f, sqrt(dx * dx + dy * dy))
+            val speed = (d * 2.5f).coerceIn(380f, 700f)
+            kickBall(c, dx / d * speed, dy / d * speed, 0f, false)
+            switchTo(rec)
         } else {
-            ballVX = ux * passPower * 0.85f; ballVY = uy * passPower * 0.85f
+            kickBall(c, ax * 540f, ay * 540f, 0f, false)
         }
-        ballVZ = 0f; ballZ = 0f
-        lastKickerName = controlled.name
-        lastKickerTeam = 0
-        manualTimer = 0f
     }
 
     private fun doLoftedKick() {
-        val controlled = controlledEntity() ?: return
-        if (dist(controlled.x, controlled.y, ballX, ballY) > ballControlRange) return
-        val fx = controlled.faceX; val fy = controlled.faceY
-        val fLen = max(sqrt(fx * fx + fy * fy), 0.01f)
-        val ux = fx / fLen; val uy = fy / fLen
-
-        var target: Entity? = null
-        var bestScore = -Float.MAX_VALUE
-        for (e in entities) {
-            if (e.team != 0 || e === controlled) continue
-            val dx = e.x - controlled.x; val dy = e.y - controlled.y
-            val d = sqrt(dx * dx + dy * dy)
-            if (d < 80f || d > 700f) continue
-            val dot = (dx * ux + dy * uy) / d
-            if (dot < 0.0f) continue
-            val forwardBonus = dx * 0.5f
-            val score = dot * 400f + forwardBonus - d * 0.3f
-            if (score > bestScore) { bestScore = score; target = e }
+        val c = controlledEntity() ?: return
+        if (possessor !== c) return
+        val (ax, ay) = aimVector(c)
+        val rec = bestLoftedTarget(c, ax, ay)
+        if (rec != null) {
+            val dx = rec.x - c.x
+            val dy = rec.y - c.y
+            val d = max(1f, sqrt(dx * dx + dy * dy))
+            val speed = (d * 2.2f).coerceIn(420f, 640f)
+            kickBall(c, dx / d * speed, dy / d * speed, 210f, false)
+            switchTo(rec)
+        } else {
+            val tx = (c.x + ax * 320f).coerceIn(fieldLeft + 60f, fieldRight - 60f)
+            val ty = (c.y + ay * 320f).coerceIn(fieldBottom + 60f, fieldTop - 60f)
+            val dx = tx - c.x
+            val dy = ty - c.y
+            val d = max(1f, sqrt(dx * dx + dy * dy))
+            kickBall(c, dx / d * 560f, dy / d * 560f, 210f, false)
         }
-        val tx = target?.x ?: (controlled.x + ux * 420f)
-        val ty = target?.y ?: (controlled.y + uy * 420f)
-        val dx = tx - controlled.x; val dy = ty - controlled.y
-        val d = max(sqrt(dx * dx + dy * dy), 1f)
-        val power = passPower * 1.15f
-        ballVX = dx / d * power; ballVY = dy / d * power
-        ballVZ = 220f
-        lastKickerName = controlled.name
-        lastKickerTeam = 0
-        manualTimer = 0f
     }
+
+    // ================= AI =================
+
+    private fun updateAIBallCarrier(e: Entity, delta: Float) {
+        if (e.isGK) {
+            if (e.kickCooldown <= 0f) {
+                val rec = bestGKPassTarget(e)
+                if (rec != null) {
+                    val dx = rec.x - e.x
+                    val dy = rec.y - e.y
+                    val d = max(1f, sqrt(dx * dx + dy * dy))
+                    val speed = (d * 2.3f).coerceIn(340f, 640f)
+                    kickBall(e, dx / d * speed, dy / d * speed, 0f, false)
+                } else {
+                    val dir = if (e.team == 0) 1f else -1f
+                    val dy = (centerY - e.y).coerceIn(-60f, 60f) * 1.5f
+                    kickBall(e, dir * 560f, dy, 170f, false)
+                }
+                e.kickCooldown = 1.0f
+            }
+            return
+        }
+
+        if (e.kickCooldown > 0f) return
+
+        val oppGoalX = if (e.team == 0) fieldRight else fieldLeft
+        val distGoalX = abs(oppGoalX - e.x)
+        val distGoal = dist(e.x, e.y, oppGoalX, centerY)
+
+        if (distGoalX < 315f && distGoal < 360f) {
+            val aimY = centerY + ((((e.number * 53) % 101) - 50) / 50f) * 68f
+            val targetY = aimY.coerceIn(goalBottom + 18f, goalTop - 18f)
+            val dx = oppGoalX - e.x
+            val dy = targetY - e.y
+            val d = max(1f, sqrt(dx * dx + dy * dy))
+            val power = 690f + e.rating * 2.1f
+            kickBall(e, dx / d * power, dy / d * power, 35f, true)
+            e.kickCooldown = 1.4f
+            return
+        }
+
+        var nearOppDist = Float.MAX_VALUE
+        for (o in entities) {
+            if (o.team == e.team) continue
+            val d = dist(o.x, o.y, e.x, e.y)
+            if (d < nearOppDist) nearOppDist = d
+        }
+
+        if (nearOppDist < 54f) {
+            val rec = bestAIPassTarget(e)
+            if (rec != null) {
+                val dx = rec.x - e.x
+                val dy = rec.y - e.y
+                val d = max(1f, sqrt(dx * dx + dy * dy))
+                val speed = (d * 2.6f).coerceIn(360f, 680f)
+                kickBall(e, dx / d * speed, dy / d * speed, 0f, false)
+                e.kickCooldown = 0.9f
+            }
+        }
+    }
+
+    private fun aiCarrierMove(e: Entity, delta: Float) {
+        val oppGoalX = if (e.team == 0) fieldRight else fieldLeft
+        val dir = if (e.team == 0) 1f else -1f
+        var targetY = centerY
+        var nearestOpp: Entity? = null
+        var nd = Float.MAX_VALUE
+        for (o in entities) {
+            if (o.team == e.team) continue
+            val d2 = dist2(o.x, o.y, e.x, e.y)
+            if (d2 < nd) { nd = d2; nearestOpp = o }
+        }
+        if (nearestOpp != null && nd < 95f * 95f) {
+            val ahead = (nearestOpp.x - e.x) * dir
+            if (ahead > -20f) {
+                targetY = if (e.y >= nearestOpp.y) centerY + 120f else centerY - 120f
+            }
+        }
+        targetY = targetY.coerceIn(fieldBottom + 55f, fieldTop - 55f)
+        steerToTarget(e, oppGoalX, targetY, maxSpeedFor(e) * 0.95f, accelFor(e), delta)
+    }
+
+    private fun updateGK(e: Entity, delta: Float) {
+        val ownGoalX = if (e.team == 0) fieldLeft else fieldRight
+        val inward = if (e.team == 0) 1f else -1f
+        var targetX = ownGoalX + inward * 28f
+        var targetY = ballY.coerceIn(goalBottom + 6f, goalTop - 6f)
+
+        val distToGoal = abs(ballX - ownGoalX)
+        if (distToGoal < 180f && ballZ < 40f) {
+            val rush = 28f + (180f - distToGoal) * 0.32f
+            targetX = ownGoalX + inward * rush.coerceAtMost(105f)
+            targetY = ballY.coerceIn(goalBottom - 14f, goalTop + 14f)
+        }
+
+        val towardGoal = if (e.team == 0) ballVX < -180f else ballVX > 180f
+        if (towardGoal && abs(ballVX) > 1f) {
+            val t = (ownGoalX - ballX) / ballVX
+            if (t in 0f..1.5f) {
+                val interceptY = ballY + ballVY * t
+                targetY = interceptY.coerceIn(goalBottom - 6f, goalTop + 6f)
+                targetX = ownGoalX + inward * 18f
+            }
+        }
+
+        val speed = maxSpeedFor(e) * 1.12f
+        steerToTarget(e, targetX, targetY, speed, accelFor(e), delta)
+    }
+
+    private fun chaseBall(e: Entity, speedMul: Float, delta: Float) {
+        val lead = 0.14f
+        val tx = ballX + ballVX * lead
+        val ty = ballY + ballVY * lead
+        steerToTarget(e, tx, ty, maxSpeedFor(e) * speedMul, accelFor(e), delta)
+    }
+
+    private fun updateOffBallAI(e: Entity, delta: Float, possTeam: Int) {
+        val dir = if (e.team == 0) 1f else -1f
+        val ownGoalX = if (e.team == 0) fieldLeft else fieldRight
+        val attacking = possTeam == e.team
+        val group = when (e.role) {
+            "ST", "CF", "LW", "RW" -> 3
+            "CM", "CDM", "CAM", "LM", "RM" -> 2
+            else -> 1
+        }
+        var targetX: Float
+        var targetY: Float
+
+        if (attacking) {
+            val push = when (group) { 3 -> 0.26f; 2 -> 0.16f; else -> 0.08f }
+            targetX = baseWorldX(e) + dir * fieldW * push
+            val ballProgress = ((ballX - centerX) / fieldW) * dir
+            targetX += dir * fieldW * ballProgress * 0.18f
+            targetX = if (dir > 0) targetX.coerceIn(fieldLeft + fieldW * 0.22f, fieldRight - 85f)
+                      else targetX.coerceIn(fieldLeft + 85f, fieldRight - fieldW * 0.22f)
+            targetY = baseWorldY(e) + (ballY - centerY) * 0.20f
+            if (group == 3) targetY += (centerY - targetY) * 0.18f
+        } else {
+            targetX = baseWorldX(e) - dir * fieldW * 0.10f
+            val ballShift = (ballX - centerX) / fieldW
+            targetX -= dir * fieldW * ballShift * 0.22f
+            targetY = baseWorldY(e) + (ballY - centerY) * 0.30f
+
+            if (group <= 2) {
+                var mark: Entity? = null
+                var markD = Float.MAX_VALUE
+                for (o in entities) {
+                    if (o.team == e.team || o.isGK) continue
+                    val d = dist2(o.x, o.y, e.x, e.y)
+                    if (d < markD) { markD = d; mark = o }
+                }
+                if (mark != null && markD < 270f * 270f) {
+                    val goalSideX = mark.x + (if (ownGoalX > mark.x) 1f else -1f) * 38f
+                    targetX = goalSideX
+                    targetY = mark.y
+                }
+            }
+            targetX = targetX.coerceIn(fieldLeft + 70f, fieldRight - 70f)
+        }
+
+        targetY = targetY.coerceIn(fieldBottom + 40f, fieldTop - 40f)
+        val speed = maxSpeedFor(e) * (if (attacking) 0.95f else 1.02f)
+        steerToTarget(e, targetX, targetY, speed, accelFor(e), delta)
+    }
+
+    // ================= UPDATE =================
 
     private fun update(delta: Float) {
         if (paused) return
-        if (shootCharging) shootCharge = (shootCharge + delta * 1.3f).coerceAtMost(1f)
+        if (shootCharging) shootCharge = (shootCharge + delta * 1.25f).coerceAtMost(1f)
         if (manualTimer > 0f) manualTimer -= delta
 
         if (gameOver) return
@@ -880,102 +1232,197 @@ class MatchScreen(private val game: UdlGame) : Screen {
         if (timeLeft <= 0f) { timeLeft = 0f; gameOver = true; return }
 
         for (e in entities) {
-            e.moveBlend = (e.moveBlend - delta * 5f).coerceAtLeast(0f)
+            if (e.noControlTimer > 0f) e.noControlTimer = max(0f, e.noControlTimer - delta)
+            if (e.kickCooldown > 0f) e.kickCooldown = max(0f, e.kickCooldown - delta)
+        }
+
+        val controlled = controlledEntity()
+        possessor = computePossessor(controlled)
+
+        val poss = possessor
+        if (poss != null) {
+            val userDriving = poss === controlled && joyActive
+            if (!userDriving && (poss.team == 1 || poss !== controlled || poss.isGK)) {
+                updateAIBallCarrier(poss, delta)
+            }
         }
 
         val homeNear = nearestToBall(0)
         val awayNear = nearestToBall(1)
-        if (homeNear != null && awayNear != null) {
+        val activePoss = possessor
+        if (activePoss != null) {
+            if (activePoss.team == 0) homePossessionTime += delta else awayPossessionTime += delta
+        } else if (homeNear != null && awayNear != null) {
             val hd = dist2(homeNear.x, homeNear.y, ballX, ballY)
             val ad = dist2(awayNear.x, awayNear.y, ballX, ballY)
             if (hd < ad) homePossessionTime += delta else awayPossessionTime += delta
         }
 
-        val controlled = controlledEntity()
-        val boostMul = if (speedBoost) 1.18f else 1.0f
-        val aiSpeedMul = game.settings.difficulty.aiSpeedMul * boostMul
+        val boostMul = if (speedBoost) 1.22f else 1f
+        val possTeam = activePoss?.team ?: -1
 
         for (e in entities) {
+            val teamNearest = if (e.team == 0) homeNear else awayNear
             when {
                 e === controlled && joyActive -> {
-                    moveByVector(e, joyVectorX, joyVectorY, playerSpeed * boostMul, delta)
+                    val jLen = sqrt(joyVectorX * joyVectorX + joyVectorY * joyVectorY)
+                    val mag = jLen.coerceAtMost(1f)
+                    val maxSp = maxSpeedFor(e) * boostMul * mag
+                    val dvx: Float
+                    val dvy: Float
+                    if (jLen > 0.001f) {
+                        dvx = joyVectorX / jLen * maxSp
+                        dvy = joyVectorY / jLen * maxSp
+                    } else {
+                        dvx = 0f; dvy = 0f
+                    }
+                    steerVelocity(e, dvx, dvy, accelFor(e) * (if (speedBoost) 1.15f else 1f), delta)
+                    if (jLen > 0.12f) faceToward(e, joyVectorX, joyVectorY, delta)
                 }
-                e === controlled -> moveToward(e, ballX, ballY, playerSpeed * 0.75f * boostMul, delta)
-                e === homeNear -> moveToward(e, ballX, ballY, aiSpeed * aiSpeedMul, delta)
-                e === awayNear -> moveToward(e, ballX, ballY, aiSpeed * aiSpeedMul * 1.05f, delta)
-                else -> updateFormationAI(e, delta)
+                e === activePoss && e === controlled -> {
+                    steerVelocity(e, 0f, 0f, accelFor(e) * 1.3f, delta)
+                }
+                e === activePoss -> {
+                    if (e.isGK) {
+                        steerVelocity(e, 0f, 0f, accelFor(e), delta)
+                    } else {
+                        aiCarrierMove(e, delta)
+                    }
+                }
+                e.isGK -> updateGK(e, delta)
+                e === controlled -> chaseBall(e, 0.86f, delta)
+                e === teamNearest && possTeam != e.team -> chaseBall(e, 0.98f, delta)
+                else -> updateOffBallAI(e, delta, possTeam)
             }
-            clampEntity(e)
+            integrateEntity(e, delta)
         }
+        separatePlayers()
 
-        ballX += ballVX * delta
-        ballY += ballVY * delta
-        ballVX *= friction
-        ballVY *= friction
-        if (ballVX * ballVX + ballVY * ballVY < 100f) { ballVX = 0f; ballVY = 0f }
+        val possAfter = possessor
+        if (possAfter != null) {
+            val ahead = possAfter.radius + ballR + 7f
+            val tbx = possAfter.x + possAfter.faceX * ahead
+            val tby = possAfter.y + possAfter.faceY * ahead
+            val lerp = min(1f, 22f * delta)
+            ballX += (tbx - ballX) * lerp
+            ballY += (tby - ballY) * lerp
+            ballVX = possAfter.vx
+            ballVY = possAfter.vy
+            ballZ = 0f
+            ballVZ = 0f
 
-        if (ballZ > 0f || ballVZ > 0f) {
-            ballZ += ballVZ * delta
-            ballVZ -= 520f * delta
-            if (ballZ <= 0f) { ballZ = 0f; ballVZ = 0f }
+            if (possAfter.team == 0) ballX = max(ballX, fieldLeft + ballR)
+            if (possAfter.team == 1) ballX = min(ballX, fieldRight - ballR)
+            if (ballY !in goalBottom..goalTop) {
+                ballX = ballX.coerceIn(fieldLeft + ballR, fieldRight - ballR)
+            }
+            ballY = ballY.coerceIn(fieldBottom + ballR, fieldTop - ballR)
+        } else {
+            updateFreeBall(delta)
         }
-
-        if (ballY - ballR < fieldBottom) { ballY = fieldBottom + ballR; ballVY = -ballVY * 0.8f }
-        if (ballY + ballR > fieldTop) { ballY = fieldTop - ballR; ballVY = -ballVY * 0.8f }
 
         val inGoalMouth = ballY in goalBottom..goalTop
-        if (ballX - ballR < fieldLeft && !inGoalMouth) { ballX = fieldLeft + ballR; ballVX = -ballVX * 0.8f }
-        if (ballX + ballR > fieldRight && !inGoalMouth) { ballX = fieldRight - ballR; ballVX = -ballVX * 0.8f }
-
         val elapsed = totalSeconds - timeLeft
         val minute = (elapsed * 90f / totalSeconds).toInt().coerceIn(1, 90)
 
         if (ballX + ballR >= fieldRight && inGoalMouth) {
             playerScore++
             goals.add(GoalEvent(lastKickerName.ifEmpty { "Player" }, 0, minute))
-            ballX = fieldRight + ballR; ballVX = 0f; ballVY = 0f; ballZ = 0f; ballVZ = 0f
+            ballX = fieldRight - ballR
+            ballVX = 0f; ballVY = 0f; ballZ = 0f; ballVZ = 0f
             resetTimer = 1f
+            possessor = null
             return
         }
         if (ballX - ballR <= fieldLeft && inGoalMouth) {
             opponentScore++
             goals.add(GoalEvent(lastKickerName.ifEmpty { "Opponent" }, 1, minute))
-            ballX = fieldLeft - ballR; ballVX = 0f; ballVY = 0f; ballZ = 0f; ballVZ = 0f
+            ballX = fieldLeft + ballR
+            ballVX = 0f; ballVY = 0f; ballZ = 0f; ballVZ = 0f
             resetTimer = 1f
+            possessor = null
             return
+        }
+    }
+
+    private fun updateFreeBall(delta: Float) {
+        val speed = sqrt(ballVX * ballVX + ballVY * ballVY)
+        if (speed > 0.01f) {
+            val decay = exp(-0.9 * delta.toDouble()).toFloat()
+            ballVX *= decay
+            ballVY *= decay
+        }
+        if (ballVX * ballVX + ballVY * ballVY < 36f) { ballVX = 0f; ballVY = 0f }
+
+        ballX += ballVX * delta
+        ballY += ballVY * delta
+
+        if (ballZ > 0f || ballVZ > 0f) {
+            ballZ += ballVZ * delta
+            ballVZ -= 900f * delta
+            if (ballZ <= 0f) { ballZ = 0f; ballVZ = 0f }
+        }
+
+        val inMouth = ballY in goalBottom..goalTop
+        if (ballY - ballR < fieldBottom) { ballY = fieldBottom + ballR; ballVY = -ballVY * 0.7f }
+        if (ballY + ballR > fieldTop) { ballY = fieldTop - ballR; ballVY = -ballVY * 0.7f }
+        if (!inMouth) {
+            if (ballX - ballR < fieldLeft) { ballX = fieldLeft + ballR; ballVX = -ballVX * 0.7f }
+            if (ballX + ballR > fieldRight) { ballX = fieldRight - ballR; ballVX = -ballVX * 0.7f }
+        } else {
+            if (ballX - ballR < fieldLeft - 30f) { ballX = fieldLeft - 30f; ballVX = -ballVX * 0.5f }
+            if (ballX + ballR > fieldRight + 30f) { ballX = fieldRight + 30f; ballVX = -ballVX * 0.5f }
+        }
+
+        val ballSpeed = sqrt(ballVX * ballVX + ballVY * ballVY)
+        if (ballSpeed > 300f && ballZ < 45f) {
+            for (e in entities) {
+                if (!e.isGK) continue
+                val towardOwnGoal = if (e.team == 0) ballVX < -220f else ballVX > 220f
+                if (!towardOwnGoal) continue
+                val d = dist(e.x, e.y, ballX, ballY)
+                if (d < 66f) {
+                    val speedOut = abs(ballVX) * 0.32f + 110f
+                    if (e.team == 0) {
+                        ballVX = speedOut
+                        ballX = max(ballX, e.x + e.radius + ballR + 4f)
+                    } else {
+                        ballVX = -speedOut
+                        ballX = min(ballX, e.x - e.radius - ballR - 4f)
+                    }
+                    ballVY = (ballY - centerY) * 1.1f + (if ((e.number % 2) == 0) 85f else -85f)
+                    ballVZ = 45f
+                    e.noControlTimer = 0.5f
+                    lastKickerName = e.name
+                    lastKickerTeam = e.team
+                    return
+                }
+            }
         }
 
         for (e in entities) {
+            if (e.noControlTimer > 0f) continue
             val d = dist(e.x, e.y, ballX, ballY)
             if (d < e.radius + ballR && d > 0.01f && ballZ < 38f) {
                 val overlap = e.radius + ballR - d
-                val nx = (ballX - e.x) / d; val ny = (ballY - e.y) / d
-                ballX += nx * overlap; ballY += ny * overlap
-                val currentSpeed = sqrt(ballVX * ballVX + ballVY * ballVY)
-                if (currentSpeed < 100f) { ballVX = nx * dribbleSpeed; ballVY = ny * dribbleSpeed }
+                val nx = (ballX - e.x) / d
+                val ny = (ballY - e.y) / d
+                ballX += nx * overlap
+                ballY += ny * overlap
+                val vn = ballVX * nx + ballVY * ny
+                if (vn < 0f) {
+                    ballVX -= 1.4f * vn * nx
+                    ballVY -= 1.4f * vn * ny
+                }
+                ballVX += e.vx * 0.4f
+                ballVY += e.vy * 0.4f
                 lastKickerName = e.name
                 lastKickerTeam = e.team
             }
         }
-
-        val ballSpeed = sqrt(ballVX * ballVX + ballVY * ballVY)
-        if (ballSpeed < kickThreshold && ballZ < 20f) {
-            val aiHomeNearest = nearestAIToBall(0, controlled)
-            if (aiHomeNearest != null && dist(aiHomeNearest.x, aiHomeNearest.y, ballX, ballY) < aiHomeNearest.radius + ballR) {
-                val dx = fieldRight - aiHomeNearest.x; val dy = centerY - aiHomeNearest.y
-                val d = max(sqrt(dx * dx + dy * dy), 1f)
-                ballVX = dx / d * kickPower * 0.85f; ballVY = dy / d * kickPower * 0.85f
-                homeShots++; lastKickerName = aiHomeNearest.name; lastKickerTeam = 0
-            }
-            if (awayNear != null && dist(awayNear.x, awayNear.y, ballX, ballY) < awayNear.radius + ballR) {
-                val dx = fieldLeft - awayNear.x; val dy = centerY - awayNear.y
-                val d = max(sqrt(dx * dx + dy * dy), 1f)
-                val power = kickPower * game.settings.difficulty.aiKickMul * 0.85f
-                ballVX = dx / d * power; ballVY = dy / d * power
-                awayShots++; lastKickerName = awayNear.name; lastKickerTeam = 1
-            }
-        }
     }
+
+    // ================= HUD =================
 
     private fun drawHudShapes(shapes: ShapeRenderer, proj: Matrix4, w: Float, h: Float) {
         shapes.projectionMatrix = proj
@@ -1174,7 +1621,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
 
         worldTo3D(ballX, ballY, p3)
-        val ballHeight3D = 0.36f + ballZ * 0.012f
+        val ballHeight3D = 0.36f + ballZ * 0.06f
         ballInstance.transform.setToTranslation(p3.x, ballHeight3D, p3.z)
         ballInstance.calculateTransforms()
         mb.render(ballInstance, env)
