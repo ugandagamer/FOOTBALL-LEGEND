@@ -2,7 +2,6 @@ package com.joselegend.udl
 
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
-import com.badlogic.gdx.utils.JsonReader
 import kotlin.random.Random
 
 data class Player(
@@ -36,9 +35,16 @@ data class Formation(val name: String, val positions: List<FormPos>) {
 }
 
 object Db {
-    private fun hexToColor(hex: String): Color = Color.valueOf(hex.padStart(8, 'F').removePrefix("#").let {
-        if (it.length == 6) "FF$it" else it
-    })
+    // FIXED: correct hex parsing for #RRGGBB inputs
+    private fun hexToColor(hex: String): Color {
+        val h = hex.trim().removePrefix("#")
+        val padded = when (h.length) {
+            6 -> "${h}FF"
+            8 -> h
+            else -> "FFFFFFFF"
+        }
+        return Color.valueOf(padded)
+    }
 
     // Format: League|Country|TeamName|SHORT|primary|secondary|OVR|ATT|MID|DEF
     private const val RAW_TEAMS = """
@@ -144,9 +150,6 @@ Ligue 1|France|Montpellier|MHSC|#003B7E|#F5761A|73|73|73|73
         "GK", "RB", "CB", "CB", "LB", "CDM", "CM", "CM", "RW", "ST", "LW",
         "GK", "CB", "LB", "CM", "ST", "RW", "LW"
     )
-    private val slots = listOf("Starting XI", "Starting XI", "Starting XI", "Starting XI", "Starting XI",
-        "Starting XI", "Starting XI", "Starting XI", "Starting XI", "Starting XI", "Starting XI",
-        "Reserve", "Reserve", "Reserve", "Reserve", "Reserve", "Reserve", "Reserve")
 
     private fun generateSquad(team: Team): List<Player> {
         val rnd = Random(team.short.hashCode())
@@ -160,7 +163,7 @@ Ligue 1|France|Montpellier|MHSC|#003B7E|#F5761A|73|73|73|73
     }
 
     // 40 formations, format: name|x1,y1,role;x2,y2,role;... (11 positions, normalized 0..1; home attacks right)
-    private const val RAW_FORMATIONS = """
+    private val RAW_FORMATIONS = """
 4-4-2|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.85,LM;.45,.6,CM;.45,.4,CM;.45,.15,RM;.75,.62,ST;.75,.38,ST
 4-4-2 Diamond|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.5,CDM;.45,.72,CM;.45,.28,CM;.62,.5,CAM;.78,.62,ST;.78,.38,ST
 4-4-2 Flat|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.42,.85,LM;.42,.6,CM;.42,.4,CM;.42,.15,RM;.78,.6,ST;.78,.4,ST
