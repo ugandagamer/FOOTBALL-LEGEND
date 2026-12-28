@@ -2,6 +2,8 @@ package com.joselegend.udl
 
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.utils.JsonReader
+import com.badlogic.gdx.utils.JsonValue
 import java.util.WeakHashMap
 import kotlin.random.Random
 
@@ -110,7 +112,6 @@ class BracketMatch(
 }
 
 enum class TournamentStage { GROUP, KNOCKOUT, FINISHED }
-
 enum class TournamentFormat { KNOCKOUT, GROUP_KNOCKOUT }
 
 data class GroupEntry(val team: Team) {
@@ -174,7 +175,13 @@ Premier League|England|West Ham United|WHU|#7A263A|#1BB1E7|78|77|78|79
 Premier League|England|Everton|EVE|#003399|#FFFFFF|76|74|75|77
 Premier League|England|Wolverhampton|WOL|#FDB913|#231F20|75|75|75|75
 Premier League|England|Crystal Palace|CRY|#1B458F|#C4122E|75|76|74|75
-Premier League|England|Leicester City|LEI|#003090|#FDBE11|73|74|72|74
+Premier League|England|Bournemouth|BOU|#DA291C|#000000|78|78|78|77
+Premier League|England|Brentford|BRE|#E30613|#FFFFFF|76|77|75|76
+Premier League|England|Fulham|FUL|#FFFFFF|#000000|77|77|77|77
+Premier League|England|Nottingham Forest|NFO|#DD0000|#FFFFFF|79|80|78|79
+Premier League|England|Leeds United|LEE|#FFFFFF|#1D428A|75|76|74|75
+Premier League|England|Burnley|BUR|#6C1D45|#99D6EA|73|72|73|74
+Premier League|England|Sunderland|SUN|#EB172B|#FFFFFF|74|74|73|75
 La Liga|Spain|Real Madrid|RMA|#FEBE10|#FFFFFF|92|91|90|89
 La Liga|Spain|Barcelona|BAR|#A50044|#004D98|89|90|88|87
 La Liga|Spain|Atletico Madrid|ATM|#CB3524|#FFFFFF|86|85|86|87
@@ -187,6 +194,14 @@ La Liga|Spain|Real Betis|BET|#00954C|#FFFFFF|77|77|78|76
 La Liga|Spain|Girona|GIR|#D4001A|#FFFFFF|76|78|75|73
 La Liga|Spain|Osasuna|OSA|#DA291C|#0A346F|74|74|74|74
 La Liga|Spain|Celta Vigo|CEL|#8AC3EE|#FFFFFF|73|73|73|73
+La Liga|Spain|Mallorca|MLL|#E20613|#000000|74|74|74|74
+La Liga|Spain|Rayo Vallecano|RAY|#FFFFFF|#E53027|74|74|74|73
+La Liga|Spain|Getafe|GET|#005999|#FFFFFF|73|72|73|74
+La Liga|Spain|Alaves|ALA|#0761AF|#FFFFFF|73|72|73|74
+La Liga|Spain|Espanyol|EPD|#007FC8|#FFFFFF|72|72|72|73
+La Liga|Spain|Elche|ELC|#00913F|#FFFFFF|72|72|72|72
+La Liga|Spain|Levante|LEV|#B4053F|#003DA5|71|71|71|71
+La Liga|Spain|Real Oviedo|OVI|#0050A0|#FFFFFF|71|71|71|72
 Bundesliga|Germany|Bayern Munich|FCB|#DC052D|#FFFFFF|90|91|89|88
 Bundesliga|Germany|Borussia Dortmund|BVB|#FDE100|#000000|85|86|84|84
 Bundesliga|Germany|RB Leipzig|RBL|#DD0741|#FFFFFF|83|84|83|82
@@ -199,6 +214,12 @@ Bundesliga|Germany|Mainz|M05|#C3141E|#FFFFFF|74|74|74|74
 Bundesliga|Germany|Hoffenheim|TSG|#1961B5|#FFFFFF|75|76|75|74
 Bundesliga|Germany|Werder Bremen|SVW|#1D9053|#FFFFFF|74|75|74|74
 Bundesliga|Germany|Stuttgart|VFB|#FFFFFF|#E32219|77|78|77|76
+Bundesliga|Germany|Borussia M'gladbach|BMG|#000000|#FFFFFF|75|76|75|74
+Bundesliga|Germany|Augsburg|FCA|#BA3733|#FFFFFF|73|73|73|73
+Bundesliga|Germany|Koln|KOE|#FFFFFF|#ED1C24|73|73|73|72
+Bundesliga|Germany|Hamburg|HSV|#0A3F86|#000000|72|72|72|72
+Bundesliga|Germany|Heidenheim|FCH|#E30613|#FFFFFF|72|72|72|72
+Bundesliga|Germany|St. Pauli|STP|#6B4A2B|#FFFFFF|71|71|71|72
 Serie A|Italy|Inter|INT|#0068A8|#000000|87|88|87|87
 Serie A|Italy|AC Milan|MIL|#FB090B|#000000|85|85|85|85
 Serie A|Italy|Juventus|JUV|#000000|#FFFFFF|84|84|84|85
@@ -211,6 +232,14 @@ Serie A|Italy|Bologna|BOL|#A21C25|#1E2A55|78|78|79|77
 Serie A|Italy|Torino|TOR|#A6192E|#FFFFFF|75|74|75|76
 Serie A|Italy|Udinese|UDI|#000000|#FFFFFF|73|73|73|74
 Serie A|Italy|Genoa|GEN|#B71F2E|#00265D|73|73|73|73
+Serie A|Italy|Como|COM|#005CA9|#FFFFFF|74|74|74|73
+Serie A|Italy|Cagliari|CAG|#002350|#B90E2E|72|72|72|72
+Serie A|Italy|Hellas Verona|VER|#FFC72C|#003DA5|71|71|71|71
+Serie A|Italy|Lecce|LEC|#FFD200|#E30613|71|71|71|71
+Serie A|Italy|Parma|PAR|#FFFFFF|#000000|71|71|71|71
+Serie A|Italy|Sassuolo|SAS|#00A752|#000000|72|72|72|72
+Serie A|Italy|Pisa|PIS|#005CA9|#FFFFFF|70|70|70|70
+Serie A|Italy|Cremonese|CRE|#C8102E|#FFFFFF|70|70|70|70
 Ligue 1|France|Paris Saint-Germain|PSG|#004170|#DA291C|88|89|88|86
 Ligue 1|France|Monaco|ASM|#E20E0E|#FFFFFF|82|83|81|81
 Ligue 1|France|Marseille|OM|#2FAEE0|#FFFFFF|81|82|80|80
@@ -221,8 +250,14 @@ Ligue 1|France|Rennes|REN|#E23A2E|#000000|77|78|77|76
 Ligue 1|France|Lens|RCL|#E71D25|#FFE500|76|76|76|76
 Ligue 1|France|Strasbourg|RCS|#009AE4|#FFFFFF|74|74|74|74
 Ligue 1|France|Nantes|NAN|#FDC300|#00864D|73|73|73|73
-Ligue 1|France|Reims|SDR|#EE2223|#FFFFFF|73|73|73|73
-Ligue 1|France|Montpellier|MHSC|#003B7E|#F5761A|73|73|73|73
+Ligue 1|France|Toulouse|TOU|#6E2585|#FFFFFF|74|74|74|73
+Ligue 1|France|Brest|BRS|#E30613|#FFFFFF|74|74|74|73
+Ligue 1|France|Auxerre|AUX|#0055A4|#FFFFFF|72|72|72|72
+Ligue 1|France|Angers|ANG|#000000|#FFFFFF|71|71|71|71
+Ligue 1|France|Le Havre|HAC|#0055A4|#FFFFFF|71|71|71|71
+Ligue 1|France|Lorient|LOR|#F77F00|#000000|72|72|72|72
+Ligue 1|France|Metz|MET|#8B0000|#FFFFFF|71|71|71|71
+Ligue 1|France|Paris FC|PFC|#004B8D|#FFFFFF|72|72|72|72
 National|Brazil|Brazil|BRA|#009C3B|#FFDF00|92|92|91|90
 National|Argentina|Argentina|ARG|#74ACDF|#FFFFFF|91|92|90|89
 National|France|France NT|FRA|#0055A4|#FFFFFF|90|90|89|89
@@ -239,14 +274,37 @@ National|Morocco|Morocco|MAR|#C1272D|#006233|82|82|81|82
 National|Cameroon|Cameroon|CMR|#007A5E|#CE1126|78|78|77|78
 National|Ghana|Ghana|GHA|#006B3F|#FCD116|77|77|77|77
 National|Ivory Coast|Ivory Coast|CIV|#F77F00|#FFFFFF|78|79|77|77
+National|Italy|Italy NT|ITA|#0066CC|#FFFFFF|86|86|86|86
+National|Belgium|Belgium NT|BEL|#000000|#FDDA24|85|85|85|84
+National|Croatia|Croatia NT|CRO|#FF0000|#FFFFFF|83|83|83|82
+National|Uruguay|Uruguay NT|URU|#74ACDF|#FFFFFF|82|82|81|82
+National|Colombia|Colombia NT|COL|#FCD116|#003893|81|81|80|80
+National|Mexico|Mexico NT|MEX|#006847|#FFFFFF|80|80|79|80
+National|USA|USA NT|USA|#FFFFFF|#3C3B6E|79|79|79|79
+National|Japan|Japan NT|JPN|#0000FF|#FFFFFF|80|80|80|79
+National|South Korea|South Korea NT|KOR|#FFFFFF|#CD2E3A|79|79|78|79
+National|Denmark|Denmark NT|DEN|#C60C30|#FFFFFF|81|81|80|81
+National|Switzerland|Switzerland NT|SUI|#D52B1E|#FFFFFF|79|79|79|79
+National|Poland|Poland NT|POL|#FFFFFF|#DC143C|79|79|78|79
+National|Turkey|Turkey NT|TUR|#E30A17|#FFFFFF|78|78|78|77
+National|Australia|Australia NT|AUS|#FFCD00|#00843D|74|74|73|74
+National|Saudi Arabia|Saudi Arabia NT|KSA|#006C35|#FFFFFF|73|73|73|72
+National|Qatar|Qatar NT|QAT|#8A1538|#FFFFFF|72|72|72|72
+National|Tunisia|Tunisia NT|TUN|#E70013|#FFFFFF|76|76|76|76
+National|Algeria|Algeria NT|ALG|#006233|#FFFFFF|78|78|77|78
+National|Mali|Mali NT|MLI|#14B53A|#FCD116|77|77|77|76
+National|South Africa|South Africa NT|RSA|#007A4D|#FFB612|74|74|74|74
+National|DR Congo|DR Congo NT|COD|#007FFF|#FCD116|76|76|75|76
+National|Burkina Faso|Burkina Faso NT|BFA|#EF2B2D|#009E49|75|75|75|75
+National|Guinea|Guinea NT|GUI|#CE1126|#FCD116|75|75|75|75
+National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
 """
 
     val leagues: List<String> get() = rawTeams.map { it.league }.distinct()
-
     val clubLeagues: List<String> get() = listOf("Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1")
 
     private val rawTeams: List<Team> by lazy {
-        RAW_TEAMS.trim().lines().map { line ->
+        val builtIn = RAW_TEAMS.trim().lines().map { line ->
             val p = line.split("|")
             val team = Team(
                 league = p[0], country = p[1], name = p[2], short = p[3],
@@ -256,14 +314,69 @@ National|Ivory Coast|Ivory Coast|CIV|#F77F00|#FFFFFF|78|79|77|77
             )
             team.players = generateSquad(team)
             team
+        }.toMutableList()
+
+        val overrides = loadJsonTeams()
+        for (ov in overrides) {
+            val idx = builtIn.indexOfFirst {
+                it.short.equals(ov.short, ignoreCase = true) ||
+                    it.name.equals(ov.name, ignoreCase = true)
+            }
+            if (idx >= 0) builtIn[idx] = ov else builtIn.add(ov)
+        }
+        builtIn
+    }
+
+    private fun loadJsonTeams(): List<Team> {
+        return try {
+            val file = Gdx.files.internal("data/teams.json")
+            if (!file.exists()) return emptyList()
+            val root = JsonReader().parse(file)
+            if (!root.isArray) return emptyList()
+            val out = mutableListOf<Team>()
+            for (tv in root) {
+                val name = if (tv.has("name")) tv.getString("name") else continue
+                val short = if (tv.has("short")) tv.getString("short") else name.take(3).uppercase()
+                val league = if (tv.has("league")) tv.getString("league") else "Custom"
+                val country = if (tv.has("country")) tv.getString("country") else "Unknown"
+                val primary = hexToColor(if (tv.has("primary")) tv.getString("primary") else "#FFFFFF")
+                val secondary = hexToColor(if (tv.has("secondary")) tv.getString("secondary") else "#000000")
+                val overall = if (tv.has("overall")) tv.getInt("overall") else 75
+                val attack = if (tv.has("attack")) tv.getInt("attack") else overall
+                val midfield = if (tv.has("midfield")) tv.getInt("midfield") else overall
+                val defense = if (tv.has("defense")) tv.getInt("defense") else overall
+
+                val parsedPlayers = mutableListOf<Player>()
+                val pv = tv.get("players")
+                if (pv != null && pv.isArray) {
+                    var autoNumber = 1
+                    for (p in pv) {
+                        if (!p.has("name")) continue
+                        val pname = p.getString("name")
+                        val pos = if (p.has("position")) p.getString("position") else "CM"
+                        val rating = if (p.has("rating")) p.getInt("rating") else overall
+                        val number = if (p.has("number")) p.getInt("number") else autoNumber
+                        val form = if (p.has("form")) p.getInt("form") else 0
+                        parsedPlayers.add(Player(pname, pos, rating, number, form))
+                        autoNumber++
+                    }
+                }
+
+                val team = Team(league, country, name, short, primary, secondary, overall, attack, midfield, defense)
+                team.players = if (parsedPlayers.isNotEmpty()) parsedPlayers.toMutableList() else generateSquad(team)
+                out.add(team)
+            }
+            out
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
     fun teamsInLeague(league: String): List<Team> = rawTeams.filter { it.league == league }
     fun allTeams(): List<Team> = rawTeams
-    fun teamByShort(short: String): Team? = rawTeams.firstOrNull { it.short == short }
+    fun teamByShort(short: String): Team? = rawTeams.firstOrNull { it.short.equals(short, true) }
 
-    fun leagueTeams(leagueName: String, count: Int = 8): List<Team> =
+    fun leagueTeams(leagueName: String, count: Int = Int.MAX_VALUE): List<Team> =
         teamsInLeague(leagueName).sortedByDescending { it.overall }.take(count)
 
     private val namePools = mapOf(
@@ -283,24 +396,52 @@ National|Ivory Coast|Ivory Coast|CIV|#F77F00|#FFFFFF|78|79|77|77
         "Morocco" to listOf("Benali", "El Amrani", "Hakimi", "Ziyech", "Benzia", "Ait Taleb", "Said", "Idrissi"),
         "Cameroon" to listOf("Etoo", "Mbia", "Nkoulou", "Onana", "Aboubakar", "Choupo", "Fai", "Ngadeu"),
         "Ghana" to listOf("Asamoah", "Mensah", "Kouassi", "Ayew", "Boateng", "Wakaso", "Agyemang", "Sarpong"),
-        "Ivory Coast" to listOf("Kone", "Toure", "Bamba", "Gervinho", "Zaha", "Serey", "Gradel", "Kessie")
+        "Ivory Coast" to listOf("Kone", "Toure", "Bamba", "Gervinho", "Zaha", "Serey", "Gradel", "Kessie"),
+        "Belgium" to listOf("Peeters", "Janssens", "Maes", "Jacobs", "Mertens", "Willems", "Claes", "Goossens"),
+        "Croatia" to listOf("Horvat", "Kovac", "Babic", "Maric", "Novak", "Juric", "Knezevic", "Vukovic"),
+        "Uruguay" to listOf("Rodriguez", "Gonzalez", "Martinez", "Pereira", "Fernandez", "Silva", "Castro", "Suarez"),
+        "Colombia" to listOf("Rodriguez", "Gomez", "Martinez", "Garcia", "Lopez", "Diaz", "Munoz", "Rojas"),
+        "Mexico" to listOf("Hernandez", "Garcia", "Martinez", "Lopez", "Gonzalez", "Perez", "Sanchez", "Ramirez"),
+        "USA" to listOf("Smith", "Johnson", "Williams", "Brown", "Jones", "Miller", "Davis", "Wilson"),
+        "Japan" to listOf("Tanaka", "Sato", "Suzuki", "Takahashi", "Watanabe", "Ito", "Yamamoto", "Nakamura"),
+        "South Korea" to listOf("Kim", "Lee", "Park", "Choi", "Jung", "Kang", "Cho", "Yoon"),
+        "Denmark" to listOf("Nielsen", "Jensen", "Hansen", "Pedersen", "Andersen", "Christensen", "Larsen", "Sorensen"),
+        "Switzerland" to listOf("Muller", "Meier", "Schmid", "Keller", "Weber", "Huber", "Schneider", "Meyer"),
+        "Poland" to listOf("Nowak", "Kowalski", "Wisniewski", "Wojcik", "Kowalczyk", "Kaminski", "Lewandowski", "Zielinski"),
+        "Turkey" to listOf("Yilmaz", "Kaya", "Demir", "Celik", "Sahin", "Ozturk", "Aydin", "Arslan"),
+        "Australia" to listOf("Smith", "Jones", "Williams", "Brown", "Wilson", "Taylor", "Anderson", "Thomas"),
+        "Saudi Arabia" to listOf("Al-Shehri", "Al-Harbi", "Al-Qahtani", "Al-Dossari", "Al-Ghamdi", "Al-Zahrani", "Al-Otaibi", "Al-Mutairi"),
+        "Qatar" to listOf("Al-Hajri", "Al-Kuwari", "Al-Thani", "Al-Mohannadi", "Al-Ansari", "Al-Emadi", "Al-Sulaiti", "Al-Marri"),
+        "Tunisia" to listOf("Ben Youssef", "Msakni", "Khazri", "Sassi", "Bronn", "Talbi", "Laidouni", "Dahmen"),
+        "Algeria" to listOf("Mahrez", "Bennacer", "Bounedjah", "Feghouli", "Slimani", "Atal", "Mandi", "Belaid"),
+        "Mali" to listOf("Keita", "Traore", "Doucoure", "Haidara", "Sissoko", "Coulibaly", "Diarra", "Samake"),
+        "South Africa" to listOf("Dlamini", "Nkosi", "Mokoena", "Zwane", "Foster", "Mbeki", "Mabena", "Tau"),
+        "DR Congo" to listOf("Bakambu", "Mbemba", "Mukiele", "Wissa", "Kabasele", "Masuaku", "Bolasie", "Moutinho"),
+        "Burkina Faso" to listOf("Traore", "Kabore", "Tapsoba", "Sangare", "Ouattara", "Bance", "Dabo", "Yago"),
+        "Guinea" to listOf("Keita", "Diallo", "Sow", "Camara", "Sylla", "Conte", "Cisse", "Barry"),
+        "Zambia" to listOf("Mweene", "Sunzu", "Musonda", "Daka", "Mwepu", "Sakala", "Kangwa", "Chama")
     )
+
     private val firstNames = listOf(
         "Marco", "Andrea", "Luca", "Diego", "Carlos", "Joao", "Pierre", "Thomas", "James", "Ryan",
         "Ollie", "Karim", "Yussuf", "Rafael", "Sergio", "Bruno", "Kevin", "Leon", "Nico", "Alex",
         "Mohamed", "Sadio", "Victor", "Sami", "Hakim", "Andre", "Jordan", "Mateo"
     )
-    private val positions = listOf(
-        "GK", "RB", "CB", "CB", "LB", "CDM", "CM", "CM", "RW", "ST", "LW",
-        "GK", "CB", "LB", "CM", "ST", "RW", "LW"
+
+    // 23-player FIFA-style squad: 3 GK, 8 DEF, 7 MID, 5 FWD
+    private val squadPositions = listOf(
+        "GK", "GK", "GK",
+        "RB", "LB", "CB", "CB", "CB", "CB", "RB", "LB",
+        "CDM", "CM", "CM", "CM", "CAM", "LM", "RM",
+        "LW", "RW", "ST", "ST", "CF"
     )
 
     private fun generateSquad(team: Team): MutableList<Player> {
         val rnd = Random(team.short.hashCode())
         val pool = namePools[team.country] ?: namePools["England"]!!
-        return positions.mapIndexed { i, pos ->
+        return squadPositions.mapIndexed { i, pos ->
             val nm = "${firstNames[rnd.nextInt(firstNames.size)]} ${pool[rnd.nextInt(pool.size)]}"
-            val rating = (team.overall + rnd.nextInt(-3, 4)).coerceIn(60, 95)
+            val rating = (team.overall + rnd.nextInt(-5, 6)).coerceIn(55, 95)
             Player(nm, pos, rating, i + 1)
         }.toMutableList()
     }
