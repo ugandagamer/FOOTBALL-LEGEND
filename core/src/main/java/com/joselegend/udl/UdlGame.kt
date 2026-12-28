@@ -174,9 +174,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 return true
             }
 
-            override fun touchUp(screenX: Int, screenY: Int, pointer: Int): Boolean {
-                touchActive = false
-                return true
+            override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+    touchActive = false
+    return true
             }
         }
     }
