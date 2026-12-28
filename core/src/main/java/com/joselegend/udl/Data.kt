@@ -31,7 +31,6 @@ data class FormPos(val x: Float, val y: Float, val role: String)
 data class Formation(val name: String, val positions: List<FormPos>)
 
 enum class MatchContext { QUICK, LEAGUE, TOURNAMENT, MASTER_LEAGUE }
-
 data class GoalEvent(val scorer: String, val team: Int, val minute: Int)
 
 data class MatchResult(
@@ -162,7 +161,8 @@ object Db {
     private fun hexToColor(hex: String): Color {
         val h = hex.trim().removePrefix("#")
         val padded = when (h.length) { 6 -> "${h}FF"; 8 -> h; else -> "FFFFFFFF" }
-        return Color.valueOf(padded)
+        // FIX: .cpy() so each team owns its own Color object (Color.valueOf returns shared static tmp)
+        return Color.valueOf(padded).cpy()
     }
 
     private const val RAW_TEAMS = """
@@ -320,6 +320,10 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
             team
         }.toMutableList()
 
+        // 1) Embedded real squads fallback for elite clubs
+        applyEmbeddedRealSquads(builtIn)
+
+        // 2) CSV dataset overrides all leagues + national teams if files exist
         val csvOverrides = loadCsvOverrides()
         if (csvOverrides.isNotEmpty()) {
             for (ov in csvOverrides) {
@@ -346,9 +350,114 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         builtIn
     }
 
+    private fun applyEmbeddedRealSquads(teams: MutableList<Team>) {
+        val map = mapOf(
+            "MCI" to listOf(
+                Player("Ederson", "GK", 87, 31), Player("Stefan Ortega", "GK", 82, 18),
+                Player("Kyle Walker", "RB", 81, 2), Player("Ruben Dias", "CB", 89, 3),
+                Player("Nathan Ake", "CB", 83, 6), Player("John Stones", "CB", 85, 5),
+                Player("Manuel Akanji", "CB", 84, 25), Player("Josko Gvardiol", "LB", 85, 24),
+                Player("Rodri", "CDM", 92, 16), Player("Mateo Kovacic", "CM", 83, 8),
+                Player("Bernardo Silva", "CM", 87, 20), Player("Kevin De Bruyne", "CAM", 89, 17),
+                Player("Phil Foden", "CAM", 88, 47), Player("Erling Haaland", "ST", 93, 9),
+                Player("Jeremy Doku", "LW", 85, 11), Player("Savinho", "RW", 82, 26),
+                Player("Jack Grealish", "LW", 83, 10), Player("Oscar Bobb", "RW", 76, 52),
+                Player("Rico Lewis", "RB", 79, 82), Player("Matheus Nunes", "CM", 80, 27)
+            ),
+            "ARS" to listOf(
+                Player("David Raya", "GK", 85, 22), Player("Neto", "GK", 79, 32),
+                Player("Ben White", "RB", 82, 4), Player("William Saliba", "CB", 87, 2),
+                Player("Gabriel", "CB", 86, 6), Player("Riccardo Calafiori", "LB", 82, 33),
+                Player("Jurrien Timber", "RB", 82, 12), Player("Takehiro Tomiyasu", "RB", 78, 18),
+                Player("Declan Rice", "CDM", 87, 41), Player("Thomas Partey", "CDM", 81, 5),
+                Player("Martin Odegaard", "CAM", 87, 8), Player("Mikel Merino", "CM", 82, 23),
+                Player("Jorginho", "CM", 78, 20), Player("Ethan Nwaneri", "CAM", 76, 53),
+                Player("Bukayo Saka", "RW", 88, 7), Player("Gabriel Martinelli", "LW", 82, 11),
+                Player("Leandro Trossard", "LW", 82, 19), Player("Kai Havertz", "ST", 82, 29),
+                Player("Gabriel Jesus", "ST", 81, 9), Player("Oleksandr Zinchenko", "LB", 79, 17)
+            ),
+            "LIV" to listOf(
+                Player("Alisson", "GK", 88, 1), Player("Caoimhin Kelleher", "GK", 80, 62),
+                Player("Trent Alexander-Arnold", "RB", 86, 66), Player("Virgil Van Dijk", "CB", 88, 4),
+                Player("Ibrahima Konate", "CB", 84, 5), Player("Andy Robertson", "LB", 84, 26),
+                Player("Joe Gomez", "CB", 79, 2), Player("Kostas Tsimikas", "LB", 78, 21),
+                Player("Alexis Mac Allister", "CM", 85, 10), Player("Ryan Gravenberch", "CDM", 83, 38),
+                Player("Dominik Szoboszlai", "CM", 82, 8), Player("Curtis Jones", "CM", 79, 17),
+                Player("Wataru Endo", "CDM", 78, 3), Player("Harvey Elliott", "CAM", 79, 19),
+                Player("Mohamed Salah", "RW", 89, 11), Player("Luis Diaz", "LW", 85, 7),
+                Player("Cody Gakpo", "LW", 82, 18), Player("Darwin Nunez", "ST", 82, 9),
+                Player("Diogo Jota", "ST", 83, 20), Player("Federico Chiesa", "RW", 79, 14)
+            ),
+            "RMA" to listOf(
+                Player("Thibaut Courtois", "GK", 90, 1), Player("Andriy Lunin", "GK", 82, 13),
+                Player("Dani Carvajal", "RB", 85, 2), Player("Antonio Rudiger", "CB", 87, 22),
+                Player("Eder Militao", "CB", 85, 3), Player("David Alaba", "CB", 83, 4),
+                Player("Ferland Mendy", "LB", 83, 23), Player("Fran Garcia", "LB", 79, 20),
+                Player("Aurelien Tchouameni", "CDM", 85, 18), Player("Eduardo Camavinga", "CM", 85, 6),
+                Player("Federico Valverde", "CM", 87, 15), Player("Luka Modric", "CM", 85, 10),
+                Player("Jude Bellingham", "CAM", 90, 5), Player("Vinicius Junior", "LW", 92, 7),
+                Player("Kylian Mbappe", "ST", 93, 9), Player("Rodrygo", "RW", 86, 11),
+                Player("Brahim Diaz", "RW", 82, 21), Player("Endrick", "ST", 78, 16),
+                Player("Arda Guler", "CAM", 82, 24), Player("Lucas Vazquez", "RB", 79, 17)
+            ),
+            "BAR" to listOf(
+                Player("Marc-Andre ter Stegen", "GK", 85, 1), Player("Inaki Pena", "GK", 78, 13),
+                Player("Jules Kounde", "RB", 84, 23), Player("Pau Cubarsi", "CB", 82, 2),
+                Player("Ronald Araujo", "CB", 84, 4), Player("Andreas Christensen", "CB", 80, 15),
+                Player("Alejandro Balde", "LB", 83, 3), Player("Eric Garcia", "CB", 79, 24),
+                Player("Frenkie de Jong", "CM", 86, 21), Player("Pedri", "CM", 88, 8),
+                Player("Marc Casado", "CDM", 79, 17), Player("Gavi", "CM", 83, 6),
+                Player("Dani Olmo", "CAM", 85, 20), Player("Fermin Lopez", "CAM", 80, 16),
+                Player("Lamine Yamal", "RW", 88, 27), Player("Raphinha", "LW", 85, 11),
+                Player("Robert Lewandowski", "ST", 87, 9), Player("Ferran Torres", "ST", 81, 7),
+                Player("Ansu Fati", "LW", 78, 10), Player("Pablo Torre", "CAM", 77, 18)
+            ),
+            "FCB" to listOf(
+                Player("Manuel Neuer", "GK", 88, 1), Player("Sven Ulreich", "GK", 76, 26),
+                Player("Joshua Kimmich", "RB", 87, 6), Player("Dayot Upamecano", "CB", 84, 2),
+                Player("Kim Min-jae", "CB", 84, 3), Player("Alphonso Davies", "LB", 85, 19),
+                Player("Eric Dier", "CB", 79, 15), Player("Hiroki Ito", "CB", 78, 21),
+                Player("Leon Goretzka", "CM", 84, 8), Player("Joao Palhinha", "CDM", 83, 16),
+                Player("Aleksandar Pavlovic", "CDM", 78, 45), Player("Konrad Laimer", "CM", 80, 27),
+                Player("Jamal Musiala", "CAM", 87, 42), Player("Harry Kane", "ST", 90, 9),
+                Player("Leroy Sane", "RW", 84, 10), Player("Michael Olise", "RW", 85, 17),
+                Player("Serge Gnabry", "LW", 82, 7), Player("Kingsley Coman", "LW", 83, 11),
+                Player("Mathys Tel", "ST", 77, 39), Player("Thomas Muller", "CAM", 84, 25)
+            ),
+            "PSG" to listOf(
+                Player("Gianluigi Donnarumma", "GK", 86, 99), Player("Matvey Safonov", "GK", 79, 40),
+                Player("Achraf Hakimi", "RB", 85, 2), Player("Marquinhos", "CB", 85, 5),
+                Player("Willian Pacho", "CB", 80, 51), Player("Nuno Mendes", "LB", 84, 25),
+                Player("Lucas Hernandez", "CB", 81, 21), Player("Presnel Kimpembe", "CB", 80, 3),
+                Player("Vitinha", "CM", 85, 17), Player("Warren Zaire-Emery", "CM", 83, 33),
+                Player("Fabian Ruiz", "CM", 83, 8), Player("Joao Neves", "CDM", 82, 87),
+                Player("Marco Asensio", "CAM", 80, 11), Player("Ousmane Dembele", "RW", 85, 10),
+                Player("Bradley Barcola", "LW", 83, 29), Player("Desire Doue", "RW", 78, 14),
+                Player("Randal Kolo Muani", "ST", 80, 23), Player("Goncalo Ramos", "ST", 80, 9),
+                Player("Lee Kang-in", "CAM", 80, 19), Player("Senny Mayulu", "CM", 75, 24)
+            ),
+            "INT" to listOf(
+                Player("Yann Sommer", "GK", 85, 1), Player("Josep Martinez", "GK", 77, 13),
+                Player("Denzel Dumfries", "RB", 83, 2), Player("Alessandro Bastoni", "CB", 86, 95),
+                Player("Francesco Acerbi", "CB", 82, 15), Player("Federico Dimarco", "LB", 85, 32),
+                Player("Benjamin Pavard", "CB", 83, 28), Player("Stefan de Vrij", "CB", 80, 6),
+                Player("Nicolo Barella", "CM", 87, 23), Player("Hakan Calhanoglu", "CDM", 86, 20),
+                Player("Henrikh Mkhitaryan", "CM", 82, 22), Player("Davide Frattesi", "CM", 80, 16),
+                Player("Kristjan Asllani", "CDM", 77, 21), Player("Piotr Zielinski", "CAM", 81, 7),
+                Player("Lautaro Martinez", "ST", 89, 10), Player("Marcus Thuram", "ST", 85, 9),
+                Player("Mehdi Taremi", "ST", 79, 99), Player("Joaquin Correa", "ST", 77, 11),
+                Player("Carlos Augusto", "LB", 79, 30), Player("Matteo Darmian", "RB", 78, 36)
+            )
+        )
+        for (t in teams) {
+            val real = map[t.short] ?: continue
+            t.players = real.map { it.copy() }.toMutableList()
+        }
+    }
+
     // ================= CSV.GZ DATASET LOADER =================
 
-    private val TM_COMPETITIONS = mapOf(
+    private val TM_LEAGUES = mapOf(
         "GB1" to "Premier League",
         "ES1" to "La Liga",
         "L1" to "Bundesliga",
@@ -460,6 +569,11 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         return COUNTRY_ALIASES[t] ?: t
     }
 
+    private fun normalizeId(s: String?): String {
+        if (s.isNullOrBlank()) return ""
+        return s.trim().substringBefore('.')
+    }
+
     private fun mapPosition(pos: String?, sub: String?): String {
         val p = (pos ?: "").lowercase()
         val s = (sub ?: "").lowercase()
@@ -486,9 +600,9 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
     }
 
     private fun ratingFromValue(v: Float): Int {
-        if (v <= 0f) return 62
-        val r = 58.0 + 9.5 * log10(max(v, 50_000f) / 50_000f)
-        return r.roundToInt().coerceIn(60, 95)
+        if (v <= 0f) return 64
+        val r = 58.0 + 9.5 * log10(max(v.toDouble(), 50_000.0) / 50_000.0)
+        return r.roundToInt().coerceIn(60, 94)
     }
 
     private fun openGzAsset(name: String, log: StringBuilder): BufferedReader? {
@@ -497,9 +611,7 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
             "assets/$name", "assets/data/$name", "assets/dataset/$name"
         )
         for (c in candidates) {
-            val fh = try { Gdx.files.internal(c) } catch (e: Exception) {
-                log.append("badpath $c; "); continue
-            }
+            val fh = try { Gdx.files.internal(c) } catch (e: Exception) { continue }
             val exists = try { fh.exists() } catch (e: Exception) { false }
             if (exists) {
                 log.append("FOUND $c; ")
@@ -509,19 +621,18 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                     log.append("readfail ${e.javaClass.simpleName}; ")
                     null
                 }
-            } else {
-                log.append("miss $c; ")
             }
         }
         return null
     }
 
-    private fun parseCsvLine(line: String): List<String> {
-        val out = ArrayList<String>(24)
+    private fun extractFields(line: String, maxCol: Int): Array<String?> {
+        val out = Array<String?>(maxCol + 1) { null }
         var i = 0
+        var col = 0
         val n = line.length
-        while (i < n) {
-            if (line[i] == '"') {
+        while (i <= n && col <= maxCol) {
+            if (i < n && line[i] == '"') {
                 i++
                 val sb = StringBuilder()
                 while (i < n) {
@@ -530,14 +641,13 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                         else { i++; break }
                     } else { sb.append(line[i]); i++ }
                 }
-                out.add(sb.toString())
-                if (i < n && line[i] == ',') i++
+                out[col] = sb.toString()
             } else {
                 val start = i
                 while (i < n && line[i] != ',') i++
-                out.add(line.substring(start, i))
-                if (i < n && line[i] == ',') i++
+                out[col] = line.substring(start, i)
             }
+            if (i < n && line[i] == ',') { i++; col++ } else break
         }
         return out
     }
@@ -545,11 +655,28 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
     private fun readHeader(reader: BufferedReader): Map<String, Int> {
         val raw = reader.readLine() ?: return emptyMap()
         val line = raw.removePrefix("\uFEFF")
-        val cols = parseCsvLine(line)
-        val map = HashMap<String, Int>(cols.size)
-        cols.forEachIndexed { idx, name ->
-            val clean = name.trim().trim('"').trim()
-            map[clean] = idx
+        val map = HashMap<String, Int>()
+        var i = 0
+        var col = 0
+        val n = line.length
+        while (i <= n) {
+            val start = i
+            if (i < n && line[i] == '"') {
+                i++
+                val sb = StringBuilder()
+                while (i < n) {
+                    if (line[i] == '"') {
+                        if (i + 1 < n && line[i + 1] == '"') { sb.append('"'); i += 2 }
+                        else { i++; break }
+                    } else { sb.append(line[i]); i++ }
+                }
+                map[sb.toString().trim()] = col
+            } else {
+                while (i < n && line[i] != ',') i++
+                map[line.substring(start, i).trim()] = col
+            }
+            if (i < n && line[i] == ',') i++ else if (i >= n) break
+            col++
         }
         return map
     }
@@ -557,62 +684,39 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
     private fun loadCsvOverrides(): List<Team> {
         val log = StringBuilder()
         try {
-            val compReader = openGzAsset("competitions.csv.gz", log)
-            if (compReader == null) {
-                datasetStatus = "comp missing | " + log
-                return emptyList()
-            }
-            val compMap = HashMap<String, String>()
-            compReader.use { r ->
-                val hdr = readHeader(r)
-                val idCol = hdr["competition_id"] ?: -1
-                if (idCol >= 0) {
-                    r.forEachLine { line ->
-                        if (line.isBlank()) return@forEachLine
-                        val cols = parseCsvLine(line)
-                        val cid = cols.getOrNull(idCol) ?: return@forEachLine
-                        TM_COMPETITIONS[cid]?.let { compMap[cid] = it }
-                    }
-                }
-            }
-            log.append("comp=${compMap.size}; ")
-            if (compMap.isEmpty()) {
-                datasetStatus = "no top5 comp | " + log
-                return emptyList()
-            }
-
-            val clubReader = openGzAsset("clubs.csv.gz", log)
-            if (clubReader == null) {
-                datasetStatus = "clubs missing | " + log
-                return emptyList()
-            }
-
             val builtInSnapshot = RAW_TEAMS.trim().lines().map { line ->
                 val p = line.split("|")
                 Team(p[0], p[1], p[2], p[3], hexToColor(p[4]), hexToColor(p[5]),
                     p[6].toInt(), p[7].toInt(), p[8].toInt(), p[9].toInt())
             }
 
+            // Read clubs.csv.gz directly — maps domestic_competition_id GB1/ES1/L1/IT1/FR1
+            val clubReader = openGzAsset("clubs.csv.gz", log)
+            if (clubReader == null) {
+                datasetStatus = "clubs missing | $log"
+                return emptyList()
+            }
             val clubs = HashMap<String, Team>()
             clubReader.use { r ->
                 val hdr = readHeader(r)
                 val idCol = hdr["club_id"] ?: -1
                 val nameCol = hdr["name"] ?: -1
                 val compCol = hdr["domestic_competition_id"] ?: -1
+                val maxCol = maxOf(idCol, nameCol, compCol)
                 if (idCol >= 0 && nameCol >= 0 && compCol >= 0) {
                     r.forEachLine { line ->
                         if (line.isBlank()) return@forEachLine
-                        val cols = parseCsvLine(line)
-                        val cid = cols.getOrNull(idCol) ?: return@forEachLine
-                        val leagueName = compMap[cols.getOrNull(compCol)] ?: return@forEachLine
-                        val tmName = (cols.getOrNull(nameCol) ?: "").trim()
+                        val f = extractFields(line, maxCol)
+                        val cid = normalizeId(f[idCol])
+                        val leagueName = TM_LEAGUES[(f[compCol] ?: "").trim()] ?: return@forEachLine
+                        val tmName = (f[nameCol] ?: "").trim()
                         val mapped = TM_ALIASES[tmName] ?: tmName
                         val matched = builtInSnapshot.firstOrNull {
                             it.league == leagueName && (it.name.equals(mapped, true) || it.name.equals(tmName, true))
                         } ?: builtInSnapshot.firstOrNull {
                             it.name.equals(mapped, true) || it.name.equals(tmName, true)
                         }
-                        if (matched != null) {
+                        if (matched != null && cid.isNotEmpty()) {
                             clubs[cid] = matched.copy(players = mutableListOf())
                         }
                     }
@@ -620,20 +724,20 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
             }
             log.append("clubs=${clubs.size}; ")
             if (clubs.isEmpty()) {
-                datasetStatus = "no clubs matched | " + log
+                datasetStatus = "no clubs matched | $log"
+                return emptyList()
+            }
+
+            val playerReader = openGzAsset("players.csv.gz", log)
+            if (playerReader == null) {
+                datasetStatus = "players missing | $log"
                 return emptyList()
             }
 
             val clubPlayers = HashMap<String, MutableList<Pair<Float, Player>>>()
             val nationPlayers = HashMap<String, MutableList<Pair<Float, Player>>>()
-
-            val playerReader = openGzAsset("players.csv.gz", log)
-            if (playerReader == null) {
-                datasetStatus = "players missing | " + log
-                return emptyList()
-            }
-
             var totalPlayers = 0
+
             playerReader.use { r ->
                 val hdr = readHeader(r)
                 val clubCol = hdr["current_club_id"] ?: -1
@@ -642,29 +746,26 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 val subCol = hdr["sub_position"] ?: -1
                 val citCol = hdr["country_of_citizenship"] ?: -1
                 val valCol = hdr["market_value_in_eur"] ?: -1
+                val maxCol = maxOf(clubCol, nameCol, posCol, subCol, citCol, valCol)
                 if (nameCol >= 0) {
                     r.forEachLine { line ->
                         if (line.isBlank()) return@forEachLine
-                        val cols = parseCsvLine(line)
-                        val nm = (cols.getOrNull(nameCol) ?: "").trim()
+                        val f = extractFields(line, maxCol)
+                        val nm = (f[nameCol] ?: "").trim()
                         if (nm.isEmpty()) return@forEachLine
                         totalPlayers++
-                        val pos = mapPosition(cols.getOrNull(posCol), cols.getOrNull(subCol))
-                        val value = cols.getOrNull(valCol)?.toFloatOrNull() ?: 0f
+                        val pos = mapPosition(f[posCol], f[subCol])
+                        val value = f[valCol]?.toFloatOrNull() ?: 0f
                         val rating = ratingFromValue(value)
                         val player = Player(nm, pos, rating, 0)
 
-                        if (clubCol >= 0) {
-                            val clubId = cols.getOrNull(clubCol)
-                            if (!clubId.isNullOrBlank() && clubs.containsKey(clubId)) {
-                                clubPlayers.getOrPut(clubId) { mutableListOf() }.add(value to player)
-                            }
+                        val clubId = normalizeId(f[clubCol])
+                        if (clubId.isNotEmpty() && clubs.containsKey(clubId)) {
+                            clubPlayers.getOrPut(clubId) { mutableListOf() }.add(value to player)
                         }
-                        if (citCol >= 0) {
-                            val country = normalizeCountry(cols.getOrNull(citCol))
-                            if (country.isNotEmpty()) {
-                                nationPlayers.getOrPut(country) { mutableListOf() }.add(value to player)
-                            }
+                        val country = normalizeCountry(f[citCol])
+                        if (country.isNotEmpty()) {
+                            nationPlayers.getOrPut(country) { mutableListOf() }.add(value to player)
                         }
                     }
                 }
@@ -677,10 +778,7 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 val outfield = sorted.filter { it.second.position != "GK" }.map { it.second }
                 val result = mutableListOf<Player>()
                 result.addAll(gks)
-                for (p in outfield) {
-                    if (result.size >= limit) break
-                    result.add(p)
-                }
+                for (p in outfield) { if (result.size >= limit) break; result.add(p) }
                 for ((_, p) in sorted) {
                     if (result.size >= limit) break
                     if (result.none { it.name == p.name }) result.add(p)
@@ -693,25 +791,20 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 val list = clubPlayers[clubId] ?: continue
                 if (list.size < 11) continue
                 val picked = pickBalanced(list, 24)
-                val numbered = picked.mapIndexed { idx, p ->
-                    Player(p.name, p.position, p.rating, idx + 1, p.form)
-                }.toMutableList()
+                val numbered = picked.mapIndexed { idx, p -> Player(p.name, p.position, p.rating, idx + 1, p.form) }.toMutableList()
                 result.add(team.copy(players = numbered))
             }
             for (nat in builtInSnapshot.filter { it.league == "National" }) {
                 val list = nationPlayers[nat.country] ?: continue
                 if (list.size < 11) continue
                 val picked = pickBalanced(list, 23)
-                val numbered = picked.mapIndexed { idx, p ->
-                    Player(p.name, p.position, p.rating, idx + 1, p.form)
-                }.toMutableList()
+                val numbered = picked.mapIndexed { idx, p -> Player(p.name, p.position, p.rating, idx + 1, p.form) }.toMutableList()
                 result.add(nat.copy(players = numbered))
             }
-
-            datasetStatus = "OK teams=${result.size} players=$totalPlayers | " + log
+            datasetStatus = "OK teams=${result.size} players=$totalPlayers | $log"
             return result
         } catch (e: Exception) {
-            datasetStatus = "EX ${e.javaClass.simpleName}: ${e.message?.take(80)} | " + log
+            datasetStatus = "EX ${e.javaClass.simpleName}: ${e.message?.take(80)} | $log"
             return emptyList()
         }
     }
