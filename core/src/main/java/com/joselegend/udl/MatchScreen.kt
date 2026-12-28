@@ -61,40 +61,29 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var shootCharging = false
     private var shootCharge = 0f
 
-    private var shootBtnX = 0f
-    private var shootBtnY = 0f
+    private var shootBtnX = 0f; private var shootBtnY = 0f
     private var shootBtnR = 85f
-    private var passBtnX = 0f
-    private var passBtnY = 0f
+    private var passBtnX = 0f; private var passBtnY = 0f
     private var passBtnR = 65f
-    private var switchBtnX = 0f
-    private var switchBtnY = 0f
+    private var switchBtnX = 0f; private var switchBtnY = 0f
     private var switchBtnR = 55f
-
-    // Stats
-    private var playerShots = 0
-    private var opponentShots = 0
-    private var playerPossessionTime = 0f
-    private var opponentPossessionTime = 0f
-    private var lastTouchTeam = -1
-    private var lastToucher: Entity? = null
-    private val homeScorers = mutableListOf<ScorerInfo>()
-    private val awayScorers = mutableListOf<ScorerInfo>()
-
-    // Announce
-    private var announceText = ""
-    private var announceTimer = 0f
-
-    // Referee
-    private var refereeX = 640f
-    private var refereeY = 620f
 
     private var playerScore = 0
     private var opponentScore = 0
     private var timeLeft = 90f
+    private var totalSeconds = 90f
     private var resetTimer = 0f
     private var gameOver = false
     private var initialized = false
+
+    // Stats
+    private val goals = mutableListOf<GoalEvent>()
+    private var homeShots = 0
+    private var awayShots = 0
+    private var homePossessionTime = 0f
+    private var awayPossessionTime = 0f
+    private var lastKickerName = ""
+    private var lastKickerTeam = 0
 
     private val playerSpeed = 420f
     private val aiSpeed = 340f
@@ -133,15 +122,15 @@ class MatchScreen(private val game: UdlGame) : Screen {
         entities.clear()
         val homeFormation = game.playerFormation ?: Db.formations.first()
         val awayFormation = Db.formations.first()
-        val homeStarters = SquadExtras.starters(homeTeam, game.playerSquad)
-        val awayStarters = awayTeam.players.take(11)
+        val homePlayers = homeTeam.players.take(11)
+        val awayPlayers = awayTeam.players.take(11)
 
         homeFormation.positions.forEachIndexed { i, pos ->
-            val p = homeStarters.getOrNull(i) ?: Player("P${i + 1}", pos.role, 70, i + 1)
+            val p = homePlayers.getOrNull(i) ?: Player("P${i + 1}", pos.role, 70, i + 1)
             entities.add(Entity(0, 0f, 0f, 1f, 0f, pos.role, pos.x, pos.y, p.number, p.name))
         }
         awayFormation.positions.forEachIndexed { i, pos ->
-            val p = awayStarters.getOrNull(i) ?: Player("P${i + 1}", pos.role, 70, i + 1)
+            val p = awayPlayers.getOrNull(i) ?: Player("P${i + 1}", pos.role, 70, i + 1)
             entities.add(Entity(1, 0f, 0f, -1f, 0f, pos.role, pos.x, pos.y, p.number, p.name))
         }
     }
@@ -160,23 +149,25 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
         ballX = centerX; ballY = centerY
         ballVX = 0f; ballVY = 0f
-        touchActive = false; movePointer = -1
-        manualIndex = -1; manualTimer = 0f
+        touchActive = false
+        movePointer = -1
+        manualIndex = -1
+        manualTimer = 0f
     }
 
     override fun show() {
-        timeLeft = game.settings.matchSeconds.toFloat()
+        totalSeconds = game.settings.matchSeconds.toFloat()
+        timeLeft = totalSeconds
         playerScore = 0; opponentScore = 0
         gameOver = false; resetTimer = 0f
         shootCharging = false; shootCharge = 0f; shootPointer = -1
         manualIndex = -1; manualTimer = 0f
         touchActive = false; movePointer = -1
-        playerShots = 0; opponentShots = 0
-        playerPossessionTime = 0f; opponentPossessionTime = 0f
-        lastTouchTeam = -1; lastToucher = null
-        homeScorers.clear(); awayScorers.clear()
-        announceText = ""; announceTimer = 0f
-        refereeX = 640f; refereeY = 620f
+        goals.clear()
+        homeShots = 0; awayShots = 0
+        homePossessionTime = 0f; awayPossessionTime = 0f
+        lastKickerName = ""; lastKickerTeam = 0
+        initialized = false
 
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
@@ -200,8 +191,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
             }
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 if (pointer == shootPointer && shootCharging) {
-                    doShoot(shootCharge)
-                    shootCharging = false; shootPointer = -1; shootCharge = 0f
+                    doShoot(shootCharge); shootCharging = false; shootPointer = -1; shootCharge = 0f
                 }
                 if (pointer == movePointer) { touchActive = false; movePointer = -1 }
                 return true
@@ -214,41 +204,30 @@ class MatchScreen(private val game: UdlGame) : Screen {
         return dx * dx + dy * dy <= r * r
     }
 
-    private fun applyFormAfterMatch() {
-        val won = playerScore > opponentScore
-        val lost = playerScore < opponentScore
-        for (e in entities) {
-            if (e.team != 0) continue
-            if (won) Forms.adjust(homeTeam.short, e.number, 5)
-            else if (lost) Forms.adjust(homeTeam.short, e.number, -5)
-        }
-    }
-
     private fun endMatch() {
-        applyFormAfterMatch()
-        val t = game.currentTournament
-        if (t != null) {
-            if (t.stage == TournamentStage.GROUP) {
-                val idx = t.playerMatchIndices?.getOrNull(t.currentGroupRound) ?: -1
-                if (idx >= 0) {
-                    val pm = t.groupMatches!![idx]
-                    pm.homeScore = playerScore; pm.awayScore = opponentScore; pm.played = true
-                    pm.homeScorers = homeScorers.toMutableList()
-                    pm.awayScorers = awayScorers.toMutableList()
-                }
-                t.needsAdvance = true
-                game.setScreen(TournamentsScreen(game))
-            } else {
-                val pm = t.bracket[t.currentRound][t.playerMatchIndex]
-                pm.homeScore = playerScore; pm.awayScore = opponentScore; pm.played = true
-                pm.homeScorers = homeScorers.toMutableList()
-                pm.awayScorers = awayScorers.toMutableList()
-                t.needsAdvance = true
-                game.setScreen(TournamentsScreen(game))
+        val elapsed = totalSeconds - timeLeft
+        val homePoss = if (homePossessionTime + awayPossessionTime > 0f)
+            homePossessionTime / (homePossessionTime + awayPossessionTime)
+        else 0.5f
+        val result = MatchResult(
+            homeTeam = homeTeam,
+            awayTeam = awayTeam,
+            homeScore = playerScore,
+            awayScore = opponentScore,
+            goals = goals.toList(),
+            homeShots = homeShots,
+            awayShots = awayShots,
+            homePossession = homePoss
+        )
+        game.lastResult = result
+        game.career.recordMatch(playerScore, opponentScore)
+        // Update player form based on goals
+        for (g in goals) {
+            if (g.team == 0) {
+                homeTeam.players.firstOrNull { it.name == g.scorer }?.let { it.form = (it.form + 1).coerceAtMost(3) }
             }
-        } else {
-            game.setScreen(MenuScreen(game))
         }
+        game.setScreen(ResultsScreen(game))
     }
 
     private fun dist2(x1: Float, y1: Float, x2: Float, y2: Float): Float {
@@ -301,39 +280,31 @@ class MatchScreen(private val game: UdlGame) : Screen {
         if (e.isGK) {
             val gkX = if (e.team == 0) fieldLeft + 50f else fieldRight - 50f
             val gkY = centerY + (ballY - centerY) * 0.4f
-            moveToward(e, gkX, gkY, speed * 1.1f, delta)
-            return
+            moveToward(e, gkX, gkY, speed * 1.1f, delta); return
         }
         var targetX: Float; var targetY: Float
-        if (e.team == 0) { targetX = fieldLeft + e.baseX * fieldW; targetY = fieldBottom + e.baseY * fieldH }
-        else { targetX = fieldRight - e.baseX * fieldW; targetY = fieldBottom + (1f - e.baseY) * fieldH }
-        val attract = 0.3f
-        targetX += (ballX - centerX) * attract
-        targetY += (ballY - centerY) * attract
+        if (e.team == 0) {
+            targetX = fieldLeft + e.baseX * fieldW; targetY = fieldBottom + e.baseY * fieldH
+        } else {
+            targetX = fieldRight - e.baseX * fieldW; targetY = fieldBottom + (1f - e.baseY) * fieldH
+        }
+        targetX += (ballX - centerX) * 0.3f
+        targetY += (ballY - centerY) * 0.3f
         moveToward(e, targetX, targetY, speed, delta)
-    }
-
-    private fun currentMinute(): Int {
-        val total = game.settings.matchSeconds
-        val elapsed = total - timeLeft
-        return ((elapsed / total) * 90f).toInt().coerceIn(0, 90)
     }
 
     private fun doShoot(charge: Float) {
         val controlled = controlledEntity() ?: return
         if (dist(controlled.x, controlled.y, ballX, ballY) > ballControlRange) return
-
-        val goalX = fieldRight
-        val goalY = centerY
+        val goalX = fieldRight; val goalY = centerY
         val dx = goalX - controlled.x; val dy = goalY - controlled.y
         val d = max(sqrt(dx * dx + dy * dy), 1f)
         val effectiveCharge = if (charge < 0.15f) 0.4f else charge
         val power = kickPower * (0.6f + effectiveCharge * 0.8f)
-        ballVX = dx / d * power
-        ballVY = dy / d * power
-        playerShots++
-        lastTouchTeam = 0
-        lastToucher = controlled
+        ballVX = dx / d * power; ballVY = dy / d * power
+        homeShots++
+        lastKickerName = controlled.name
+        lastKickerTeam = 0
         manualTimer = 0f
     }
 
@@ -343,7 +314,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val fx = controlled.faceX; val fy = controlled.faceY
         val fLen = max(sqrt(fx * fx + fy * fy), 0.01f)
         val ux = fx / fLen; val uy = fy / fLen
-
         var best: Entity? = null; var bestScore = Float.MAX_VALUE
         for (e in entities) {
             if (e.team != 0 || e === controlled) continue
@@ -362,7 +332,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
         } else {
             ballVX = ux * passPower * 0.85f; ballVY = uy * passPower * 0.85f
         }
-        lastTouchTeam = 0; lastToucher = controlled
+        lastKickerName = controlled.name
+        lastKickerTeam = 0
         manualTimer = 0f
     }
 
@@ -377,43 +348,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
         if (secondIdx >= 0) { manualIndex = secondIdx; manualTimer = 5f }
     }
 
-    private fun announce(text: String) {
-        announceText = text
-        announceTimer = 1.5f
-    }
-
-    private fun handleThrowIn(restartX: Float, restartY: Float) {
-        // Opposite of last toucher gets the ball
-        val throwingTeam = if (lastTouchTeam == 0) 1 else 0
-        ballX = restartX; ballY = restartY
-        ballVX = 0f; ballVY = 0f
-        lastTouchTeam = throwingTeam
-        announce("THROW-IN")
-    }
-
-    private fun handleCorner(side: Int) { // side: 0 = left corner, 1 = right corner
-        val cx = if (side == 0) fieldLeft + ballR + 4f else fieldRight - ballR - 4f
-        val cy = if (ballY > centerY) goalTop + ballR + 4f else goalBottom - ballR - 4f
-        ballX = cx; ballY = cy
-        ballVX = 0f; ballVY = 0f
-        // Attacking team takes the corner — for left corner, opponent attacks; for right, we attack
-        lastTouchTeam = if (side == 0) 1 else 0
-        announce("CORNER")
-    }
-
-    private fun handleGoalKick(side: Int) { // side of goal that was out: 0 = left, 1 = right
-        val gkX = if (side == 0) fieldLeft + 90f else fieldRight - 90f
-        ballX = gkX; ballY = centerY
-        ballVX = 0f; ballVY = 0f
-        // Defender takes the goal kick — opposite of attacker
-        lastTouchTeam = if (side == 0) 0 else 1
-        announce("GOAL KICK")
-    }
-
     private fun update(delta: Float) {
         if (shootCharging) shootCharge = (shootCharge + delta * 1.3f).coerceAtMost(1f)
         if (manualTimer > 0f) manualTimer -= delta
-        if (announceTimer > 0f) announceTimer -= delta
 
         if (gameOver) return
         if (resetTimer > 0f) {
@@ -424,101 +361,54 @@ class MatchScreen(private val game: UdlGame) : Screen {
         timeLeft -= delta
         if (timeLeft <= 0f) { timeLeft = 0f; gameOver = true; return }
 
-        // Possession tracking
-        if (lastTouchTeam == 0) playerPossessionTime += delta
-        else if (lastTouchTeam == 1) opponentPossessionTime += delta
+        // Track possession
+        val homeNear = nearestToBall(0)
+        val awayNear = nearestToBall(1)
+        if (homeNear != null && awayNear != null) {
+            val hd = dist2(homeNear.x, homeNear.y, ballX, ballY)
+            val ad = dist2(awayNear.x, awayNear.y, ballX, ballY)
+            if (hd < ad) homePossessionTime += delta else awayPossessionTime += delta
+        }
 
         val controlled = controlledEntity()
-        val homeNearest = nearestToBall(0)
-        val awayNearest = nearestToBall(1)
         val aiSpeedMul = game.settings.difficulty.aiSpeedMul
 
         for (e in entities) {
             when {
                 e === controlled && touchActive -> moveToward(e, touchX, touchY, playerSpeed, delta)
                 e === controlled -> moveToward(e, ballX, ballY, playerSpeed * 0.75f, delta)
-                e === homeNearest -> moveToward(e, ballX, ballY, aiSpeed * aiSpeedMul, delta)
-                e === awayNearest -> moveToward(e, ballX, ballY, aiSpeed * aiSpeedMul * 1.05f, delta)
+                e === homeNear -> moveToward(e, ballX, ballY, aiSpeed * aiSpeedMul, delta)
+                e === awayNear -> moveToward(e, ballX, ballY, aiSpeed * aiSpeedMul * 1.05f, delta)
                 else -> updateFormationAI(e, delta)
             }
             clampEntity(e)
         }
 
-        // Referee follows ball
-        refereeX += (ballX - refereeX) * 0.05f
-        refereeY += ((ballY + 80f).coerceAtMost(fieldTop - 30f) - refereeY) * 0.05f
-
-        // Ball physics
-        ballX += ballVX * delta
-        ballY += ballVY * delta
-        ballVX *= friction
-        ballVY *= friction
+        ballX += ballVX * delta; ballY += ballVY * delta
+        ballVX *= friction; ballVY *= friction
         if (ballVX * ballVX + ballVY * ballVY < 100f) { ballVX = 0f; ballVY = 0f }
 
-        // Check goal mouth first
+        if (ballY - ballR < fieldBottom) { ballY = fieldBottom + ballR; ballVY = -ballVY * 0.8f }
+        if (ballY + ballR > fieldTop) { ballY = fieldTop - ballR; ballVY = -ballVY * 0.8f }
+
         val inGoalMouth = ballY in goalBottom..goalTop
+        if (ballX - ballR < fieldLeft && !inGoalMouth) { ballX = fieldLeft + ballR; ballVX = -ballVX * 0.8f }
+        if (ballX + ballR > fieldRight && !inGoalMouth) { ballX = fieldRight - ballR; ballVX = -ballVX * 0.8f }
 
-        // Top/bottom out-of-bounds → throw-in
-        if (ballY - ballR < fieldBottom) {
-            handleThrowIn(ballX.coerceIn(fieldLeft + 20f, fieldRight - 20f), fieldBottom + ballR + 2f)
-            return
-        }
-        if (ballY + ballR > fieldTop) {
-            handleThrowIn(ballX.coerceIn(fieldLeft + 20f, fieldRight - 20f), fieldTop - ballR - 2f)
-            return
-        }
+        val elapsed = totalSeconds - timeLeft
+        val minute = (elapsed * 90f / totalSeconds).toInt().coerceIn(1, 90)
 
-        // Right goal line out
-        if (ballX + ballR > fieldRight) {
-            if (inGoalMouth) {
-                // GOAL for team 0
-                val scorer = lastToucher
-                if (scorer != null && scorer.team == 0) {
-                    homeScorers.add(ScorerInfo(0, scorer.name, currentMinute()))
-                }
-                playerScore++
-                ballX = fieldRight + ballR; ballVX = 0f; ballVY = 0f
-                resetTimer = 1f
-                return
-            } else {
-                // Out on right goal line
-                if (lastTouchTeam == 0) {
-                    // I put it out → opponent goal kick
-                    handleGoalKick(1)
-                } else {
-                    // Opponent put it out → my corner
-                    handleCorner(1)
-                }
-                return
-            }
+        if (ballX + ballR >= fieldRight && inGoalMouth) {
+            playerScore++
+            goals.add(GoalEvent(lastKickerName.ifEmpty { "Player" }, 0, minute))
+            ballX = fieldRight + ballR; ballVX = 0f; ballVY = 0f; resetTimer = 1f; return
+        }
+        if (ballX - ballR <= fieldLeft && inGoalMouth) {
+            opponentScore++
+            goals.add(GoalEvent(lastKickerName.ifEmpty { "Opponent" }, 1, minute))
+            ballX = fieldLeft - ballR; ballVX = 0f; ballVY = 0f; resetTimer = 1f; return
         }
 
-        // Left goal line out
-        if (ballX - ballR < fieldLeft) {
-            if (inGoalMouth) {
-                // GOAL for team 1
-                val scorer = lastToucher
-                if (scorer != null && scorer.team == 1) {
-                    awayScorers.add(ScorerInfo(1, scorer.name, currentMinute()))
-                }
-                opponentScore++
-                ballX = fieldLeft - ballR; ballVX = 0f; ballVY = 0f
-                resetTimer = 1f
-                return
-            } else {
-                // Out on left goal line
-                if (lastTouchTeam == 1) {
-                    // Opponent put it out → my goal kick
-                    handleGoalKick(0)
-                } else {
-                    // I put it out → opponent corner
-                    handleCorner(0)
-                }
-                return
-            }
-        }
-
-        // Ball vs entity collision
         for (e in entities) {
             val d = dist(e.x, e.y, ballX, ballY)
             if (d < e.radius + ballR && d > 0.01f) {
@@ -526,37 +416,27 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 val nx = (ballX - e.x) / d; val ny = (ballY - e.y) / d
                 ballX += nx * overlap; ballY += ny * overlap
                 val currentSpeed = sqrt(ballVX * ballVX + ballVY * ballVY)
-                if (currentSpeed < 100f) {
-                    ballVX = nx * dribbleSpeed; ballVY = ny * dribbleSpeed
-                }
-                // Update last toucher
-                if (lastToucher !== e) {
-                    lastToucher = e
-                    lastTouchTeam = e.team
-                }
+                if (currentSpeed < 100f) { ballVX = nx * dribbleSpeed; ballVY = ny * dribbleSpeed }
+                lastKickerName = e.name
+                lastKickerTeam = e.team
             }
         }
 
-        // AI auto-kick
         val ballSpeed = sqrt(ballVX * ballVX + ballVY * ballVY)
         if (ballSpeed < kickThreshold) {
             val aiHomeNearest = nearestAIToBall(0, controlled)
             if (aiHomeNearest != null && dist(aiHomeNearest.x, aiHomeNearest.y, ballX, ballY) < aiHomeNearest.radius + ballR) {
                 val dx = fieldRight - aiHomeNearest.x; val dy = centerY - aiHomeNearest.y
                 val d = max(sqrt(dx * dx + dy * dy), 1f)
-                ballVX = dx / d * kickPower * 0.85f
-                ballVY = dy / d * kickPower * 0.85f
-                lastTouchTeam = 0; lastToucher = aiHomeNearest
-                playerShots++
+                ballVX = dx / d * kickPower * 0.85f; ballVY = dy / d * kickPower * 0.85f
+                homeShots++; lastKickerName = aiHomeNearest.name; lastKickerTeam = 0
             }
-            if (awayNearest != null && dist(awayNearest.x, awayNearest.y, ballX, ballY) < awayNearest.radius + ballR) {
-                val dx = fieldLeft - awayNearest.x; val dy = centerY - awayNearest.y
+            if (awayNear != null && dist(awayNear.x, awayNear.y, ballX, ballY) < awayNear.radius + ballR) {
+                val dx = fieldLeft - awayNear.x; val dy = centerY - awayNear.y
                 val d = max(sqrt(dx * dx + dy * dy), 1f)
                 val power = kickPower * game.settings.difficulty.aiKickMul * 0.85f
-                ballVX = dx / d * power
-                ballVY = dy / d * power
-                lastTouchTeam = 1; lastToucher = awayNearest
-                opponentShots++
+                ballVX = dx / d * power; ballVY = dy / d * power
+                awayShots++; lastKickerName = awayNear.name; lastKickerTeam = 1
             }
         }
     }
@@ -566,7 +446,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val n = max(1f, sqrt(e.faceX * e.faceX + e.faceY * e.faceY))
         val ux = e.faceX / n; val uy = e.faceY / n
         val px = -uy; val py = ux
-
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(0f, 0f, 0f, 0.3f)
         game.shapes.circle(cx + 2f, cy - r * 0.25f, r * 1.05f, 14)
@@ -595,17 +474,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.shapes.circle(cx, cy, r, 16)
         game.shapes.setColor(0.1f, 0.1f, 0.1f, 1f)
         game.shapes.circle(cx, cy, r * 0.28f, 8)
-        game.shapes.end()
-    }
-
-    private fun drawReferee() {
-        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-        game.shapes.setColor(0f, 0f, 0f, 0.3f)
-        game.shapes.circle(refereeX + 1.5f, refereeY - 4f, 16f, 12)
-        game.shapes.setColor(1f, 0.9f, 0.1f, 1f)
-        game.shapes.circle(refereeX, refereeY, 14f, 16)
-        game.shapes.setColor(0.15f, 0.15f, 0.15f, 1f)
-        game.shapes.circle(refereeX, refereeY, 6f, 10)
         game.shapes.end()
     }
 
@@ -638,23 +506,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(0.15f, 0.15f, 0.15f, 0.9f)
             game.shapes.rect(barX, barY, barW, barH)
-            val charge = shootCharge
-            game.shapes.setColor(0.2f + 0.8f * charge, 0.9f - 0.7f * charge, 0.2f, 1f)
-            game.shapes.rect(barX, barY, barW * charge, barH)
+            val r = 0.2f + 0.8f * shootCharge
+            val g = 0.9f - 0.7f * shootCharge
+            game.shapes.setColor(r, g, 0.2f, 1f)
+            game.shapes.rect(barX, barY, barW * shootCharge, barH)
             game.shapes.end()
-            game.batch.begin()
-            game.font.color = Color.WHITE
-            game.font.data.setScale(0.85f)
-            layout.setText(game.font, "POWER")
-            game.font.draw(game.batch, layout, barX + barW / 2f - layout.width / 2f, barY + barH + 22f)
-            game.batch.end()
         }
-    }
-
-    private fun possessionPercent(): Int {
-        val total = playerPossessionTime + opponentPossessionTime
-        if (total < 0.1f) return 50
-        return ((playerPossessionTime / total) * 100).toInt()
     }
 
     override fun render(delta: Float) {
@@ -713,8 +570,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.shapes.rect(fieldRight, goalTop - postS / 2f, postS, postS)
         game.shapes.end()
 
-        drawReferee()
-
         for (e in entities) {
             if (e.team == 0) drawPerson(e, homeColor, homeSkin)
             else drawPerson(e, awayColor, awaySkin)
@@ -730,7 +585,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         drawBall(ballX, ballY, ballR)
 
-        // HUD
         game.batch.projectionMatrix = proj
         game.batch.begin()
         game.font.color = Color.WHITE
@@ -738,7 +592,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val mins = (timeLeft / 60).toInt()
         val secs = (timeLeft % 60).toInt()
         val timeText = String.format(Locale.US, "%02d:%02d", mins, secs)
-
         layout.setText(game.font, "${homeTeam.short} $playerScore")
         game.font.draw(game.batch, layout, 30f, viewport.worldHeight - 20f)
         layout.setText(game.font, "$opponentScore ${awayTeam.short}")
@@ -751,11 +604,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.font.data.setScale(3.2f)
             layout.setText(game.font, "GOAL!")
             game.font.draw(game.batch, layout, centerX - layout.width / 2f, centerY)
-        } else if (announceTimer > 0f) {
-            game.font.color = Color(1f, 0.9f, 0.2f, 1f)
-            game.font.data.setScale(2f)
-            layout.setText(game.font, announceText)
-            game.font.draw(game.batch, layout, centerX - layout.width / 2f, fieldTop - 40f)
         }
         game.batch.end()
 
@@ -763,10 +611,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         if (gameOver) {
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-            game.shapes.setColor(0f, 0f, 0f, 0.8f)
+            game.shapes.setColor(0f, 0f, 0f, 0.75f)
             game.shapes.rect(0f, 0f, viewport.worldWidth, viewport.worldHeight)
             game.shapes.end()
-
             game.batch.begin()
             game.font.color = Color.WHITE
             game.font.data.setScale(3.2f)
@@ -776,64 +623,18 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 else -> "DRAW"
             }
             layout.setText(game.font, result)
-            game.font.draw(game.batch, layout, centerX - layout.width / 2f, viewport.worldHeight - 130f)
-
-            game.font.data.setScale(2.4f)
+            game.font.draw(game.batch, layout, centerX - layout.width / 2f, centerY + 110f)
+            game.font.data.setScale(2.2f)
             layout.setText(game.font, "$playerScore - $opponentScore")
-            game.font.draw(game.batch, layout, centerX - layout.width / 2f, viewport.worldHeight - 200f)
-
-            // Stats
-            game.font.data.setScale(1.2f)
-            var y = viewport.worldHeight - 260f
-            layout.setText(game.font, "Possession")
-            game.font.draw(game.batch, layout, 150f, y)
-            val pPos = possessionPercent()
-            layout.setText(game.font, "$pPos%   ${100 - pPos}%")
-            game.font.draw(game.batch, layout, centerX - layout.width / 2f, y)
-            y -= 34f
-
-            layout.setText(game.font, "Shots")
-            game.font.draw(game.batch, layout, 150f, y)
-            layout.setText(game.font, "$playerShots   $opponentShots")
-            game.font.draw(game.batch, layout, centerX - layout.width / 2f, y)
-            y -= 44f
-
-            // Scorers
-            game.font.data.setScale(1.1f)
-            game.font.color = Color(0.9f, 0.9f, 0.9f, 1f)
-            if (homeScorers.isNotEmpty()) {
-                layout.setText(game.font, "${homeTeam.short}:")
-                game.font.draw(game.batch, layout, 150f, y)
-                y -= 28f
-                for (s in homeScorers) {
-                    layout.setText(game.font, "  ${s.minute}' ${s.playerName}")
-                    game.font.draw(game.batch, layout, 150f, y)
-                    y -= 26f
-                }
-            }
-            if (awayScorers.isNotEmpty()) {
-                layout.setText(game.font, "${awayTeam.short}:")
-                game.font.draw(game.batch, layout, viewport.worldWidth - 400f, y + (if (homeScorers.isNotEmpty()) 0f else 0f))
-                var ay = y
-                for (s in awayScorers) {
-                    layout.setText(game.font, "  ${s.minute}' ${s.playerName}")
-                    game.font.draw(game.batch, layout, viewport.worldWidth - 400f, ay)
-                    ay -= 26f
-                }
-            }
-
-            game.font.color = Color.WHITE
+            game.font.draw(game.batch, layout, centerX - layout.width / 2f, centerY + 30f)
             game.font.data.setScale(1.6f)
             layout.setText(game.font, "TAP TO CONTINUE")
-            game.font.draw(game.batch, layout, centerX - layout.width / 2f, 60f)
+            game.font.draw(game.batch, layout, centerX - layout.width / 2f, centerY - 90f)
             game.batch.end()
         }
     }
 
-    override fun resize(width: Int, height: Int) {
-        viewport.update(width, height, true)
-        recomputeField()
-    }
+    override fun resize(width: Int, height: Int) { viewport.update(width, height, true); recomputeField() }
     override fun pause() {}
     override fun resume() {}
     override fun hide() {}
