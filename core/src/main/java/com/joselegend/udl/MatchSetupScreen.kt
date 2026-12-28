@@ -45,13 +45,16 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 if (backRect.contains(tmp.x, tmp.y)) { downAction = { game.setScreen(MenuScreen(game)) }; return true }
                 if (playRect.contains(tmp.x, tmp.y)) { downAction = { startMatch() }; return true }
                 leagueTabs.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
-                    downAction = { selectedLeague = it.second; scroll.reset(); refreshScroll() }; return true
+                    val lg = it.second
+                    downAction = { selectedLeague = lg; scroll.reset(); refreshScroll() }; return true
                 }
                 teamRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
-                    downAction = { pickTeam(it.second) }; return true
+                    val team = it.second
+                    downAction = { pickTeam(team) }; return true
                 }
                 formationRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
-                    downAction = { formation = it.second; step = 3 }; return true
+                    val f = it.second
+                    downAction = { formation = f; step = 3 }; return true
                 }
                 return true
             }
@@ -213,7 +216,7 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
             game.shapes.setColor(if (sel) Color(0.2f, 0.5f, 0.8f, 1f) else Color(0.15f, 0.2f, 0.28f, 1f))
             game.shapes.rect(x, tabY, tabW - 2f, tabsH)
             game.shapes.end()
-            leagueTabs.add(Rectangle(x, tabY, tabW - 2f, tabsH))
+            leagueTabs.add(Rectangle(x, tabY, tabW - 2f, tabsH) to lg)
         }
 
         game.batch.projectionMatrix = proj
