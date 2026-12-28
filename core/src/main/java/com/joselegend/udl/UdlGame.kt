@@ -24,6 +24,7 @@ class UdlGame : Game() {
     var playerTeam: Team? = null
     var opponentTeam: Team? = null
     var playerFormation: Formation? = null
+    var playerSquad: MutableList<Int>? = null
     var currentTournament: TournamentState? = null
 
     override fun create() {
