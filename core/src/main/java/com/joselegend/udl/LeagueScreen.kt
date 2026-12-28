@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
+import kotlin.math.abs
 import kotlin.random.Random
 
 class LeagueScreen(private val game: UdlGame) : Screen {
@@ -18,33 +19,87 @@ class LeagueScreen(private val game: UdlGame) : Screen {
     private val tmp = Vector3()
     private val backRect = Rectangle()
     private val playRect = Rectangle()
-    private val seasonOverRect = Rectangle()
     private var seasonComplete = false
 
+    // Table scrolling
+    private var scrollY = 0f
+    private var maxScrollY = 0f
+    private var downX = 0f
+    private var downY = 0f
+    private var downScrollY = 0f
+    private var touchMoved = false
+    private var downAction: (() -> Unit)? = null
+
     override fun show() {
-        val league = game.leagueState ?: run { game.setScreen(MenuScreen(game)); return }
+        val league = game.leagueState ?: run {
+            game.setScreen(MenuScreen(game))
+            return
+        }
+
+        scrollY = 0f
+        maxScrollY = 0f
+        touchMoved = false
+        downAction = null
+
         // Apply pending result
         game.lastResult?.let { result ->
             applyResult(league, result)
             game.lastResult = null
         }
+
         // Check completion
         if (league.isComplete()) {
             seasonComplete = true
-            // Award trophy if player won
-            val sorted = league.standings.sortedWith(compareByDescending<StandingsRow> { it.points }.thenByDescending { it.gd }.thenByDescending { it.gf })
+            val sorted = league.standings.sortedWith(
+                compareByDescending<StandingsRow> { it.points }
+                    .thenByDescending { it.gd }
+                    .thenByDescending { it.gf }
+            )
             if (sorted.firstOrNull()?.teamIdx == league.playerTeamIdx) {
                 game.career.leagueTitles++
             }
-            game.setScreen(SeasonEndScreen(game, sorted.map { it.team.name }, sorted.first().team.name, league.name))
+            val champion = sorted.firstOrNull()?.team?.name ?: "Unknown"
+            game.setScreen(SeasonEndScreen(game, sorted.map { it.team.name }, champion, league.name))
             return
         }
         seasonComplete = false
+
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
-                if (backRect.contains(tmp.x, tmp.y)) { game.setScreen(MenuScreen(game)); return true }
-                if (playRect.contains(tmp.x, tmp.y)) startNextMatch(); return true
+                downX = tmp.x
+                downY = tmp.y
+                downScrollY = scrollY
+                touchMoved = false
+                downAction = null
+
+                if (backRect.contains(tmp.x, tmp.y)) {
+                    downAction = { game.setScreen(MenuScreen(game)) }
+                    return true
+                }
+                if (playRect.contains(tmp.x, tmp.y)) {
+                    downAction = { startNextMatch() }
+                    return true
+                }
+                return true
+            }
+
+            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+                Ui.toWorld(viewport, screenX, screenY, tmp)
+                val dx = abs(tmp.x - downX)
+                val dy = abs(tmp.y - downY)
+                if (dx > 8f || dy > 8f) touchMoved = true
+
+                // Drag finger up => scroll down list (increase scrollY)
+                if (dy > dx && maxScrollY > 0f) {
+                    scrollY = (downScrollY + (tmp.y - downY)).coerceIn(0f, maxScrollY)
+                }
+                return true
+            }
+
+            override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (!touchMoved) downAction?.invoke()
+                downAction = null
                 return true
             }
         }
@@ -112,6 +167,16 @@ class LeagueScreen(private val game: UdlGame) : Screen {
         } else ag to bg
     }
 
+    private fun calcMaxScroll(h: Float, rowCount: Int): Float {
+        val headerH = 70f
+        val listTop = h - headerH - 65f
+        val listBottom = 175f
+        val rowH = 34f
+        val visibleH = (listTop - listBottom).coerceAtLeast(1f)
+        val totalH = rowCount * rowH
+        return (totalH - visibleH).coerceAtLeast(0f)
+    }
+
     override fun render(delta: Float) {
         Gdx.gl.glClearColor(0.04f, 0.06f, 0.10f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
@@ -120,6 +185,8 @@ class LeagueScreen(private val game: UdlGame) : Screen {
         val w = viewport.worldWidth
         val h = viewport.worldHeight
         val league = game.leagueState ?: return
+
+        playRect.set(0f, 0f, 0f, 0f)
 
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -145,9 +212,14 @@ class LeagueScreen(private val game: UdlGame) : Screen {
         game.font.data.setScale(1.6f)
         layout.setText(game.font, league.name)
         game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h - headerH / 2f + layout.height / 2f)
+
         game.font.data.setScale(1.4f)
         layout.setText(game.font, "<")
-        game.font.draw(game.batch, layout, backRect.x + backRect.width / 2f - layout.width / 2f, backRect.y + backRect.height / 2f + layout.height / 2f)
+        game.font.draw(
+            game.batch, layout,
+            backRect.x + backRect.width / 2f - layout.width / 2f,
+            backRect.y + backRect.height / 2f + layout.height / 2f
+        )
 
         // Round indicator
         game.font.data.setScale(1f)
@@ -158,52 +230,107 @@ class LeagueScreen(private val game: UdlGame) : Screen {
         game.batch.end()
 
         // Standings table
-        val sorted = league.standings.sortedWith(compareByDescending<StandingsRow> { it.points }.thenByDescending { it.gd }.thenByDescending { it.gf })
-        val tableTop = h - headerH - 40f
-        val rowH = 36f
+        val sorted = league.standings.sortedWith(
+            compareByDescending<StandingsRow> { it.points }
+                .thenByDescending { it.gd }
+                .thenByDescending { it.gf }
+        )
+
+        val colHeaderY = h - headerH - 28f
+        val dividerY = colHeaderY - 14f
+        val listTop = dividerY - 6f
+        val listBottom = 175f
+        val rowH = 34f
+        val visibleH = (listTop - listBottom).coerceAtLeast(1f)
+        val totalH = sorted.size * rowH
+        maxScrollY = (totalH - visibleH).coerceAtLeast(0f)
+        scrollY = scrollY.coerceIn(0f, maxScrollY)
+
         val colX = listOf(30f, 80f, 400f, 500f, 560f, 620f, 680f, 740f, 800f, 870f)
 
         // Header row
+        game.batch.projectionMatrix = proj
         game.batch.begin()
         game.font.color = Color(0.6f, 0.7f, 0.8f, 1f)
         game.font.data.setScale(0.9f)
         val headers = listOf("#", "TEAM", "P", "W", "D", "L", "GF", "GA", "GD", "PTS")
         headers.forEachIndexed { i, hdr ->
             layout.setText(game.font, hdr)
-            game.font.draw(game.batch, layout, colX[i], tableTop)
+            game.font.draw(game.batch, layout, colX[i], colHeaderY)
+        }
+        if (maxScrollY > 0f) {
+            game.font.color = Color(0.6f, 0.75f, 0.85f, 1f)
+            game.font.data.setScale(0.85f)
+            layout.setText(game.font, "Drag up/down to scroll")
+            game.font.draw(game.batch, layout, w - 40f - layout.width, colHeaderY - 4f)
         }
         game.batch.end()
 
+        game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Line)
         game.shapes.setColor(1f, 1f, 1f, 0.2f)
-        game.shapes.line(20f, tableTop - 12f, w - 20f, tableTop - 12f)
+        game.shapes.line(20f, dividerY, w - 20f, dividerY)
         game.shapes.end()
 
         // Rows
         sorted.forEachIndexed { i, row ->
-            val y = tableTop - 36f - i * rowH
+            val rowBottom = listTop - (i + 1) * rowH + scrollY
+            val rowTop = rowBottom + rowH - 2f
+
+            if (rowTop <= listBottom || rowBottom >= listTop) return@forEachIndexed
+
             val isPlayer = row.teamIdx == league.playerTeamIdx
             if (isPlayer) {
-                game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-                game.shapes.setColor(0.2f, 0.35f, 0.55f, 0.6f)
-                game.shapes.rect(10f, y - 14f, w - 20f, rowH - 4f)
-                game.shapes.end()
+                val rectBottom = maxOf(rowBottom, listBottom)
+                val rectTop = minOf(rowTop, listTop)
+                if (rectTop > rectBottom) {
+                    game.shapes.projectionMatrix = proj
+                    game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+                    game.shapes.setColor(0.2f, 0.35f, 0.55f, 0.6f)
+                    game.shapes.rect(10f, rectBottom, w - 20f, rectTop - rectBottom)
+                    game.shapes.end()
+                }
             }
-            game.batch.begin()
-            game.font.color = if (isPlayer) Color.WHITE else Color(0.85f, 0.9f, 0.95f, 1f)
-            game.font.data.setScale(1f)
 
-            val rowData = listOf(
-                "${i + 1}", row.team.name, "${row.played}", "${row.won}",
-                "${row.drawn}", "${row.lost}", "${row.gf}", "${row.ga}",
-                "${row.gd}", "${row.points}"
-            )
-            rowData.forEachIndexed { j, txt ->
-                val display = if (j == 1) Ui.fit(game.font, txt, 300f) else txt
-                layout.setText(game.font, display)
-                game.font.draw(game.batch, layout, colX[j], y + 6f)
+            val textY = rowBottom + 10f
+            if (textY >= listBottom + 6f && textY <= listTop - 4f) {
+                game.batch.projectionMatrix = proj
+                game.batch.begin()
+                game.font.color = if (isPlayer) Color.WHITE else Color(0.85f, 0.9f, 0.95f, 1f)
+                game.font.data.setScale(1f)
+
+                val rowData = listOf(
+                    "${i + 1}", row.team.name, "${row.played}", "${row.won}",
+                    "${row.drawn}", "${row.lost}", "${row.gf}", "${row.ga}",
+                    "${row.gd}", "${row.points}"
+                )
+                rowData.forEachIndexed { j, txt ->
+                    val display = if (j == 1) Ui.fit(game.font, txt, 300f) else txt
+                    layout.setText(game.font, display)
+                    game.font.draw(game.batch, layout, colX[j], textY)
+                }
+                game.batch.end()
             }
-            game.batch.end()
+        }
+
+        // Scrollbar
+        if (maxScrollY > 0f && totalH > visibleH) {
+            val trackX = w - 20f
+            val trackW = 6f
+            val trackBottom = listBottom
+            val trackTop = listTop
+            val trackH = trackTop - trackBottom
+            val thumbH = (trackH * (visibleH / totalH)).coerceAtLeast(30f)
+            val thumbTravel = (trackH - thumbH).coerceAtLeast(1f)
+            val thumbBottom = trackTop - thumbH - thumbTravel * (scrollY / maxScrollY)
+
+            game.shapes.projectionMatrix = proj
+            game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+            game.shapes.setColor(1f, 1f, 1f, 0.12f)
+            game.shapes.rect(trackX, trackBottom, trackW, trackH)
+            game.shapes.setColor(0.4f, 0.7f, 0.95f, 0.8f)
+            game.shapes.rect(trackX, thumbBottom, trackW, thumbH)
+            game.shapes.end()
         }
 
         // Player's next fixture button
@@ -217,15 +344,17 @@ class LeagueScreen(private val game: UdlGame) : Screen {
             game.batch.projectionMatrix = proj
             game.batch.begin()
             game.font.color = Color.WHITE
-            game.font.data.setScale(1.3f)
-            val vsText = "Next: ${playerTeam.short} vs ${oppTeam.short}"
+            game.font.data.setScale(1.25f)
+            val vsText = Ui.fit(game.font, "Next: ${playerTeam.name} vs ${oppTeam.name}", w - 80f)
             layout.setText(game.font, vsText)
             game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, 130f)
 
             playRect.set(w / 2f - 200f, 40f, 400f, 70f)
-            Ui.button(game.batch, game.shapes, game.font, layout, "PLAY MATCH",
+            Ui.button(
+                game.batch, game.shapes, game.font, layout, "PLAY MATCH",
                 playRect.x, playRect.y, playRect.width, playRect.height,
-                Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE)
+                Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE
+            )
             game.batch.end()
         }
     }
@@ -237,7 +366,12 @@ class LeagueScreen(private val game: UdlGame) : Screen {
     override fun dispose() {}
 }
 
-class SeasonEndScreen(private val game: UdlGame, private val finalOrder: List<String>, private val champion: String, private val compName: String) : Screen {
+class SeasonEndScreen(
+    private val game: UdlGame,
+    private val finalOrder: List<String>,
+    private val champion: String,
+    private val compName: String
+) : Screen {
     private val viewport = ExtendViewport(1280f, 720f, game.camera)
     private val layout = GlyphLayout()
     private val tmp = Vector3()
@@ -274,31 +408,46 @@ class SeasonEndScreen(private val game: UdlGame, private val finalOrder: List<St
         game.batch.projectionMatrix = proj
         game.batch.begin()
         game.font.color = Color(0.9f, 0.7f, 0.1f, 1f)
-        game.font.data.setScale(2.6f)
+        game.font.data.setScale(2.4f)
         layout.setText(game.font, "$compName COMPLETE")
-        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h - 90f)
+        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h - 80f)
 
         game.font.color = Color.WHITE
-        game.font.data.setScale(2f)
-        layout.setText(game.font, "CHAMPIONS: $champion")
-        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h - 200f)
+        game.font.data.setScale(1.8f)
+        layout.setText(game.font, Ui.fit(game.font, "CHAMPIONS: $champion", w - 100f))
+        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h - 170f)
 
         game.font.data.setScale(1.2f)
         game.font.color = Color(0.75f, 0.85f, 0.95f, 1f)
         layout.setText(game.font, "FINAL STANDINGS")
-        game.font.draw(game.batch, layout, 60f, h - 280f)
+        game.font.draw(game.batch, layout, 60f, h - 240f)
 
         game.font.data.setScale(1f)
         game.font.color = Color.WHITE
+
+        val twoCols = finalOrder.size > 12
+        val half = if (twoCols) (finalOrder.size + 1) / 2 else finalOrder.size
+        val startY = h - 280f
+        val rowStep = if (finalOrder.size > 20) 25f else 28f
+        val leftX = 60f
+        val rightX = w / 2f + 20f
+
         finalOrder.forEachIndexed { i, name ->
-            layout.setText(game.font, "${i + 1}. $name")
-            game.font.draw(game.batch, layout, 60f, h - 320f - i * 32f)
+            val col = if (twoCols && i >= half) 1 else 0
+            val rowInCol = if (col == 0) i else i - half
+            val x = if (col == 0) leftX else rightX
+            val y = startY - rowInCol * rowStep
+            val txt = Ui.fit(game.font, "${i + 1}. $name", w / 2f - 90f)
+            layout.setText(game.font, txt)
+            game.font.draw(game.batch, layout, x, y)
         }
 
         continueRect.set(w / 2f - 200f, 30f, 400f, 70f)
-        Ui.button(game.batch, game.shapes, game.font, layout, "CONTINUE",
+        Ui.button(
+            game.batch, game.shapes, game.font, layout, "CONTINUE",
             continueRect.x, continueRect.y, continueRect.width, continueRect.height,
-            Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE)
+            Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE
+        )
         game.batch.end()
     }
 
