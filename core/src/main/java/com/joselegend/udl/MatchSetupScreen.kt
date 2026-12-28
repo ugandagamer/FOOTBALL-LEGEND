@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
@@ -34,6 +35,16 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
     private var downAction: (() -> Unit)? = null
     private var touchMoved = false
 
+    // Shared layout constants (used by both render and refreshScroll)
+    private val headerH = 70f
+    private val contentBottom = 100f
+    private val tileH = 110f
+    private val tileGap = 14f
+    private val tabsH = 56f
+    private val formTileH = 90f
+    private val formCols = 3
+    private val teamCols = 2
+
     override fun show() {
         scroll.reset()
         Gdx.input.inputProcessor = object : InputAdapter() {
@@ -42,19 +53,29 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 downX = tmp.x; downY = tmp.y; touchMoved = false
                 scroll.touchDown(tmp.y)
                 downAction = null
-                if (backRect.contains(tmp.x, tmp.y)) { downAction = { game.setScreen(MenuScreen(game)) }; return true }
-                if (playRect.contains(tmp.x, tmp.y)) { downAction = { startMatch() }; return true }
+
+                if (backRect.contains(tmp.x, tmp.y)) { downAction = { handleBack() }; return true }
+                if (step == 3 && playRect.contains(tmp.x, tmp.y)) { downAction = { startMatch() }; return true }
+
                 leagueTabs.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                     val lg = it.second
-                    downAction = { selectedLeague = lg; scroll.reset(); refreshScroll() }; return true
+                    downAction = { selectedLeague = lg; scroll.reset(); refreshScroll() }
+                    return true
                 }
                 teamRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                     val team = it.second
-                    downAction = { pickTeam(team) }; return true
+                    downAction = { pickTeam(team) }
+                    return true
                 }
                 formationRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                     val f = it.second
-                    downAction = { formation = f; step = 3 }; return true
+                    downAction = {
+                        formation = f
+                        step = 3
+                        scroll.reset()
+                        refreshScroll()
+                    }
+                    return true
                 }
                 return true
             }
@@ -74,30 +95,36 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         refreshScroll()
     }
 
+    private fun handleBack() {
+        when (step) {
+            0 -> game.setScreen(MenuScreen(game))
+            else -> {
+                step -= 1
+                scroll.reset()
+                refreshScroll()
+            }
+        }
+    }
+
     private fun refreshScroll() {
-        val w = viewport.worldWidth
         val h = viewport.worldHeight
-        val tabsH = 80f
-        val cols = 2
-        val margin = 40f
-        val gap = 14f
-        val tileW = (w - margin * 2 - gap * (cols - 1)) / cols
-        val tileH = 110f
+        val contentTop = h - headerH - 10f
 
         when (step) {
             0, 1 -> {
+                val listTop = contentTop - tabsH - 10f
+                val visible = (listTop - contentBottom).coerceAtLeast(1f)
                 val count = Db.teamsInLeague(selectedLeague).size
-                val rows = (count + cols - 1) / cols
-                val contentH = rows * (tileH + gap) + margin * 2
-                scroll.maxOffset = maxOf(0f, contentH - (h - tabsH - 100f))
+                val rows = (count + teamCols - 1) / teamCols
+                val contentH = rows * tileH + (rows - 1) * tileGap
+                scroll.maxOffset = maxOf(0f, contentH - visible)
             }
             2 -> {
-                val cols3 = 3
-                val fW = (w - margin * 2 - gap * (cols3 - 1)) / cols3
-                val fH = 90f
-                val rows = (Db.formations.size + cols3 - 1) / cols3
-                val contentH = rows * (fH + gap) + margin * 2
-                scroll.maxOffset = maxOf(0f, contentH - (h - tabsH - 100f))
+                val listTop = contentTop - 20f
+                val visible = (listTop - contentBottom).coerceAtLeast(1f)
+                val rows = (Db.formations.size + formCols - 1) / formCols
+                val contentH = rows * formTileH + (rows - 1) * tileGap
+                scroll.maxOffset = maxOf(0f, contentH - visible)
             }
             else -> scroll.maxOffset = 0f
         }
@@ -105,21 +132,33 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
 
     private fun pickTeam(team: Team) {
         if (step == 0) {
-            homeTeam = team; step = 1; scroll.reset(); refreshScroll()
+            homeTeam = team
+            step = 1
+            scroll.reset()
+            refreshScroll()
         } else if (step == 1) {
-            awayTeam = team; step = 2; scroll.reset(); refreshScroll()
+            awayTeam = team
+            step = 2
+            scroll.reset()
+            refreshScroll()
         }
     }
 
     private fun startMatch() {
-    val h = homeTeam ?: return
-    val a = awayTeam ?: return
-    game.playerTeam = h
-    game.opponentTeam = a
-    game.playerFormation = formation
-    game.currentTournament = null
-    game.matchContext = MatchContext.QUICK
-    game.setScreen(MatchScreen(game))
+        val h = homeTeam ?: return
+        val a = awayTeam ?: return
+        game.playerTeam = h
+        game.opponentTeam = a
+        game.playerFormation = formation
+        game.currentTournament = null
+        game.matchContext = MatchContext.QUICK
+        game.setScreen(MatchScreen(game))
+    }
+
+    /** Ensures team-colour text is visible on the dark background. */
+    private fun readable(c: Color): Color {
+        val lum = 0.299f * c.r + 0.587f * c.g + 0.114f * c.b
+        return if (lum < 0.35f) Color(0.95f, 0.95f, 0.95f, 1f) else c
     }
 
     override fun render(delta: Float) {
@@ -127,28 +166,28 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         Gdx.gl.glClearColor(0.05f, 0.08f, 0.12f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
         game.camera.update()
+
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
 
+        // Background
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(0.05f, 0.10f, 0.15f, 1f)
         game.shapes.rect(0f, 0f, w, h)
         game.shapes.end()
 
-        val headerH = 70f
+        // Header + back button
+        backRect.set(18f, h - headerH + 7f, 56f, 56f)
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(0.02f, 0.05f, 0.08f, 0.95f)
         game.shapes.rect(0f, h - headerH, w, headerH)
-        game.shapes.end()
-
-        backRect.set(18f, h - headerH + 7f, 56f, 56f)
-        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(0.2f, 0.4f, 0.6f, 1f)
         game.shapes.rect(backRect.x, backRect.y, backRect.width, backRect.height)
         game.shapes.end()
 
+        // Header text
         val stepTitle = when (step) {
             0 -> "PICK YOUR TEAM"
             1 -> "PICK OPPONENT"
@@ -161,13 +200,18 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         game.font.data.setScale(1.8f)
         layout.setText(game.font, stepTitle)
         game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h - headerH / 2f + layout.height / 2f)
+
         game.font.data.setScale(1.4f)
         layout.setText(game.font, "<")
-        game.font.draw(game.batch, layout, backRect.x + backRect.width / 2f - layout.width / 2f, backRect.y + backRect.height / 2f + layout.height / 2f)
+        game.font.draw(
+            game.batch, layout,
+            backRect.x + backRect.width / 2f - layout.width / 2f,
+            backRect.y + backRect.height / 2f + layout.height / 2f
+        )
 
         var sumX = backRect.x + backRect.width + 24f
+        game.font.data.setScale(1f)
         if (homeTeam != null) {
-            game.font.data.setScale(1f)
             game.font.color = Color(0.6f, 0.9f, 0.6f, 1f)
             layout.setText(game.font, "YOU: ${homeTeam!!.short}")
             game.font.draw(game.batch, layout, sumX, h - headerH / 2f + layout.height / 2f)
@@ -180,35 +224,41 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         }
         game.batch.end()
 
-        teamRects.clear(); leagueTabs.clear(); formationRects.clear()
+        teamRects.clear()
+        leagueTabs.clear()
+        formationRects.clear()
+
         val contentTop = h - headerH - 10f
-        val contentBottom = 100f
         val margin = 40f
 
         when (step) {
-            0, 1 -> renderTeamPicker(proj, w, contentTop, contentBottom, margin)
-            2 -> renderFormationPicker(proj, w, contentTop, contentBottom, margin)
+            0, 1 -> renderTeamPicker(proj, w, contentTop, margin)
+            2 -> renderFormationPicker(proj, w, contentTop, margin)
             else -> renderReady(proj, w, h)
         }
 
         if (step == 3) {
-            val btnW = 400f; val btnH = 80f
+            val btnW = 400f
+            val btnH = 80f
             playRect.set(w / 2f - btnW / 2f, 20f, btnW, btnH)
             game.batch.projectionMatrix = proj
             game.batch.begin()
-            Ui.button(game.batch, game.shapes, game.font, layout, "KICK OFF",
+            Ui.button(
+                game.batch, game.shapes, game.font, layout, "KICK OFF",
                 playRect.x, playRect.y, playRect.width, playRect.height,
-                Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE)
+                Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE
+            )
             game.batch.end()
         } else {
             playRect.set(0f, 0f, 0f, 0f)
         }
     }
 
-    private fun renderTeamPicker(proj: com.badlogic.gdx.math.Matrix4, w: Float, top: Float, bottom: Float, margin: Float) {
-        val tabsH = 56f
+    private fun renderTeamPicker(proj: Matrix4, w: Float, top: Float, margin: Float) {
         val tabY = top - tabsH
         val tabW = (w - margin * 2) / Db.leagues.size
+
+        // Tabs
         Db.leagues.forEachIndexed { i, lg ->
             val x = margin + i * tabW
             val sel = lg == selectedLeague
@@ -219,7 +269,6 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
             game.shapes.end()
             leagueTabs.add(Rectangle(x, tabY, tabW - 2f, tabsH) to lg)
         }
-
         game.batch.projectionMatrix = proj
         game.batch.begin()
         Db.leagues.forEachIndexed { i, lg ->
@@ -231,21 +280,24 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         }
         game.batch.end()
 
-        val cols = 2
-        val gap = 14f
-        val tileW = (w - margin * 2 - gap * (cols - 1)) / cols
-        val tileH = 110f
+        // Team tiles
+        val cols = teamCols
+        val tileW = (w - margin * 2 - tileGap * (cols - 1)) / cols
         val teams = Db.teamsInLeague(selectedLeague)
         val listTop = tabY - 10f
         val scrollOffset = scroll.offset
 
         teams.forEachIndexed { i, team ->
-            val row = i / cols; val col = i % cols
-            val x = margin + col * (tileW + gap)
-            val y = listTop - tileH - row * (tileH + gap) + scrollOffset
+            val row = i / cols
+            val col = i % cols
+            val x = margin + col * (tileW + tileGap)
+            val y = listTop - tileH - row * (tileH + tileGap) + scrollOffset
+
+            // Skip completely off-screen tiles (also keeps rects reachable-only)
+            if (y + tileH < contentBottom || y > listTop) return@forEachIndexed
+
             val rect = Rectangle(x, y, tileW, tileH)
             teamRects.add(rect to team)
-            if (y + tileH < bottom || y > listTop) return@forEachIndexed
 
             game.shapes.projectionMatrix = proj
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -263,38 +315,46 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
             game.font.data.setScale(1.1f)
             layout.setText(game.font, Ui.fit(game.font, team.name, tileW - 100f))
             game.font.draw(game.batch, layout, x + 26f, y + tileH - 30f)
+
             game.font.color = Color(0.75f, 0.85f, 0.95f, 1f)
             game.font.data.setScale(0.85f)
             layout.setText(game.font, "ATK ${team.attack}  MID ${team.midfield}  DEF ${team.defense}")
             game.font.draw(game.batch, layout, x + 26f, y + 36f)
+
             game.font.color = Color.BLACK
             game.font.data.setScale(1.4f)
             layout.setText(game.font, team.overall.toString())
-            game.font.draw(game.batch, layout, x + tileW - 60f + 25f - layout.width / 2f, y + tileH / 2f + layout.height / 2f)
+            game.font.draw(
+                game.batch, layout,
+                x + tileW - 60f + 25f - layout.width / 2f,
+                y + tileH / 2f + layout.height / 2f
+            )
             game.batch.end()
         }
     }
 
-    private fun renderFormationPicker(proj: com.badlogic.gdx.math.Matrix4, w: Float, top: Float, bottom: Float, margin: Float) {
-        val cols = 3
-        val gap = 14f
-        val fW = (w - margin * 2 - gap * (cols - 1)) / cols
-        val fH = 90f
+    private fun renderFormationPicker(proj: Matrix4, w: Float, top: Float, margin: Float) {
+        val cols = formCols
+        val fW = (w - margin * 2 - tileGap * (cols - 1)) / cols
+        val listTop = top - 20f
         val scrollOffset = scroll.offset
 
         Db.formations.forEachIndexed { i, f ->
-            val row = i / cols; val col = i % cols
-            val x = margin + col * (fW + gap)
-            val y = top - 20f - fH - row * (fH + gap) + scrollOffset
-            val rect = Rectangle(x, y, fW, fH)
+            val row = i / cols
+            val col = i % cols
+            val x = margin + col * (fW + tileGap)
+            val y = listTop - formTileH - row * (formTileH + tileGap) + scrollOffset
+
+            if (y + formTileH < contentBottom || y > listTop) return@forEachIndexed
+
+            val rect = Rectangle(x, y, fW, formTileH)
             formationRects.add(rect to f)
-            if (y + fH < bottom || y > top) return@forEachIndexed
 
             val sel = f.name == formation.name
             game.shapes.projectionMatrix = proj
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(if (sel) Color(0.2f, 0.55f, 0.85f, 1f) else Color(0.12f, 0.16f, 0.22f, 1f))
-            game.shapes.rect(x, y, fW, fH)
+            game.shapes.rect(x, y, fW, formTileH)
             game.shapes.end()
 
             game.batch.projectionMatrix = proj
@@ -302,20 +362,21 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
             game.font.color = Color.WHITE
             game.font.data.setScale(1.1f)
             layout.setText(game.font, Ui.fit(game.font, f.name, fW - 20f))
-            game.font.draw(game.batch, layout, x + fW / 2f - layout.width / 2f, y + fH / 2f + layout.height / 2f)
+            game.font.draw(game.batch, layout, x + fW / 2f - layout.width / 2f, y + formTileH / 2f + layout.height / 2f)
             game.batch.end()
         }
     }
 
-    private fun renderReady(proj: com.badlogic.gdx.math.Matrix4, w: Float, h: Float) {
+    private fun renderReady(proj: Matrix4, w: Float, h: Float) {
         val home = homeTeam ?: return
         val away = awayTeam ?: return
+
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
-        game.font.color = home.primary
+        game.font.color = readable(home.primary)
         game.font.data.setScale(2.4f)
-        layout.setText(game.font, home.name)
+        layout.setText(game.font, Ui.fit(game.font, home.name, w - 100f))
         game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h - 180f)
 
         game.font.color = Color.WHITE
@@ -323,9 +384,9 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         layout.setText(game.font, "VS")
         game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h / 2f + 20f)
 
-        game.font.color = away.primary
+        game.font.color = readable(away.primary)
         game.font.data.setScale(2.4f)
-        layout.setText(game.font, away.name)
+        layout.setText(game.font, Ui.fit(game.font, away.name, w - 100f))
         game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h / 2f - 50f)
 
         game.font.color = Color(0.8f, 0.8f, 0.8f, 1f)
@@ -339,7 +400,10 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         game.batch.end()
     }
 
-    override fun resize(width: Int, height: Int) { viewport.update(width, height, true); refreshScroll() }
+    override fun resize(width: Int, height: Int) {
+        viewport.update(width, height, true)
+        refreshScroll()
+    }
     override fun pause() {}
     override fun resume() {}
     override fun hide() {}
