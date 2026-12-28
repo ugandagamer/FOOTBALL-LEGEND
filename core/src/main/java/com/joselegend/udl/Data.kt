@@ -4,26 +4,97 @@ import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
 import kotlin.random.Random
 
-data class Player(val name: String, val position: String, val rating: Int, val number: Int)
+data class Player(
+    val name: String, val position: String, val rating: Int, val number: Int,
+    var form: Int = 0
+) {
+    val price: Int get() = rating * 100_000
+    val effectiveRating: Int get() = (rating + form).coerceIn(40, 99)
+}
 
 data class Team(
     val league: String, val country: String, val name: String, val short: String,
     val primary: Color, val secondary: Color,
     val overall: Int, val attack: Int, val midfield: Int, val defense: Int,
-    val players: List<Player> = emptyList()
+    var players: MutableList<Player> = mutableListOf()
 )
 
 data class FormPos(val x: Float, val y: Float, val role: String)
 data class Formation(val name: String, val positions: List<FormPos>)
 
-data class ScorerInfo(val team: Int, val playerName: String, val minute: Int)
+enum class MatchContext { QUICK, LEAGUE, TOURNAMENT, MASTER_LEAGUE }
 
-data class BracketMatch(
+data class GoalEvent(val scorer: String, val team: Int, val minute: Int)
+
+data class MatchResult(
+    val homeTeam: Team, val awayTeam: Team,
+    val homeScore: Int, val awayScore: Int,
+    val goals: List<GoalEvent>,
+    val homeShots: Int, val awayShots: Int,
+    val homePossession: Float
+) {
+    fun scoreForTeam(team: Team): Int = when {
+        homeTeam == team -> homeScore
+        awayTeam == team -> awayScore
+        else -> 0
+    }
+    val playerScore: Int get() = homeScore
+    val oppScore: Int get() = awayScore
+}
+
+data class StandingsRow(
+    val teamIdx: Int, val team: Team,
+    var played: Int = 0, var won: Int = 0, var drawn: Int = 0, var lost: Int = 0,
+    var gf: Int = 0, var ga: Int = 0
+) {
+    val points: Int get() = won * 3 + drawn
+    val gd: Int get() = gf - ga
+}
+
+class LeagueState(
+    val name: String,
+    val teams: List<Team>,
+    val standings: MutableList<StandingsRow>,
+    val fixtures: MutableList<List<Pair<Int, Int>>>,
+    var currentRound: Int,
+    val playerTeamIdx: Int
+) {
+    fun playerFixture(): Pair<Int, Int>? {
+        if (currentRound >= fixtures.size) return null
+        return fixtures[currentRound].firstOrNull { it.first == playerTeamIdx || it.second == playerTeamIdx }
+    }
+    fun isComplete(): Boolean = currentRound >= fixtures.size
+}
+
+class MasterLeagueState(
+    val league: LeagueState,
+    var budget: Int,
+    val playerTeam: Team,
+    var seasonNumber: Int = 1
+)
+
+data class CareerStats(
+    var matches: Int = 0,
+    var wins: Int = 0, var draws: Int = 0, var losses: Int = 0,
+    var goalsFor: Int = 0, var goalsAgainst: Int = 0,
+    var leagueTitles: Int = 0, var cupTitles: Int = 0, var tournamentTitles: Int = 0
+) {
+    fun recordMatch(playerScore: Int, oppScore: Int) {
+        matches++
+        goalsFor += playerScore
+        goalsAgainst += oppScore
+        when {
+            playerScore > oppScore -> wins++
+            playerScore < oppScore -> losses++
+            else -> draws++
+        }
+    }
+}
+
+class BracketMatch(
     var home: Team, var away: Team,
     var homeScore: Int = -1, var awayScore: Int = -1,
-    var played: Boolean = false,
-    var homeScorers: MutableList<ScorerInfo> = mutableListOf(),
-    var awayScorers: MutableList<ScorerInfo> = mutableListOf()
+    var played: Boolean = false
 ) {
     val winner: Team? get() = when {
         !played -> null
@@ -33,97 +104,18 @@ data class BracketMatch(
     }
 }
 
-class GroupEntry(
-    val team: Team,
-    var played: Int = 0, var won: Int = 0, var drawn: Int = 0, var lost: Int = 0,
-    var gf: Int = 0, var ga: Int = 0
-) {
-    val points: Int get() = won * 3 + drawn
-    val gd: Int get() = gf - ga
-}
-
-enum class TournamentFormat { KNOCKOUT, GROUP_KNOCKOUT }
-enum class TournamentStage { GROUP, KNOCKOUT, FINISHED }
-
 class TournamentState(
     val name: String,
     val playerTeam: Team,
-    val format: TournamentFormat,
-    // Knockout bracket (index 0 = first round, last = final)
-    val bracket: MutableList<MutableList<BracketMatch>> = mutableListOf(),
-    // Group stage data
-    val groupA: MutableList<Team>? = null,
-    val groupB: MutableList<Team>? = null,
-    val groupMatches: MutableList<BracketMatch>? = null, // all 12 group matches
-    val playerMatchIndices: MutableList<Int>? = null, // indices of player's 3 group matches
-    var currentGroupRound: Int = 0,
-    // Current state
-    var currentRound: Int = 0,
-    var playerMatchIndex: Int = 0,
-    var stage: TournamentStage = if (format == TournamentFormat.KNOCKOUT) TournamentStage.KNOCKOUT else TournamentStage.GROUP,
+    val bracket: MutableList<MutableList<BracketMatch>>,
+    var currentRound: Int,
+    var playerMatchIndex: Int,
     var finished: Boolean = false,
     var playerWon: Boolean = false,
     var needsAdvance: Boolean = false
 )
 
-data class TournamentDef(val name: String, val teamCount: Int, val pool: List<Team>, val hasGroupStage: Boolean = false)
-
-object Forms {
-    private val forms = mutableMapOf<String, Int>()
-    fun key(teamShort: String, num: Int) = "${teamShort}_$num"
-    fun get(teamShort: String, num: Int): Int = forms[key(teamShort, num)] ?: 50
-    fun adjust(teamShort: String, num: Int, delta: Int) {
-        val cur = get(teamShort, num)
-        forms[key(teamShort, num)] = (cur + delta).coerceIn(0, 100)
-    }
-    fun stars(teamShort: String, num: Int): Int {
-        val f = get(teamShort, num)
-        return (f / 20).coerceIn(0, 5)
-    }
-}
-
-object Budgets {
-    private val budgets = mutableMapOf<String, Int>()
-    fun get(teamShort: String): Int = budgets[teamShort] ?: 200
-    fun set(teamShort: String, v: Int) { budgets[teamShort] = v }
-    fun deduct(teamShort: String, amount: Int): Boolean {
-        val cur = get(teamShort)
-        if (cur < amount) return false
-        budgets[teamShort] = cur - amount
-        return true
-    }
-    fun cost(player: Player): Int = player.rating * 200_000
-    fun format(v: Int): String {
-        val m = v / 1_000_000
-        val k = (v % 1_000_000) / 1000
-        return "${m}M"
-    }
-}
-
-object SquadExtras {
-    private val extras = mutableMapOf<String, MutableList<Player>>()
-    private val nextNum = mutableMapOf<String, Int>()
-    fun add(teamShort: String, player: Player) {
-        val list = extras.getOrPut(teamShort) { mutableListOf() }
-        val num = nextNum.getOrPut(teamShort) { 19 }
-        list.add(player.copy(number = num))
-        nextNum[teamShort] = num + 1
-    }
-    fun all(team: Team): List<Player> = team.players + (extras[team.short] ?: emptyList())
-    fun starters(team: Team, nums: List<Int>?): List<Player> {
-        val pool = all(team)
-        if (nums != null && nums.size == 11) {
-            val picked = nums.mapNotNull { n -> pool.firstOrNull { it.number == n } }
-            if (picked.size == 11) return picked
-        }
-        return pool.take(11)
-    }
-    fun bench(team: Team, nums: List<Int>?): List<Player> {
-        val pool = all(team)
-        val s = starters(team, nums).map { it.number }.toSet()
-        return pool.filter { it.number !in s }.take(7)
-    }
-}
+data class TournamentDef(val name: String, val teamCount: Int, val pool: List<Team>)
 
 object Db {
     private fun hexToColor(hex: String): Color {
@@ -219,6 +211,8 @@ National|Ivory Coast|Ivory Coast|CIV|#F77F00|#FFFFFF|78|79|77|77
 
     val leagues: List<String> get() = rawTeams.map { it.league }.distinct()
 
+    val clubLeagues: List<String> get() = listOf("Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1")
+
     private val rawTeams: List<Team> by lazy {
         RAW_TEAMS.trim().lines().map { line ->
             val p = line.split("|")
@@ -228,13 +222,17 @@ National|Ivory Coast|Ivory Coast|CIV|#F77F00|#FFFFFF|78|79|77|77
                 overall = p[6].toInt(), attack = p[7].toInt(),
                 midfield = p[8].toInt(), defense = p[9].toInt()
             )
-            team.copy(players = generateSquad(team))
+            team.players = generateSquad(team)
+            team
         }
     }
 
     fun teamsInLeague(league: String): List<Team> = rawTeams.filter { it.league == league }
     fun allTeams(): List<Team> = rawTeams
     fun teamByShort(short: String): Team? = rawTeams.firstOrNull { it.short == short }
+
+    fun leagueTeams(leagueName: String, count: Int = 8): List<Team> =
+        teamsInLeague(leagueName).sortedByDescending { it.overall }.take(count)
 
     private val namePools = mapOf(
         "England" to listOf("Smith", "Walker", "Price", "Bennett", "Hayes", "Cole", "Wright", "Hall"),
@@ -265,59 +263,33 @@ National|Ivory Coast|Ivory Coast|CIV|#F77F00|#FFFFFF|78|79|77|77
         "GK", "CB", "LB", "CM", "ST", "RW", "LW"
     )
 
-    private fun generateSquad(team: Team): List<Player> {
+    private fun generateSquad(team: Team): MutableList<Player> {
         val rnd = Random(team.short.hashCode())
         val pool = namePools[team.country] ?: namePools["England"]!!
         return positions.mapIndexed { i, pos ->
             val nm = "${firstNames[rnd.nextInt(firstNames.size)]} ${pool[rnd.nextInt(pool.size)]}"
             val rating = (team.overall + rnd.nextInt(-3, 4)).coerceIn(60, 95)
             Player(nm, pos, rating, i + 1)
-        }
+        }.toMutableList()
     }
 
     private val RAW_FORMATIONS = """
 4-4-2|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.85,LM;.45,.6,CM;.45,.4,CM;.45,.15,RM;.75,.62,ST;.75,.38,ST
 4-4-2 Diamond|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.5,CDM;.45,.72,CM;.45,.28,CM;.62,.5,CAM;.78,.62,ST;.78,.38,ST
-4-4-2 Flat|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.42,.85,LM;.42,.6,CM;.42,.4,CM;.42,.15,RM;.78,.6,ST;.78,.4,ST
-4-4-2 Holding|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.42,.7,CDM;.42,.5,CDM;.42,.6,CM;.42,.4,CM;.78,.6,ST;.78,.4,ST
 4-3-3|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.7,CM;.45,.5,CDM;.45,.3,CM;.78,.85,LW;.78,.5,ST;.78,.15,RW
 4-3-3 Attack|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.7,CM;.45,.5,CM;.45,.3,CM;.82,.85,LW;.82,.5,ST;.82,.15,RW
-4-3-3 Defend|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.42,.7,CM;.42,.5,CDM;.42,.3,CM;.72,.85,LW;.72,.5,ST;.72,.15,RW
-4-3-3 False 9|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.7,CM;.45,.5,CM;.45,.3,CM;.78,.85,LW;.68,.5,CF;.78,.15,RW
 4-2-3-1|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.42,.65,CDM;.42,.35,CDM;.65,.85,LW;.65,.5,CAM;.65,.15,RW;.85,.5,ST
-4-2-3-1 Wide|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.42,.65,CDM;.42,.35,CDM;.68,.88,LW;.62,.5,CAM;.68,.12,RW;.85,.5,ST
-4-2-3-1 Narrow|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.42,.55,CDM;.42,.45,CDM;.62,.7,LM;.62,.5,CAM;.62,.3,RM;.85,.5,ST
 4-1-4-1|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.38,.5,CDM;.55,.85,LM;.55,.6,CM;.55,.4,CM;.55,.15,RM;.82,.5,ST
-4-1-2-1-2|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.4,.5,CDM;.55,.75,CM;.55,.25,CM;.68,.5,CAM;.85,.62,ST;.85,.38,ST
-4-1-2-1-2 Narrow|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.4,.5,CDM;.55,.62,CM;.55,.38,CM;.68,.5,CAM;.85,.58,ST;.85,.42,ST
 4-3-2-1|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.7,CM;.45,.5,CDM;.45,.3,CM;.68,.65,CAM;.68,.35,CAM;.88,.5,ST
-4-3-1-2|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.75,CM;.45,.5,CDM;.45,.25,CM;.65,.5,CAM;.85,.62,ST;.85,.38,ST
 3-5-2|.05,.5,GK;.22,.75,CB;.22,.5,CB;.22,.25,CB;.45,.88,LM;.45,.65,CM;.45,.5,CDM;.45,.35,CM;.45,.12,RM;.78,.62,ST;.78,.38,ST
-3-5-2 Flat|.05,.5,GK;.22,.75,CB;.22,.5,CB;.22,.25,CB;.42,.88,LM;.42,.62,CM;.42,.5,CM;.42,.38,CM;.42,.12,RM;.78,.62,ST;.78,.38,ST
-3-5-2 Attack|.05,.5,GK;.22,.75,CB;.22,.5,CB;.22,.25,CB;.48,.88,LM;.48,.68,CM;.48,.5,CAM;.48,.32,CM;.48,.12,RM;.78,.62,ST;.78,.38,ST
 3-4-3|.05,.5,GK;.22,.78,CB;.22,.5,CB;.22,.22,CB;.42,.85,LM;.42,.6,CM;.42,.4,CM;.42,.15,RM;.78,.85,LW;.78,.5,ST;.78,.15,RW
-3-4-3 Diamond|.05,.5,GK;.22,.78,CB;.22,.5,CB;.22,.22,CB;.42,.5,CDM;.42,.68,CM;.42,.32,CM;.6,.5,CAM;.78,.85,LW;.78,.5,ST;.78,.15,RW
 3-4-2-1|.05,.5,GK;.22,.78,CB;.22,.5,CB;.22,.22,CB;.42,.85,LM;.42,.62,CM;.42,.38,CM;.42,.15,RM;.68,.62,CAM;.68,.38,CAM;.88,.5,ST
-3-4-1-2|.05,.5,GK;.22,.78,CB;.22,.5,CB;.22,.22,CB;.42,.85,LM;.42,.62,CM;.42,.38,CM;.42,.15,RM;.65,.5,CAM;.85,.62,ST;.85,.38,ST
-3-6-1|.05,.5,GK;.22,.78,CB;.22,.5,CB;.22,.22,CB;.42,.88,LM;.42,.68,CM;.42,.55,CM;.42,.45,CM;.42,.32,CM;.42,.12,RM;.82,.5,ST
 5-3-2|.05,.5,GK;.22,.88,LWB;.22,.7,CB;.22,.5,CB;.22,.3,CB;.22,.12,RWB;.48,.7,CM;.48,.5,CM;.48,.3,CM;.78,.62,ST;.78,.38,ST
-5-3-2 Attack|.05,.5,GK;.22,.88,LWB;.22,.7,CB;.22,.5,CB;.22,.3,CB;.22,.12,RWB;.5,.72,CM;.5,.5,CAM;.5,.28,CM;.82,.62,ST;.82,.38,ST
-5-2-3|.05,.5,GK;.22,.88,LWB;.22,.7,CB;.22,.5,CB;.22,.3,CB;.22,.12,RWB;.42,.6,CM;.42,.4,CM;.78,.85,LW;.78,.5,ST;.78,.15,RW
-5-4-1|.05,.5,GK;.22,.88,LWB;.22,.7,CB;.22,.5,CB;.22,.3,CB;.22,.12,RWB;.48,.85,LM;.48,.62,CM;.48,.38,CM;.48,.15,RM;.85,.5,ST
-5-4-1 Diamond|.05,.5,GK;.22,.88,LWB;.22,.7,CB;.22,.5,CB;.22,.3,CB;.22,.12,RWB;.46,.5,CDM;.46,.68,CM;.46,.32,CM;.62,.5,CAM;.88,.5,ST
 4-5-1|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.88,LM;.45,.7,CM;.45,.5,CDM;.45,.3,CM;.45,.12,RM;.85,.5,ST
-4-1-3-2|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.4,.5,CDM;.6,.85,LM;.6,.5,CAM;.6,.15,RM;.85,.62,ST;.85,.38,ST
+4-1-2-1-2|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.4,.5,CDM;.55,.75,CM;.55,.25,CM;.68,.5,CAM;.85,.62,ST;.85,.38,ST
 4-2-2-2|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.42,.6,CDM;.42,.4,CDM;.65,.85,LW;.65,.15,RW;.85,.62,ST;.85,.38,ST
 4-2-4|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.42,.6,CDM;.42,.4,CDM;.78,.85,LW;.78,.62,ST;.78,.38,ST;.78,.15,RW
-3-3-3-1|.05,.5,GK;.22,.75,CB;.22,.5,CB;.22,.25,CB;.42,.75,CM;.42,.5,CDM;.42,.25,CM;.62,.65,CAM;.62,.35,CAM;.88,.5,ST
-3-1-4-2|.05,.5,GK;.22,.78,CB;.22,.5,CB;.22,.22,CB;.38,.5,CDM;.58,.85,LM;.58,.62,CM;.58,.38,CM;.58,.15,RM;.85,.62,ST;.85,.38,ST
-3-5-1-1|.05,.5,GK;.22,.75,CB;.22,.5,CB;.22,.25,CB;.45,.88,LM;.45,.68,CM;.45,.5,CDM;.45,.32,CM;.45,.12,RM;.72,.62,CAM;.88,.5,ST
-2-3-5|.05,.5,GK;.25,.7,CB;.25,.3,CB;.48,.85,LM;.48,.6,CM;.48,.5,CDM;.48,.4,CM;.48,.15,RM;.78,.85,LW;.78,.5,ST;.78,.15,RW
-2-5-3|.05,.5,GK;.25,.7,CB;.25,.3,CB;.48,.85,LM;.48,.72,CM;.48,.5,CDM;.48,.28,CM;.48,.15,RM;.82,.85,LW;.82,.5,ST;.82,.15,RW
-2-4-4|.05,.5,GK;.25,.7,CB;.25,.3,CB;.45,.85,LM;.45,.62,CM;.45,.38,CM;.45,.15,RM;.82,.85,LW;.82,.62,ST;.82,.38,ST;.82,.15,RW
-3-4-2-1 Defensive|.05,.5,GK;.22,.78,CB;.22,.5,CB;.22,.22,CB;.42,.85,LM;.42,.62,CDM;.42,.38,CDM;.42,.15,RM;.62,.62,CAM;.62,.38,CAM;.88,.5,ST
-3-4-3 Attack|.05,.5,GK;.22,.78,CB;.22,.5,CB;.22,.22,CB;.42,.85,LM;.42,.62,CM;.42,.38,CM;.42,.15,RM;.82,.85,LW;.82,.5,ST;.82,.15,RW
-4-3-2-1 Narrow|.05,.5,GK;.2,.85,LB;.2,.65,CB;.2,.35,CB;.2,.15,RB;.45,.62,CM;.45,.5,CDM;.45,.38,CM;.68,.62,CAM;.68,.38,CAM;.88,.5,ST
+3-6-1|.05,.5,GK;.22,.78,CB;.22,.5,CB;.22,.22,CB;.42,.88,LM;.42,.68,CM;.42,.55,CM;.42,.45,CM;.42,.32,CM;.42,.12,RM;.82,.5,ST
 """.trimIndent()
 
     val formations: List<Formation> by lazy {
@@ -334,6 +306,24 @@ National|Ivory Coast|Ivory Coast|CIV|#F77F00|#FFFFFF|78|79|77|77
 
     fun formationByName(name: String): Formation =
         formations.firstOrNull { it.name == name } ?: formations.first()
+
+    fun generateLeague(name: String, teams: List<Team>, playerTeamIdx: Int): LeagueState {
+        val n = teams.size
+        val standings = teams.mapIndexed { i, t -> StandingsRow(i, t) }.toMutableList()
+        val fixtures = mutableListOf<List<Pair<Int, Int>>>()
+        val idx = (0 until n).toMutableList()
+        for (round in 0 until n - 1) {
+            val roundFixtures = mutableListOf<Pair<Int, Int>>()
+            for (i in 0 until n / 2) {
+                val a = idx[i]; val b = idx[n - 1 - i]
+                if (round % 2 == 0) roundFixtures.add(a to b) else roundFixtures.add(b to a)
+            }
+            fixtures.add(roundFixtures)
+            val last = idx.removeAt(n - 1)
+            idx.add(1, last)
+        }
+        return LeagueState(name, teams, standings, fixtures, 0, playerTeamIdx)
+    }
 }
 
 enum class Difficulty(val label: String, val aiSpeedMul: Float, val aiKickMul: Float) {
@@ -365,7 +355,6 @@ data class GameSettings(
         p.putBoolean("soundOn", soundOn)
         p.flush()
     }
-
     companion object {
         fun load(): GameSettings {
             val p = Gdx.app.getPreferences("udl")
