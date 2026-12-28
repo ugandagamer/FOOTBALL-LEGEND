@@ -216,21 +216,19 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun confirmBuy() {
-        val p = modalPlayer ?: return
-        val from = modalFromTeam ?: return
-        val ml = game.masterLeague
-        val buyer = buyerTeam
-        when {
-            ml == null -> { toast("MASTER LEAGUE REQUIRED"); closeModal(); return }
-            buyer == null -> { toast("NO TEAM SELECTED"); closeModal(); return }
-            buyer == from -> { toast("CANNOT BUY FROM YOUR OWN TEAM"); closeModal(); return }
-            p.price > ml.budget -> { toast("NOT ENOUGH BUDGET"); closeModal(); return }
-            !from.players.remove(p) -> { toast("PLAYER UNAVAILABLE"); closeModal(); return }
-        }
-        buyer.players.add(p)
-        ml.budget -= p.price
-        toast("SIGNED ${p.name.uppercase()} - ${formatPrice(p.price)}")
-        closeModal()
+    val p = modalPlayer ?: return
+    val from = modalFromTeam ?: return
+    val ml = game.masterLeague
+    if (ml == null) { toast("MASTER LEAGUE REQUIRED"); closeModal(); return }
+    val buyer = buyerTeam
+    if (buyer == null) { toast("NO TEAM SELECTED"); closeModal(); return }
+    if (buyer == from) { toast("CANNOT BUY FROM YOUR OWN TEAM"); closeModal(); return }
+    if (p.price > ml.budget) { toast("NOT ENOUGH BUDGET"); closeModal(); return }
+    if (!from.players.remove(p)) { toast("PLAYER UNAVAILABLE"); closeModal(); return }
+    buyer.players.add(p)
+    ml.budget -= p.price
+    toast("SIGNED ${p.name.uppercase()} - ${formatPrice(p.price)}")
+    closeModal()
     }
 
     private fun sellPlayer(p: Player) {
