@@ -112,13 +112,14 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
     }
 
     private fun startMatch() {
-        val h = homeTeam ?: return
-        val a = awayTeam ?: return
-        game.playerTeam = h
-        game.opponentTeam = a
-        game.playerFormation = formation
-        game.currentTournament = null
-        game.setScreen(MatchScreen(game))
+    val h = homeTeam ?: return
+    val a = awayTeam ?: return
+    game.playerTeam = h
+    game.opponentTeam = a
+    game.playerFormation = formation
+    game.currentTournament = null
+    game.matchContext = MatchContext.QUICK
+    game.setScreen(MatchScreen(game))
     }
 
     override fun render(delta: Float) {
