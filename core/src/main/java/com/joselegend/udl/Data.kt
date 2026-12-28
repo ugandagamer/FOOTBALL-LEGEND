@@ -92,10 +92,14 @@ data class CareerStats(
     }
 }
 
+data class MatchScorer(val minute: Int, val playerName: String)
+
 class BracketMatch(
     var home: Team, var away: Team,
     var homeScore: Int = -1, var awayScore: Int = -1,
-    var played: Boolean = false
+    var played: Boolean = false,
+    val homeScorers: MutableList<MatchScorer> = mutableListOf(),
+    val awayScorers: MutableList<MatchScorer> = mutableListOf()
 ) {
     val winner: Team? get() = when {
         !played -> null
@@ -105,18 +109,45 @@ class BracketMatch(
     }
 }
 
+enum class TournamentStage { GROUP, KNOCKOUT, FINISHED }
+
+enum class TournamentFormat { KNOCKOUT, GROUP_KNOCKOUT }
+
+data class GroupEntry(val team: Team) {
+    var played: Int = 0
+    var won: Int = 0
+    var drawn: Int = 0
+    var lost: Int = 0
+    var gf: Int = 0
+    var ga: Int = 0
+    val points: Int get() = won * 3 + drawn
+    val gd: Int get() = gf - ga
+}
+
 class TournamentState(
     val name: String,
     val playerTeam: Team,
-    val bracket: MutableList<MutableList<BracketMatch>>,
-    var currentRound: Int,
-    var playerMatchIndex: Int,
+    val bracket: MutableList<MutableList<BracketMatch>> = mutableListOf(),
+    var currentRound: Int = 0,
+    var playerMatchIndex: Int = -1,
     var finished: Boolean = false,
     var playerWon: Boolean = false,
-    var needsAdvance: Boolean = false
+    var needsAdvance: Boolean = false,
+    val format: TournamentFormat = TournamentFormat.KNOCKOUT,
+    var stage: TournamentStage = TournamentStage.KNOCKOUT,
+    val groupA: MutableList<Team>? = null,
+    val groupB: MutableList<Team>? = null,
+    val groupMatches: MutableList<BracketMatch>? = null,
+    val playerMatchIndices: MutableList<Int>? = null,
+    var currentGroupRound: Int = 0
 )
 
-data class TournamentDef(val name: String, val teamCount: Int, val pool: List<Team>)
+data class TournamentDef(
+    val name: String,
+    val teamCount: Int,
+    val pool: List<Team>,
+    val hasGroupStage: Boolean = false
+)
 
 object Db {
     private fun hexToColor(hex: String): Color {
@@ -327,12 +358,6 @@ National|Ivory Coast|Ivory Coast|CIV|#F77F00|#FFFFFF|78|79|77|77
     }
 }
 
-/**
- * Holds SquadScreen's playerSquad selection without requiring a change to UdlGame.kt.
- * If you prefer, you can instead add:
- *     var playerSquad: MutableList<Int>? = null
- * directly inside UdlGame and remove this extension.
- */
 private object SquadStore {
     val squads = WeakHashMap<UdlGame, MutableList<Int>?>()
 }
@@ -346,9 +371,7 @@ object SquadExtras {
 
     fun starters(team: Team, playerSquad: MutableList<Int>?): List<Player> {
         val all = team.players
-        if (playerSquad == null) {
-            return all.take(STARTER_COUNT)
-        }
+        if (playerSquad == null) return all.take(STARTER_COUNT)
 
         val byNumber = all.associateBy { it.number }
         val starters = playerSquad
@@ -368,9 +391,6 @@ object SquadExtras {
 }
 
 object Forms {
-    /**
-     * Deterministic 2..5 star form for a player.
-     */
     fun stars(teamShort: String, playerNumber: Int): Int {
         val h = teamShort.hashCode() * 31 + playerNumber * 17
         return 2 + (h and 0x7fffffff) % 4
