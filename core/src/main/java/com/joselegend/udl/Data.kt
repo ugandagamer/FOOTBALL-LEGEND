@@ -2,6 +2,7 @@ package com.joselegend.udl
 
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
+import java.util.WeakHashMap
 import kotlin.random.Random
 
 data class Player(
@@ -323,6 +324,56 @@ National|Ivory Coast|Ivory Coast|CIV|#F77F00|#FFFFFF|78|79|77|77
             idx.add(1, last)
         }
         return LeagueState(name, teams, standings, fixtures, 0, playerTeamIdx)
+    }
+}
+
+/**
+ * Holds SquadScreen's playerSquad selection without requiring a change to UdlGame.kt.
+ * If you prefer, you can instead add:
+ *     var playerSquad: MutableList<Int>? = null
+ * directly inside UdlGame and remove this extension.
+ */
+private object SquadStore {
+    val squads = WeakHashMap<UdlGame, MutableList<Int>?>()
+}
+
+var UdlGame.playerSquad: MutableList<Int>?
+    get() = SquadStore.squads[this]
+    set(value) { SquadStore.squads[this] = value }
+
+object SquadExtras {
+    private const val STARTER_COUNT = 11
+
+    fun starters(team: Team, playerSquad: MutableList<Int>?): List<Player> {
+        val all = team.players
+        if (playerSquad == null) {
+            return all.take(STARTER_COUNT)
+        }
+
+        val byNumber = all.associateBy { it.number }
+        val starters = playerSquad
+            .mapNotNull { byNumber[it] }
+            .distinctBy { it.number }
+
+        if (starters.size >= STARTER_COUNT) return starters.take(STARTER_COUNT)
+
+        val remaining = all.filter { p -> starters.none { it.number == p.number } }
+        return (starters + remaining).take(STARTER_COUNT)
+    }
+
+    fun bench(team: Team, playerSquad: MutableList<Int>?): List<Player> {
+        val starterNumbers = starters(team, playerSquad).map { it.number }.toSet()
+        return team.players.filter { it.number !in starterNumbers }
+    }
+}
+
+object Forms {
+    /**
+     * Deterministic 2..5 star form for a player.
+     */
+    fun stars(teamShort: String, playerNumber: Int): Int {
+        val h = teamShort.hashCode() * 31 + playerNumber * 17
+        return 2 + (h and 0x7fffffff) % 4
     }
 }
 
