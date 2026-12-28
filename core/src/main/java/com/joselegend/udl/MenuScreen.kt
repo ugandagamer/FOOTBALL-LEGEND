@@ -319,6 +319,9 @@ class MenuScreen(private val game: UdlGame) : Screen {
             }
         }
 
+        // Diagnostic pill background at bottom-left
+        roundedRect(game.shapes, margin, 6f, w - margin * 2f, 22f, 6f, Color(0f, 0f, 0f, 0.55f))
+
         game.shapes.end()
 
         // ====================== LINE PASS ======================
@@ -355,7 +358,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         drawTextCentered("TOURNAMENTS", ban2X + banW / 2f, pillY + banH - 17f, 0.72f, Color.WHITE)
         drawTextCentered("TITLES $titles", ban2X + banW / 2f, pillY + 17f, 0.62f, Color(0.75f, 0.95f, 0.85f, 1f))
 
-        // Currencies (derived from career — persists in-session)
+        // Currencies
         val gems = 54 + titles * 15
         val coins = 57 + career.goalsFor * 12 + career.wins * 40
         drawTextRight("$gems", gemsX + gemsW - 12f, pillsY + pillsH / 2f, 1.05f, Color.WHITE)
@@ -435,6 +438,15 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 }
             }
         }
+
+        // ====================== CSV DATASET DIAGNOSTIC ======================
+        val ok = Db.datasetStatus.startsWith("OK")
+        val diagColor = if (ok) Color(0.55f, 0.95f, 0.55f, 1f) else Color(1f, 0.72f, 0.35f, 1f)
+        val diag = fitText("CSV: " + Db.datasetStatus, w - margin * 2f - 16f, 0.52f)
+        game.font.data.setScale(0.52f)
+        game.font.color = diagColor
+        layout.setText(game.font, diag)
+        game.font.draw(game.batch, layout, margin + 8f, 12f)
 
         game.batch.end()
     }
