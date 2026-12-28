@@ -1,5 +1,11 @@
 apply plugin: 'java-library'
+apply plugin: 'kotlin'
 
 dependencies {
     api "com.badlogicgames.gdx:gdx:$gdxVersion"
+    api "org.jetbrains.kotlin:kotlin-stdlib:$kotlinVersion"
+}
+
+kotlin {
+    jvmToolchain(17)
 }
