@@ -6,6 +6,7 @@ import com.badlogic.gdx.Screen
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
@@ -90,7 +91,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         val h = viewport.worldHeight
 
         game.shapes.projectionMatrix = proj
-        game.shapes.begin(com.badlogic.gdx.graphics.glutils.ShapeRenderer.ShapeType.Filled)
+        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(0.04f, 0.06f, 0.10f, 1f)
         game.shapes.rect(0f, 0f, w, h)
         game.shapes.setColor(0.06f, 0.09f, 0.15f, 1f)
@@ -98,7 +99,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.shapes.end()
 
         val barH = 70f
-        game.shapes.begin(com.badlogic.gdx.graphics.glutils.ShapeRenderer.ShapeType.Filled)
+        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(0.02f, 0.03f, 0.06f, 0.95f)
         game.shapes.rect(0f, h - barH, w, barH)
         game.shapes.setColor(0.9f, 0.7f, 0.1f, 1f)
@@ -126,18 +127,15 @@ class MenuScreen(private val game: UdlGame) : Screen {
             tileRects.add(Rectangle(x, y, tileW, tileH))
             if (y + tileH < 0f || y > h - barH) return@forEachIndexed
 
-            // Card
-            game.shapes.begin(com.badlogic.gdx.graphics.glutils.ShapeRenderer.ShapeType.Filled)
+            game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(0.10f, 0.14f, 0.22f, 1f)
             game.shapes.rect(x, y, tileW, tileH)
-            // Colored top band
             game.shapes.setColor(tile.color)
             game.shapes.rect(x, y + tileH - 8f, tileW, 8f)
-            // Left accent
             game.shapes.rect(x, y, 6f, tileH)
             game.shapes.end()
 
-            game.shapes.begin(com.badlogic.gdx.graphics.glutils.ShapeRenderer.ShapeType.Line)
+            game.shapes.begin(ShapeRenderer.ShapeType.Line)
             game.shapes.setColor(1f, 1f, 1f, 0.12f)
             game.shapes.rect(x, y, tileW, tileH)
             game.shapes.end()
@@ -154,12 +152,11 @@ class MenuScreen(private val game: UdlGame) : Screen {
         layout.setText(game.font, "Uganda Dream League")
         game.font.draw(game.batch, layout, margin + 140f, h - barH / 2f + layout.height / 2f - 14f)
 
-        // Career trophy count in header
-        if (game.career.leagueTitles + game.career.cupTitles + game.career.tournamentTitles > 0) {
+        val trophies = game.career.leagueTitles + game.career.cupTitles + game.career.tournamentTitles
+        if (trophies > 0) {
             game.font.color = Color(0.9f, 0.7f, 0.1f, 1f)
             game.font.data.setScale(1.1f)
-            val trophies = game.career.leagueTitles + game.career.cupTitles + game.career.tournamentTitles
-            layout.setText(game.font, "🏆 $trophies")
+            layout.setText(game.font, "TROPHIES: $trophies")
             game.font.draw(game.batch, layout, w - margin - layout.width, h - barH / 2f + layout.height / 2f)
         }
 
