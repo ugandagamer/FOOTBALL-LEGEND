@@ -40,8 +40,9 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
     private val headerH = 70f
     private val infoH = 56f
     private val margin = 20f
-    private val chipPad = 44f
-    private val chipR = 26f
+    private val chipPad = 28f
+    private val cardW = 64f
+    private val cardH = 52f
 
     override fun show() {
         team = game.playerTeam ?: game.masterLeague?.playerTeam ?: Db.allTeams().first()
@@ -217,12 +218,36 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
         game.shapes.setColor(0.15f, 0.21f, 0.32f, 1f)
         game.shapes.rect(subsX, subsY + subsH - subHeaderH, subsW, subHeaderH)
 
-        // Chip hit-areas
+        // Pitch player cards (DLS/PES style badges)
         posChips.forEachIndexed { i, p ->
             val (cx, cy) = p
+            val player = starters.getOrNull(i) ?: return@forEachIndexed
+            val isSel = i == selectedStarter
+            val x = cx - cardW / 2f
+            val y = cy - cardH / 2f
             starterHitRects.add(
-                Rectangle(cx - chipR - 4f, cy - chipR - 4f, (chipR + 4f) * 2f, (chipR + 4f) * 2f) to i
+                Rectangle(x - 4f, y - 4f, cardW + 8f, cardH + 8f) to i
             )
+
+            // Selection glow
+            if (isSel) {
+                roundedRect(game.shapes, x - 4f, y - 4f, cardW + 8f, cardH + 8f, 12f,
+                    Color(1f, 0.85f, 0.25f, 0.9f))
+            }
+
+            // Shadow
+            roundedRect(game.shapes, x + 2f, y - 3f, cardW, cardH, 10f, Color(0f, 0f, 0f, 0.35f))
+            // Card base
+            roundedRect(game.shapes, x, y, cardW, cardH, 10f, Color(0.08f, 0.11f, 0.17f, 1f))
+            // Top kit strip
+            roundedRect(game.shapes, x, y + cardH - 16f, cardW, 16f, 8f, t.primary)
+            // Rating pill
+            roundedRect(game.shapes, x + 3f, y + cardH - 18f, 22f, 16f, 6f, ratingTier(player.rating))
+            // Shirt disc
+            game.shapes.setColor(t.primary)
+            game.shapes.circle(cx, y + 20f, 12f, 16)
+            game.shapes.setColor(0.05f, 0.08f, 0.12f, 0.8f)
+            game.shapes.circle(cx, y + 20f, 9f, 16)
         }
 
         // Sub cards shapes
@@ -257,18 +282,6 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
             game.shapes.rect(trackX, thumbY, trackW, thumbH)
         }
 
-        // Starter chips
-        posChips.forEachIndexed { i, pos ->
-            val (cx, cy) = pos
-            val isSel = i == selectedStarter
-            game.shapes.setColor(0f, 0f, 0f, 0.35f)
-            game.shapes.circle(cx + 2f, cy - 3f, chipR + 4f, 20)
-            game.shapes.setColor(t.primary)
-            game.shapes.circle(cx, cy, chipR + 3f, 20)
-            game.shapes.setColor(if (isSel) Color(1f, 0.85f, 0.25f, 1f) else Color(0.06f, 0.09f, 0.14f, 1f))
-            game.shapes.circle(cx, cy, chipR, 20)
-        }
-
         game.shapes.end()
 
         // ===== PITCH LINES =====
@@ -286,11 +299,6 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
         val gaW = 50f; val gaH = 140f
         game.shapes.rect(pl, pitchY + pitchH / 2f - gaH / 2f, gaW, gaH)
         game.shapes.rect(pl + pw2 - gaW, pitchY + pitchH / 2f - gaH / 2f, gaW, gaH)
-        if (selectedStarter >= 0 && selectedStarter < posChips.size) {
-            val (cx, cy) = posChips[selectedStarter]
-            game.shapes.setColor(1f, 0.9f, 0.3f, 1f)
-            game.shapes.circle(cx, cy, chipR + 6f, 24)
-        }
         game.shapes.end()
 
         // ===== TEXT =====
@@ -308,13 +316,22 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
         drawCentered("<", formationL.x + formationL.width / 2f, formationL.y + formationL.height / 2f, 1.3f, Color.WHITE)
         drawCentered(">", formationR.x + formationR.width / 2f, formationR.y + formationR.height / 2f, 1.3f, Color.WHITE)
 
-        posChips.forEachIndexed { i, pos ->
-            val (cx, cy) = pos
+        // Pitch card text
+        posChips.forEachIndexed { i, p ->
+            val (cx, cy) = p
             val player = starters.getOrNull(i) ?: return@forEachIndexed
-            val isSel = i == selectedStarter
-            drawCentered("${player.number}", cx, cy, 1.0f,
-                if (isSel) Color(0.08f, 0.08f, 0.12f, 1f) else Color.WHITE)
-            drawCentered(fitText(player.name, 82f, 0.6f), cx, cy - chipR - 12f, 0.6f, Color.WHITE)
+            val x = cx - cardW / 2f
+            val y = cy - cardH / 2f
+
+            // OVR number on rating pill
+            drawCentered("${player.rating}", x + 14f, y + cardH - 10f, 0.62f, Color(0.06f, 0.08f, 0.12f, 1f))
+            // Position small top-right
+            drawRight(player.position, x + cardW - 4f, y + cardH - 8f, 0.55f, Color.WHITE)
+            // Shirt number in center disc
+            drawCentered("${player.number}", cx, y + 20f, 0.72f, Color.WHITE)
+            // Short surname below card
+            val surname = player.name.trim().split(" ").lastOrNull() ?: player.name
+            drawCentered(fitText(surname, cardW + 12f, 0.62f), cx, y - 8f, 0.62f, Color.WHITE)
         }
 
         drawLeft("SUBSTITUTES (${subs.size})", subsX + 16f, subsY + subsH - subHeaderH / 2f, 1.1f, Color(0.75f, 0.85f, 0.95f, 1f))
@@ -336,8 +353,6 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
 
         game.batch.end()
     }
-
-    // -------- helpers --------
 
     private fun roundedRect(shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float, r: Float, color: Color) {
         val rr = r.coerceAtMost(min(w, h) / 2f)
@@ -369,14 +384,8 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
             if (r > 0f) {
                 val distBottom = sc - y
                 val distTop = (y + h) - sc
-                if (distBottom < r) {
-                    val d = r - distBottom
-                    inset = max(inset, r - sqrt(max(0f, r * r - d * d)))
-                }
-                if (distTop < r) {
-                    val d = r - distTop
-                    inset = max(inset, r - sqrt(max(0f, r * r - d * d)))
-                }
+                if (distBottom < r) { val d = r - distBottom; inset = max(inset, r - sqrt(max(0f, r * r - d * d))) }
+                if (distTop < r) { val d = r - distTop; inset = max(inset, r - sqrt(max(0f, r * r - d * d))) }
             }
             shapes.setColor(cr, cg, cb, ca)
             shapes.rect(x + inset, ys - 0.5f, w - inset * 2f, sh + 1f)
@@ -408,6 +417,13 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
         game.font.color = color
         layout.setText(game.font, str)
         game.font.draw(game.batch, layout, x, centerY + layout.height / 2f)
+    }
+
+    private fun drawRight(str: String, rightX: Float, centerY: Float, scale: Float, color: Color) {
+        game.font.data.setScale(scale)
+        game.font.color = color
+        layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, rightX - layout.width, centerY + layout.height / 2f)
     }
 
     override fun resize(width: Int, height: Int) { viewport.update(width, height, true) }
