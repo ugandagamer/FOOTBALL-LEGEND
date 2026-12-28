@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Matrix4
+import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import java.util.Locale
@@ -37,7 +38,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private val layout = GlyphLayout()
     private val tmp = Vector3()
 
-    // World physics field (unchanged logic space)
+    // World physics field
     private var fieldLeft = 40f
     private var fieldRight = 1240f
     private var fieldBottom = 40f
@@ -76,7 +77,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var joyVectorY = 0f
     private var joyActive = false
 
-    // Action buttons (bottom-right) — DLS style
+    // Action buttons (bottom-right)
     private var btnAPointer = -1
     private var btnBPointer = -1
     private var btnCPointer = -1
@@ -88,12 +89,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var btnCX = 1090f; private var btnCY = 300f; private val btnCR = 62f
 
     // Top HUD
-    private val pauseRect = com.badlogic.gdx.math.Rectangle()
-    private val boostRect = com.badlogic.gdx.math.Rectangle()
+    private val pauseRect = Rectangle()
+    private val boostRect = Rectangle()
     private var speedBoost = false
     private var paused = false
-    private var pauseResumeRect = com.badlogic.gdx.math.Rectangle()
-    private var pauseExitRect = com.badlogic.gdx.math.Rectangle()
+    private val pauseResumeRect = Rectangle()
+    private val pauseExitRect = Rectangle()
 
     private var manualIndex = -1
     private var manualTimer = 0f
@@ -146,7 +147,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         centerX = w / 2f; centerY = h / 2f
         goalTop = centerY + 100f; goalBottom = centerY - 100f
 
-        // DLS perspective screen pitch
         pitchScreenBottomY = 90f
         pitchScreenTopY = h - 155f
         pitchBottomLeftX = 28f
@@ -154,11 +154,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
         pitchTopLeftX = w * 0.15f
         pitchTopRightX = w * 0.85f
 
-        // Virtual joystick bottom-left
         joyCenterX = 210f
         joyCenterY = 175f
 
-        // Action buttons bottom-right
         btnAX = w - 125f; btnAY = 130f
         btnBX = w - 295f; btnBY = 148f
         btnCX = w - 165f; btnCY = 295f
@@ -252,20 +250,16 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 viewport.unproject(tmp)
                 val wx = tmp.x; val wy = tmp.y
 
-                // Pause overlay first
                 if (paused) {
                     if (pauseResumeRect.contains(wx, wy)) { paused = false; return true }
                     if (pauseExitRect.contains(wx, wy)) { game.setScreen(MenuScreen(game)); return true }
                     return true
                 }
-                // Game over tap
                 if (gameOver) { endMatch(); return true }
 
-                // Top buttons
                 if (pauseRect.contains(wx, wy)) { paused = true; return true }
                 if (boostRect.contains(wx, wy)) { speedBoost = !speedBoost; return true }
 
-                // Right action buttons
                 if (inCircle(wx, wy, btnAX, btnAY, btnAR)) {
                     shootCharging = true; shootCharge = 0f; btnAPointer = pointer
                     return true
@@ -277,7 +271,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
                     btnCPointer = pointer; doLoftedKick(); return true
                 }
 
-                // Virtual joystick: any touch in left half activates dynamic joystick
                 if (wx < viewport.worldWidth * 0.48f) {
                     joyPointer = pointer
                     joyActive = true
@@ -483,7 +476,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val fLen = max(sqrt(fx * fx + fy * fy), 0.01f)
         val ux = fx / fLen; val uy = fy / fLen
 
-        // Find teammate further forward
         var target: Entity? = null
         var bestScore = -Float.MAX_VALUE
         for (e in entities) {
@@ -507,17 +499,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         lastKickerName = controlled.name
         lastKickerTeam = 0
         manualTimer = 0f
-    }
-
-    private fun doSwitch() {
-        val current = controlledEntity()
-        var secondIdx = -1; var secondD = Float.MAX_VALUE
-        for ((i, e) in entities.withIndex()) {
-            if (e.team != 0 || e === current) continue
-            val d = dist2(e.x, e.y, ballX, ballY)
-            if (d < secondD) { secondD = d; secondIdx = i }
-        }
-        if (secondIdx >= 0) { manualIndex = secondIdx; manualTimer = 5f }
     }
 
     private fun update(delta: Float) {
@@ -550,7 +531,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         for (e in entities) {
             when {
                 e === controlled && joyActive -> {
-                    // Joystick Y is screen-up, world Y is up
                     moveByVector(e, joyVectorX, joyVectorY, playerSpeed * boostMul, delta)
                 }
                 e === controlled -> moveToward(e, ballX, ballY, playerSpeed * 0.75f * boostMul, delta)
@@ -567,7 +547,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         ballVY *= friction
         if (ballVX * ballVX + ballVY * ballVY < 100f) { ballVX = 0f; ballVY = 0f }
 
-        // Loft physics
         if (ballZ > 0f || ballVZ > 0f) {
             ballZ += ballVZ * delta
             ballVZ -= 520f * delta
@@ -633,7 +612,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
     // ==================== PERSPECTIVE PROJECTION ====================
 
-    /** Map world (x,y) to screen (sx,sy) in DLS angled perspective. */
     private fun project(wx: Float, wy: Float, out: FloatArray) {
         val nx = ((wx - fieldLeft) / fieldW).coerceIn(0f, 1f)
         val ny = ((wy - fieldBottom) / fieldH).coerceIn(0f, 1f)
@@ -645,7 +623,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         out[0] = sx
         out[1] = sy
-        out[2] = 0.62f + 0.48f * (1f - ny) // depth scale: larger near bottom
+        out[2] = 0.62f + 0.48f * (1f - ny)
     }
 
     private val pA = FloatArray(3)
@@ -654,8 +632,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private val pD = FloatArray(3)
     private val pTmp = FloatArray(3)
 
-    private fun fillQuad(shapes: ShapeRenderer, ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float, dx: Float, dy: Float, color: Color) {
-        shapes.setColor(color)
+    // Fixed: no color parameter — caller sets shapes.setColor(...) first
+    private fun fillQuad(shapes: ShapeRenderer, ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float, dx: Float, dy: Float) {
         shapes.triangle(ax, ay, bx, by, cx, cy)
         shapes.triangle(ax, ay, cx, cy, dx, dy)
     }
@@ -665,13 +643,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(0.06f, 0.09f, 0.14f, 1f)
         shapes.rect(0f, 0f, w, h)
 
-        // Stadium stands behind top touchline
+        // Stadium stands
         val standBottom = pitchScreenTopY
         val standTop = h
         shapes.setColor(0.08f, 0.12f, 0.18f, 1f)
         shapes.rect(0f, standBottom, w, standTop - standBottom)
 
-        // Crowd tiers (speckled bands)
         val tiers = 4
         val th = (standTop - standBottom) / tiers
         for (t in 0 until tiers) {
@@ -680,7 +657,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             shapes.setColor(c)
             shapes.rect(0f, y, w, th)
 
-            // Crowd speckles
             var x = 12f + t * 7f
             while (x < w - 12f) {
                 val shade = 0.25f + ((x.toInt() * 13 + t * 7) % 35) / 100f
@@ -692,17 +668,17 @@ class MatchScreen(private val game: UdlGame) : Screen {
             }
         }
 
-        // Stadium roof / floodlight strip at very top
+        // Roof strip
         shapes.setColor(0.04f, 0.06f, 0.1f, 1f)
         shapes.rect(0f, h - 22f, w, 22f)
 
-        // Tunnel / centre feature in stand
+        // Tunnel
         shapes.setColor(0.15f, 0.17f, 0.2f, 1f)
         shapes.rect(w / 2f - 52f, standBottom, 104f, 44f)
         shapes.setColor(0.08f, 0.09f, 0.11f, 1f)
         shapes.rect(w / 2f - 38f, standBottom + 4f, 76f, 30f)
 
-        // Advertising boards at top touchline
+        // Ad boards
         shapes.setColor(0.9f, 0.92f, 0.95f, 1f)
         shapes.rect(pitchTopLeftX - 20f, pitchScreenTopY - 10f, pitchTopRightX - pitchTopLeftX + 40f, 12f)
         shapes.setColor(0.08f, 0.45f, 0.2f, 1f)
@@ -711,7 +687,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.rect(pitchTopLeftX + (pitchTopRightX - pitchTopLeftX) * 0.36f, pitchScreenTopY - 8f,
             (pitchTopRightX - pitchTopLeftX) * 0.28f, 8f)
 
-        // Surrounding dark grass outside pitch
+        // Surrounding grass
         shapes.setColor(0.07f, 0.28f, 0.1f, 1f)
         fillQuad(
             shapes,
@@ -721,7 +697,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
             pitchBottomLeftX - 14f, pitchScreenBottomY - 18f
         )
 
-        // Pitch stripes in perspective (14 vertical stripes)
+        // Pitch stripes
         val stripes = 14
         for (i in 0 until stripes) {
             val nx0 = i / stripes.toFloat()
@@ -735,7 +711,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
             project(wx0, fieldTop, pD)
 
             val col = if (i % 2 == 0) Color(0.15f, 0.48f, 0.17f, 1f) else Color(0.12f, 0.41f, 0.14f, 1f)
-            fillQuad(shapes, pA[0], pA[1], pB[0], pB[1], pC[0], pC[1], pD[0], pD[1], col)
+            shapes.setColor(col)
+            fillQuad(shapes, pA[0], pA[1], pB[0], pB[1], pC[0], pC[1], pD[0], pD[1])
         }
     }
 
@@ -743,7 +720,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.begin(ShapeRenderer.ShapeType.Line)
         shapes.setColor(1f, 1f, 1f, 0.9f)
 
-        // Outer touchlines & goal lines
         project(fieldLeft, fieldBottom, pA)
         project(fieldRight, fieldBottom, pB)
         project(fieldRight, fieldTop, pC)
@@ -753,12 +729,10 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.line(pC[0], pC[1], pD[0], pD[1])
         shapes.line(pD[0], pD[1], pA[0], pA[1])
 
-        // Halfway line
         project(centerX, fieldBottom, pA)
         project(centerX, fieldTop, pB)
         shapes.line(pA[0], pA[1], pB[0], pB[1])
 
-        // Center circle (perspective ellipse)
         project(centerX, centerY, pTmp)
         val localScale = pTmp[2]
         val rx = 62f * (fieldW / fieldH) * 0.52f * localScale
@@ -766,7 +740,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.ellipse(pTmp[0] - rx, pTmp[1] - ry, rx * 2f, ry * 2f, 36)
         shapes.circle(pTmp[0], pTmp[1], 2.5f, 10)
 
-        // Penalty boxes
         val penW = 150f
         val penH = 400f
         val penY0 = centerY - penH / 2f
@@ -782,7 +755,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             shapes.line(pD[0], pD[1], pA[0], pA[1])
         }
 
-        // Goal areas
         val gaW = 70f
         val gaH = 220f
         val gaY0 = centerY - gaH / 2f
@@ -810,11 +782,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
         project(fieldLeft - 36f, goalTop, pC)
         project(fieldLeft, goalTop, pD)
 
-        // Net fill
         shapes.setColor(1f, 1f, 1f, 0.22f)
         fillQuad(shapes, pA[0], pA[1], pB[0], pB[1], pC[0], pC[1], pD[0], pD[1])
 
-        // Posts
         shapes.setColor(1f, 1f, 1f, 0.95f)
         val postW = 5f * pA[2]
         shapes.rectLine(pA[0], pA[1], pD[0], pD[1], postW)
@@ -842,7 +812,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val sy = pTmp[1]
         val s = pTmp[2]
 
-        val h = 48f * s          // total figure height
         val bodyW = 15f * s
         val run = sin(e.animPhase)
         val legSwing = run * 4.5f * s
@@ -853,7 +822,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(0f, 0f, 0f, 0.38f)
         shapes.ellipse(sx - bodyW * 1.15f, sy - 5f * s, bodyW * 2.3f, 8.5f * s, 16)
 
-        // Legs (socks/legs)
+        // Legs
         val legY = sy + 6f * s
         shapes.setColor(skin)
         shapes.rectLine(sx - 4.5f * s, legY, sx - 4.5f * s - legSwing * 0.4f, legY + 15f * s, 4.4f * s)
@@ -868,10 +837,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(shorts)
         shapes.rect(sx - 7.5f * s, legY + 12f * s, 15f * s, 10f * s)
 
-        // Torso / jersey
+        // Jersey
         shapes.setColor(jersey)
         shapes.rect(sx - 8.5f * s, legY + 21f * s, 17f * s, 17f * s)
-        // Sleeves
         shapes.circle(sx - 9f * s, legY + 35f * s, 4f * s, 10)
         shapes.circle(sx + 9f * s, legY + 35f * s, 4f * s, 10)
 
@@ -884,11 +852,10 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val headY = legY + 43f * s
         shapes.setColor(skin)
         shapes.circle(sx, headY, 6.4f * s, 14)
-        // Hair cap
         shapes.setColor(hair)
         shapes.arc(sx, headY, 6.5f * s, 20f, 140f, 12)
 
-        // Facing indicator small chevron near feet
+        // Facing indicator dot
         val ang = atan2(e.faceY, e.faceX)
         val fx = cos(ang)
         val fy = sin(ang)
@@ -899,7 +866,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         shapes.end()
 
-        // Controlled player green DLS marker above head
         if (controlled) {
             shapes.begin(ShapeRenderer.ShapeType.Filled)
             val mx = sx
@@ -925,11 +891,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val bc = game.settings.ballColor
 
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        // Shadow on pitch
         shapes.setColor(0f, 0f, 0f, 0.35f)
         shapes.ellipse(sx - r * 1.1f, sy - r * 0.35f, r * 2.2f, r * 0.7f, 12)
 
-        // Ball
         val by = sy + r * 0.7f + lift
         shapes.setColor(bc)
         shapes.circle(sx, by, r, 16)
@@ -944,7 +908,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.projectionMatrix = proj
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        // ---- Top scoreboard bar ----
         val barH = 44f
         val barY = h - barH - 14f
         val barW = 420f
@@ -956,22 +919,18 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.rect(pauseRect.x + 14f, pauseRect.y + 11f, 6f, 22f)
         shapes.rect(pauseRect.x + 26f, pauseRect.y + 11f, 6f, 22f)
 
-        // Boost button R+
+        // Boost R+
         val boostCol = if (speedBoost) Color(0.2f, 0.75f, 0.35f, 0.95f) else Color(0.12f, 0.18f, 0.28f, 0.92f)
         roundedRect(shapes, boostRect.x, boostRect.y, boostRect.width, boostRect.height, 8f, boostCol)
 
-        // Scoreboard background
+        // Scoreboard
         roundedRect(shapes, barX, barY, barW, barH, 10f, Color(0.08f, 0.12f, 0.2f, 0.95f))
-        // Home badge box
         roundedRect(shapes, barX + 8f, barY + 6f, 32f, 32f, 6f, homeColor)
-        // Away badge box
         roundedRect(shapes, barX + barW - 40f, barY + 6f, 32f, 32f, 6f, awayColor)
-        // Score pill
         roundedRect(shapes, barX + 150f, barY + 6f, 120f, 32f, 8f, Color(0.95f, 0.97f, 1f, 0.96f))
-        // Timer pill
         roundedRect(shapes, barX + barW + 10f, barY, 96f, barH, 10f, Color(0.08f, 0.12f, 0.2f, 0.95f))
 
-        // ---- Virtual Joystick (bottom-left) ----
+        // Joystick
         shapes.setColor(1f, 1f, 1f, 0.14f)
         shapes.circle(joyCenterX, joyCenterY, joyOuterR, 40)
         shapes.setColor(1f, 1f, 1f, 0.22f)
@@ -979,14 +938,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(0.15f, 0.2f, 0.28f, 0.35f)
         shapes.circle(joyCenterX, joyCenterY, joyOuterR - 8f, 40)
 
-        // Direction arrows on ring
         shapes.setColor(1f, 1f, 1f, 0.55f)
         shapes.triangle(joyCenterX - 7f, joyCenterY + joyOuterR * 0.68f, joyCenterX + 7f, joyCenterY + joyOuterR * 0.68f, joyCenterX, joyCenterY + joyOuterR * 0.82f)
         shapes.triangle(joyCenterX - 7f, joyCenterY - joyOuterR * 0.68f, joyCenterX + 7f, joyCenterY - joyOuterR * 0.68f, joyCenterX, joyCenterY - joyOuterR * 0.82f)
         shapes.triangle(joyCenterX - joyOuterR * 0.68f, joyCenterY + 7f, joyCenterX - joyOuterR * 0.68f, joyCenterY - 7f, joyCenterX - joyOuterR * 0.82f, joyCenterY)
         shapes.triangle(joyCenterX + joyOuterR * 0.68f, joyCenterY + 7f, joyCenterX + joyOuterR * 0.68f, joyCenterY - 7f, joyCenterX + joyOuterR * 0.82f, joyCenterY)
 
-        // Joystick knob
         val kx = joyCenterX + joyVectorX * (joyOuterR - joyKnobR * 0.6f)
         val ky = joyCenterY + joyVectorY * (joyOuterR - joyKnobR * 0.6f)
         shapes.setColor(1f, 1f, 1f, 0.28f)
@@ -994,49 +951,43 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(0.82f, 0.86f, 0.9f, 0.55f)
         shapes.circle(kx, ky, joyKnobR - 5f, 32)
 
-        // ---- Action buttons (DLS style) ----
-        // A Hard Kick
+        // Buttons
         shapes.setColor(1f, 1f, 1f, 0.18f)
         shapes.circle(btnAX, btnAY, btnAR, 36)
         shapes.setColor(0.9f, 0.92f, 0.95f, 0.32f)
         shapes.circle(btnAX, btnAY, btnAR - 5f, 36)
 
-        // B Low Kick / Pass
         shapes.setColor(1f, 1f, 1f, 0.18f)
         shapes.circle(btnBX, btnBY, btnBR, 32)
         shapes.setColor(0.9f, 0.92f, 0.95f, 0.32f)
         shapes.circle(btnBX, btnBY, btnBR - 5f, 32)
 
-        // C Lofted
         shapes.setColor(1f, 1f, 1f, 0.18f)
         shapes.circle(btnCX, btnCY, btnCR, 32)
         shapes.setColor(0.9f, 0.92f, 0.95f, 0.32f)
         shapes.circle(btnCX, btnCY, btnCR - 5f, 32)
 
-        // Charge bar when holding A
         if (shootCharging) {
-            val barW = 140f
-            val barH = 12f
-            val bx = btnAX - barW / 2f
+            val barW2 = 140f
+            val barH2 = 12f
+            val bx = btnAX - barW2 / 2f
             val by = btnAY + btnAR + 12f
-            roundedRect(shapes, bx, by, barW, barH, 6f, Color(0.1f, 0.12f, 0.16f, 0.9f))
+            roundedRect(shapes, bx, by, barW2, barH2, 6f, Color(0.1f, 0.12f, 0.16f, 0.9f))
             val r = 0.25f + 0.75f * shootCharge
             val g = 0.9f - 0.7f * shootCharge
-            roundedRect(shapes, bx, by, barW * shootCharge, barH, 6f, Color(r, g, 0.2f, 1f))
+            roundedRect(shapes, bx, by, barW2 * shootCharge, barH2, 6f, Color(r, g, 0.2f, 1f))
         }
 
-        // ---- Mini radar (bottom-center) ----
+        // Mini radar
         val radarW = 170f
         val radarH = 92f
         val radarX = w / 2f - radarW / 2f
         val radarY = 58f
         roundedRect(shapes, radarX, radarY, radarW, radarH, 6f, Color(0.06f, 0.12f, 0.08f, 0.82f))
-        // Radar pitch outline
         shapes.setColor(1f, 1f, 1f, 0.35f)
         shapes.rect(radarX + 8f, radarY + 8f, radarW - 16f, radarH - 16f)
         shapes.rect(radarX + radarW / 2f - 1f, radarY + 8f, 2f, radarH - 16f)
 
-        // Radar player dots + ball
         for (e in entities) {
             val nx = ((e.x - fieldLeft) / fieldW).coerceIn(0f, 1f)
             val ny = ((e.y - fieldBottom) / fieldH).coerceIn(0f, 1f)
@@ -1050,7 +1001,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(1f, 1f, 0.3f, 1f)
         shapes.circle(radarX + 12f + bnx * (radarW - 24f), radarY + 12f + bny * (radarH - 24f), 3.2f, 10)
 
-        // Attacking / Defending banner
+        // Attacking banner
         val attacking = controlledEntity()?.let { it.x > centerX - 80f } ?: true
         val bannerW = 170f
         val bannerH = 26f
@@ -1058,7 +1009,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val bannerY = radarY - 32f
         roundedRect(shapes, bannerX, bannerY, bannerW, bannerH, 6f,
             if (attacking) Color(0.12f, 0.18f, 0.3f, 0.9f) else Color(0.25f, 0.12f, 0.14f, 0.9f))
-        // Red chevrons
         shapes.setColor(0.92f, 0.22f, 0.22f, 1f)
         shapes.triangle(bannerX + 12f, bannerY + 7f, bannerX + 22f, bannerY + 13f, bannerX + 22f, bannerY + 3f)
         shapes.triangle(bannerX + 22f, bannerY + 19f, bannerX + 32f, bannerY + 13f, bannerX + 32f, bannerY + 3f)
@@ -1069,7 +1019,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun drawHudText(w: Float, h: Float) {
-        // Top scoreboard
         val barH = 44f
         val barY = h - barH - 14f
         val barW = 420f
@@ -1086,7 +1035,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val timeText = String.format(Locale.US, "%02d:%02d", mins, secs)
         drawCentered(timeText, barX + barW + 58f, barY + barH / 2f, 1.15f, Color.WHITE)
 
-        // Action labels
         drawCentered("HARD KICK", btnAX, btnAY + 22f, 0.62f, Color(0.95f, 0.98f, 1f, 0.95f))
         drawCentered("A", btnAX, btnAY - 10f, 1.7f, Color(0.9f, 0.94f, 1f, 0.95f))
 
@@ -1096,7 +1044,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         drawCentered("LOFTED KICK", btnCX, btnCY + 18f, 0.52f, Color(0.95f, 0.98f, 1f, 0.95f))
         drawCentered("C", btnCX, btnCY - 9f, 1.45f, Color(0.9f, 0.94f, 1f, 0.95f))
 
-        // Attacking / Defending text
         val attacking = controlledEntity()?.let { it.x > centerX - 80f } ?: true
         val bannerY = 58f - 32f
         drawCentered(if (attacking) "ATTACKING" else "DEFENDING", w / 2f, bannerY + 13f, 0.85f, Color.WHITE)
@@ -1134,7 +1081,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.shapes.projectionMatrix = proj
         drawGoals(game.shapes)
 
-        // 4) Players sorted by world Y (far/top first, near/bottom last for painter's depth)
+        // 4) Players sorted by world Y
         val controlled = controlledEntity()
         val sorted = entities.sortedBy { it.y }
         for (e in sorted) {
@@ -1152,11 +1099,10 @@ class MatchScreen(private val game: UdlGame) : Screen {
         // 6) HUD shapes
         drawHudShapes(game.shapes, proj, w, h)
 
-        // 7) Batch text: shirt numbers, player name tag, HUD text, goal banner
+        // 7) Batch text
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
-        // Shirt numbers above players (small, scaled by depth)
         for (e in entities) {
             project(e.x, e.y, pTmp)
             val s = pTmp[2]
@@ -1164,7 +1110,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             drawCentered("${e.number}", pTmp[0], numY, 0.55f * s, Color(1f, 1f, 1f, 0.9f))
         }
 
-        // Controlled player surname tag
         if (controlled != null && !gameOver) {
             project(controlled.x, controlled.y, pTmp)
             val s = pTmp[2]
@@ -1172,15 +1117,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
             drawCentered(surname, pTmp[0], pTmp[1] + 66f * s, 0.62f, Color(1f, 1f, 0.85f, 0.95f))
         }
 
-        // HUD text
         drawHudText(w, h)
 
-        // GOAL banner
         if (resetTimer > 0f) {
             drawCentered("GOAL!", w / 2f, h / 2f + 40f, 3.2f, Color(1f, 0.9f, 0.2f, 1f))
         }
 
-        // PAUSED overlay
         if (paused) {
             pauseResumeRect.set(w / 2f - 160f, h / 2f + 10f, 320f, 56f)
             pauseExitRect.set(w / 2f - 160f, h / 2f - 70f, 320f, 56f)
@@ -1188,7 +1130,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         game.batch.end()
 
-        // Paused / GameOver overlay shapes + text (separate passes)
         if (paused) {
             game.shapes.projectionMatrix = proj
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
