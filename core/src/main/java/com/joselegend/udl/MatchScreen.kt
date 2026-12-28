@@ -49,11 +49,33 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var ballVY = 0f
     private val ballR = 14f
 
+    // Input pointers (multi-touch)
+    private var movePointer = -1
     private var touchX = -1f
     private var touchY = -1f
     private var touchActive = false
-    private var lockedControlled: Entity? = null
 
+    // Manual control override from SWITCH button
+    private var manualIndex = -1
+    private var manualTimer = 0f
+
+    // Shoot charging
+    private var shootPointer = -1
+    private var shootCharging = false
+    private var shootCharge = 0f
+
+    // Button layout (computed each frame)
+    private var shootBtnX = 0f
+    private var shootBtnY = 0f
+    private var shootBtnR = 85f
+    private var passBtnX = 0f
+    private var passBtnY = 0f
+    private var passBtnR = 65f
+    private var switchBtnX = 0f
+    private var switchBtnY = 0f
+    private var switchBtnR = 55f
+
+    // Score & time
     private var playerScore = 0
     private var opponentScore = 0
     private var timeLeft = 90f
@@ -61,11 +83,15 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var gameOver = false
     private var initialized = false
 
+    // Tuning
     private val playerSpeed = 420f
     private val aiSpeed = 340f
     private val kickPower = 720f
+    private val passPower = 540f
     private val friction = 0.985f
     private val kickThreshold = 150f
+    private val ballControlRange = 85f
+    private val dribbleSpeed = 160f
 
     private val hair = Color(0.1f, 0.06f, 0.04f, 1f)
 
@@ -84,6 +110,20 @@ class MatchScreen(private val game: UdlGame) : Screen {
         fieldW = fieldRight - fieldLeft; fieldH = fieldTop - fieldBottom
         centerX = w / 2f; centerY = h / 2f
         goalTop = centerY + 100f; goalBottom = centerY - 100f
+
+        // Buttons bottom-right cluster
+        shootBtnR = 85f
+        passBtnR = 65f
+        switchBtnR = 55f
+
+        shootBtnX = w - 110f
+        shootBtnY = 110f
+
+        passBtnX = shootBtnX - shootBtnR - passBtnR - 20f
+        passBtnY = 110f
+
+        switchBtnX = passBtnX
+        switchBtnY = passBtnY + passBtnR + switchBtnR + 20f
     }
 
     private fun setupEntities() {
@@ -118,35 +158,82 @@ class MatchScreen(private val game: UdlGame) : Screen {
         ballX = centerX; ballY = centerY
         ballVX = 0f; ballVY = 0f
         touchActive = false
-        lockedControlled = null
+        movePointer = -1
+        manualIndex = -1
+        manualTimer = 0f
     }
 
     override fun show() {
         timeLeft = game.settings.matchSeconds.toFloat()
         playerScore = 0; opponentScore = 0
         gameOver = false; resetTimer = 0f
+        shootCharging = false
+        shootCharge = 0f
+        shootPointer = -1
+        manualIndex = -1
+        manualTimer = 0f
+        touchActive = false
+        movePointer = -1
+
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 tmp.set(screenX.toFloat(), screenY.toFloat(), 0f)
                 viewport.unproject(tmp)
+                val wx = tmp.x; val wy = tmp.y
+
                 if (gameOver) { endMatch(); return true }
-                touchX = tmp.x; touchY = tmp.y
+
+                // Button hit-testing first (buttons overlay the pitch)
+                if (inCircle(wx, wy, shootBtnX, shootBtnY, shootBtnR)) {
+                    shootCharging = true
+                    shootCharge = 0f
+                    shootPointer = pointer
+                    return true
+                }
+                if (inCircle(wx, wy, passBtnX, passBtnY, passBtnR)) {
+                    doPass()
+                    return true
+                }
+                if (inCircle(wx, wy, switchBtnX, switchBtnY, switchBtnR)) {
+                    doSwitch()
+                    return true
+                }
+
+                // Otherwise drag-to-move
+                movePointer = pointer
+                touchX = wx; touchY = wy
                 touchActive = true
-                lockedControlled = nearestToBall(0)
                 return true
             }
+
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 tmp.set(screenX.toFloat(), screenY.toFloat(), 0f)
                 viewport.unproject(tmp)
-                touchX = tmp.x; touchY = tmp.y
+                if (pointer == movePointer) {
+                    touchX = tmp.x; touchY = tmp.y
+                }
                 return true
             }
+
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-                touchActive = false
-                lockedControlled = null
+                if (pointer == shootPointer && shootCharging) {
+                    doShoot(shootCharge)
+                    shootCharging = false
+                    shootPointer = -1
+                    shootCharge = 0f
+                }
+                if (pointer == movePointer) {
+                    touchActive = false
+                    movePointer = -1
+                }
                 return true
             }
         }
+    }
+
+    private fun inCircle(x: Float, y: Float, cx: Float, cy: Float, r: Float): Boolean {
+        val dx = x - cx; val dy = y - cy
+        return dx * dx + dy * dy <= r * r
     }
 
     private fun endMatch() {
@@ -167,9 +254,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val dx = x1 - x2; val dy = y1 - y2; return dx * dx + dy * dy
     }
 
-    private fun dist(x1: Float, y1: Float, x2: Float, y2: Float): Float {
-        return sqrt(dist2(x1, y1, x2, y2))
-    }
+    private fun dist(x1: Float, y1: Float, x2: Float, y2: Float): Float = sqrt(dist2(x1, y1, x2, y2))
 
     private fun nearestToBall(team: Int): Entity? {
         var best: Entity? = null
@@ -180,6 +265,22 @@ class MatchScreen(private val game: UdlGame) : Screen {
             if (d < bestD) { bestD = d; best = e }
         }
         return best
+    }
+
+    private fun nearestAIToBall(team: Int, exclude: Entity?): Entity? {
+        var best: Entity? = null
+        var bestD = Float.MAX_VALUE
+        for (e in entities) {
+            if (e.team != team || e === exclude) continue
+            val d = dist2(e.x, e.y, ballX, ballY)
+            if (d < bestD) { bestD = d; best = e }
+        }
+        return best
+    }
+
+    private fun controlledEntity(): Entity? {
+        if (manualTimer > 0f && manualIndex in entities.indices) return entities[manualIndex]
+        return nearestToBall(0)
     }
 
     private fun moveToward(e: Entity, tx: Float, ty: Float, speed: Float, delta: Float) {
@@ -221,7 +322,82 @@ class MatchScreen(private val game: UdlGame) : Screen {
         moveToward(e, targetX, targetY, speed, delta)
     }
 
+    private fun doShoot(charge: Float) {
+        val controlled = controlledEntity() ?: return
+        if (dist(controlled.x, controlled.y, ballX, ballY) > ballControlRange) return
+
+        val goalX = fieldRight
+        val goalY = centerY
+        val dx = goalX - controlled.x
+        val dy = goalY - controlled.y
+        val d = max(sqrt(dx * dx + dy * dy), 1f)
+
+        val effectiveCharge = if (charge < 0.15f) 0.4f else charge
+        val power = kickPower * (0.6f + effectiveCharge * 0.8f)
+
+        ballVX = dx / d * power
+        ballVY = dy / d * power
+        manualTimer = 0f  // release manual lock after kick
+    }
+
+    private fun doPass() {
+        val controlled = controlledEntity() ?: return
+        if (dist(controlled.x, controlled.y, ballX, ballY) > ballControlRange) return
+
+        val fx = controlled.faceX
+        val fy = controlled.faceY
+        val fLen = max(sqrt(fx * fx + fy * fy), 0.01f)
+        val ux = fx / fLen
+        val uy = fy / fLen
+
+        var best: Entity? = null
+        var bestScore = Float.MAX_VALUE
+        for (e in entities) {
+            if (e.team != 0 || e === controlled) continue
+            val dx = e.x - controlled.x
+            val dy = e.y - controlled.y
+            val d = sqrt(dx * dx + dy * dy)
+            if (d < 40f || d > 600f) continue
+            val dot = (dx * ux + dy * uy) / d
+            if (dot < 0.2f) continue
+            val score = d / (dot + 0.2f)
+            if (score < bestScore) { bestScore = score; best = e }
+        }
+
+        if (best != null) {
+            val dx = best.x - controlled.x
+            val dy = best.y - controlled.y
+            val d = max(sqrt(dx * dx + dy * dy), 1f)
+            ballVX = dx / d * passPower
+            ballVY = dy / d * passPower
+        } else {
+            ballVX = ux * passPower * 0.85f
+            ballVY = uy * passPower * 0.85f
+        }
+        manualTimer = 0f
+    }
+
+    private fun doSwitch() {
+        val current = controlledEntity()
+        var secondIdx = -1
+        var secondD = Float.MAX_VALUE
+        for ((i, e) in entities.withIndex()) {
+            if (e.team != 0 || e === current) continue
+            val d = dist2(e.x, e.y, ballX, ballY)
+            if (d < secondD) { secondD = d; secondIdx = i }
+        }
+        if (secondIdx >= 0) {
+            manualIndex = secondIdx
+            manualTimer = 5f
+        }
+    }
+
     private fun update(delta: Float) {
+        if (shootCharging) {
+            shootCharge = (shootCharge + delta * 1.3f).coerceAtMost(1f)
+        }
+        if (manualTimer > 0f) manualTimer -= delta
+
         if (gameOver) return
         if (resetTimer > 0f) {
             resetTimer -= delta
@@ -231,9 +407,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
         timeLeft -= delta
         if (timeLeft <= 0f) { timeLeft = 0f; gameOver = true; return }
 
+        val controlled = controlledEntity()
         val homeNearest = nearestToBall(0)
         val awayNearest = nearestToBall(1)
-        val controlled = if (touchActive && lockedControlled != null) lockedControlled else homeNearest
         val aiSpeedMul = game.settings.difficulty.aiSpeedMul
 
         for (e in entities) {
@@ -269,7 +445,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
             opponentScore++; ballX = fieldLeft - ballR; ballVX = 0f; ballVY = 0f; resetTimer = 1f; return
         }
 
-        // Ball vs entity collision (push ball out)
+        // Ball vs entity collision — push out + gentle dribble impulse
         for (e in entities) {
             val d = dist(e.x, e.y, ballX, ballY)
             if (d < e.radius + ballR && d > 0.01f) {
@@ -278,25 +454,24 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 val ny = (ballY - e.y) / d
                 ballX += nx * overlap
                 ballY += ny * overlap
+                val currentSpeed = sqrt(ballVX * ballVX + ballVY * ballVY)
+                if (currentSpeed < 100f) {
+                    ballVX = nx * dribbleSpeed
+                    ballVY = ny * dribbleSpeed
+                }
             }
         }
 
-        // Kick logic
+        // AI auto-kick (controlled player is excluded — kicks come from buttons)
         val ballSpeed = sqrt(ballVX * ballVX + ballVY * ballVY)
         if (ballSpeed < kickThreshold) {
-            if (homeNearest != null && dist(homeNearest.x, homeNearest.y, ballX, ballY) < homeNearest.radius + ballR) {
-                val dx: Float
-                val dy: Float
-                if (homeNearest === controlled && touchActive) {
-                    dx = touchX - homeNearest.x
-                    dy = touchY - homeNearest.y
-                } else {
-                    dx = fieldRight - homeNearest.x
-                    dy = centerY - homeNearest.y
-                }
+            val aiHomeNearest = nearestAIToBall(0, controlled)
+            if (aiHomeNearest != null && dist(aiHomeNearest.x, aiHomeNearest.y, ballX, ballY) < aiHomeNearest.radius + ballR) {
+                val dx = fieldRight - aiHomeNearest.x
+                val dy = centerY - aiHomeNearest.y
                 val d = max(sqrt(dx * dx + dy * dy), 1f)
-                ballVX = dx / d * kickPower
-                ballVY = dy / d * kickPower
+                ballVX = dx / d * kickPower * 0.85f
+                ballVY = dy / d * kickPower * 0.85f
             }
             if (awayNearest != null && dist(awayNearest.x, awayNearest.y, ballX, ballY) < awayNearest.radius + ballR) {
                 val dx = fieldLeft - awayNearest.x
@@ -326,7 +501,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.shapes.circle(cx + ux * r * 0.18f, cy + uy * r * 0.18f, r * 0.58f, 12)
         game.shapes.setColor(hair)
         game.shapes.circle(cx + ux * r * 0.18f - ux * r * 0.22f, cy + uy * r * 0.18f - uy * r * 0.22f, r * 0.42f, 10)
-        // Facing indicator
         game.shapes.setColor(1f, 1f, 1f, 0.9f)
         val baseX = cx + ux * r * 0.8f; val baseY = cy + uy * r * 0.8f
         val tipX = cx + ux * r * 1.2f; val tipY = cy + uy * r * 1.2f
@@ -345,6 +519,69 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.shapes.setColor(0.1f, 0.1f, 0.1f, 1f)
         game.shapes.circle(cx, cy, r * 0.28f, 8)
         game.shapes.end()
+    }
+
+    private fun drawControls(proj: com.badlogic.gdx.math.Matrix4) {
+        // Buttons
+        game.shapes.projectionMatrix = proj
+        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+
+        // Shoot
+        game.shapes.setColor(0.9f, 0.2f, 0.2f, 0.85f)
+        game.shapes.circle(shootBtnX, shootBtnY, shootBtnR, 32)
+        game.shapes.setColor(1f, 1f, 1f, 0.4f)
+        game.shapes.circle(shootBtnX, shootBtnY, shootBtnR, 32)
+
+        // Pass
+        game.shapes.setColor(0.2f, 0.5f, 0.9f, 0.85f)
+        game.shapes.circle(passBtnX, passBtnY, passBtnR, 24)
+
+        // Switch
+        game.shapes.setColor(0.9f, 0.8f, 0.2f, 0.85f)
+        game.shapes.circle(switchBtnX, switchBtnY, switchBtnR, 24)
+
+        game.shapes.end()
+
+        // Button labels
+        game.batch.begin()
+        game.font.color = Color.WHITE
+        game.font.data.setScale(1.2f)
+        layout.setText(game.font, "SHOOT")
+        game.font.draw(game.batch, layout, shootBtnX - layout.width / 2f, shootBtnY + layout.height / 2f - 4f)
+
+        game.font.data.setScale(1f)
+        layout.setText(game.font, "PASS")
+        game.font.draw(game.batch, layout, passBtnX - layout.width / 2f, passBtnY + layout.height / 2f - 4f)
+
+        layout.setText(game.font, "SW")
+        game.font.draw(game.batch, layout, switchBtnX - layout.width / 2f, switchBtnY + layout.height / 2f - 4f)
+        game.batch.end()
+
+        // Power bar when charging
+        if (shootCharging) {
+            val barW = 180f
+            val barH = 18f
+            val barX = shootBtnX - barW / 2f
+            val barY = shootBtnY + shootBtnR + 14f
+
+            game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+            game.shapes.setColor(0.15f, 0.15f, 0.15f, 0.9f)
+            game.shapes.rect(barX, barY, barW, barH)
+
+            val charge = shootCharge
+            val r = 0.2f + 0.8f * charge
+            val g = 0.9f - 0.7f * charge
+            game.shapes.setColor(r, g, 0.2f, 1f)
+            game.shapes.rect(barX, barY, barW * charge, barH)
+            game.shapes.end()
+
+            game.batch.begin()
+            game.font.color = Color.WHITE
+            game.font.data.setScale(0.85f)
+            layout.setText(game.font, "POWER")
+            game.font.draw(game.batch, layout, barX + barW / 2f - layout.width / 2f, barY + barH + 22f)
+            game.batch.end()
+        }
     }
 
     override fun render(delta: Float) {
@@ -403,22 +640,26 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.shapes.rect(fieldRight, goalTop - postS / 2f, postS, postS)
         game.shapes.end()
 
-        // Entities
         for (e in entities) {
             if (e.team == 0) drawPerson(e, homeColor, homeSkin)
             else drawPerson(e, awayColor, awaySkin)
         }
 
-        // Controlled player highlight ring
-        val controlled = if (touchActive && lockedControlled != null) lockedControlled else nearestToBall(0)
+        // Controlled player indicator
+        val controlled = controlledEntity()
         if (controlled != null && !gameOver) {
             game.shapes.begin(ShapeRenderer.ShapeType.Line)
-            game.shapes.setColor(1f, 1f, 0f, 0.9f)
-            game.shapes.circle(controlled.x, controlled.y, controlled.radius + 8f, 24)
+            game.shapes.setColor(1f, 1f, 0f, 1f)
+            game.shapes.circle(controlled.x, controlled.y, controlled.radius + 10f, 32)
+            game.shapes.end()
+            // Second ring (pulsing) for clearer read
+            val pulse = 4f + 3f * kotlin.math.sin((System.currentTimeMillis() % 600) / 600f * 2f * Math.PI).toFloat()
+            game.shapes.begin(ShapeRenderer.ShapeType.Line)
+            game.shapes.setColor(1f, 1f, 0f, 0.5f)
+            game.shapes.circle(controlled.x, controlled.y, controlled.radius + 10f + pulse, 32)
             game.shapes.end()
         }
 
-        // Draw ball on top
         drawBall(ballX, ballY, ballR)
 
         // HUD
@@ -444,6 +685,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.font.draw(game.batch, layout, centerX - layout.width / 2f, centerY)
         }
         game.batch.end()
+
+        // Draw controls overlay on top
+        drawControls(proj)
 
         // Full-time overlay
         if (gameOver) {
