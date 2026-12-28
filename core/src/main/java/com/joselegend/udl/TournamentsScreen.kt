@@ -22,7 +22,7 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
     private val exitRect = Rectangle()
     private val itemRects = mutableListOf<Pair<Rectangle, Any>>()
 
-    private var mode = 0 // 0=list, 1=team pick, 2=bracket
+    private var mode = 0
     private var selectedDef: TournamentDef? = null
     private var state: TournamentState? = null
 
@@ -34,7 +34,6 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
     private val tournamentDefs: List<TournamentDef> by lazy {
         val all = Db.allTeams()
         val clubs = all.filter { it.league != "National" }
-        val nationals = all.filter { it.league == "National" }
         val topClubs = clubs.sortedByDescending { it.overall }.take(16)
         val midClubs = clubs.sortedByDescending { it.overall }.drop(16).take(16)
         val wcPool = listOf("BRA", "ARG", "FRA", "ENG", "ESP", "GER", "POR", "NED", "UGA")
@@ -74,11 +73,12 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                 if (backRect.contains(tmp.x, tmp.y)) { downAction = { handleBack() }; return true }
                 if (playRect.contains(tmp.x, tmp.y)) { downAction = { playMatch() }; return true }
                 if (exitRect.contains(tmp.x, tmp.y)) { downAction = { exitTournament() }; return true }
-                itemRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
-                    when (it.second) {
-                        is TournamentDef -> downAction = { selectedDef = it.second; mode = 1 }
-                        is Team -> downAction = { startTournament(it.second) }
-                        is MutableList<*> -> {}
+                itemRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let { hit ->
+                    val item: Any = hit.second
+                    when (item) {
+                        is TournamentDef -> downAction = { selectedDef = item; mode = 1 }
+                        is Team -> downAction = { startTournament(item) }
+                        else -> {}
                     }
                     return true
                 }
@@ -122,7 +122,6 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             if (m.home == picked || m.away == picked) { pmIdx = i; break }
         }
         val t = TournamentState(def.name, picked, bracket, 0, pmIdx, false, false, false)
-        // Simulate other matches in round 0
         simulateOtherMatches(t)
         game.currentTournament = t
         state = t
@@ -278,7 +277,7 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         val gap = 14f
         var y = h - headerH - 30f - cardH
 
-        tournamentDefs.forEachIndexed { i, def ->
+        tournamentDefs.forEachIndexed { _, def ->
             val rect = Rectangle(margin, y, w - margin * 2, cardH)
             itemRects.add(rect to def)
             game.shapes.projectionMatrix = proj
@@ -365,8 +364,10 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         game.batch.end()
 
         var y = h - headerH - 70f - cardH
+        var playerMatch: BracketMatch? = null
         round.forEachIndexed { i, m ->
             val isPlayerMatch = i == t.playerMatchIndex
+            if (isPlayerMatch) playerMatch = m
             val rect = Rectangle(margin, y, w - margin * 2, cardH)
             game.shapes.projectionMatrix = proj
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -403,9 +404,7 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             }
             y -= cardH + gap
         }
-        if (!t.bracket[t.currentRound][t.playerMatchIndex].played) {
-            // Placeholder so playRect is cleared if not set
-        } else {
+        if (playerMatch == null || playerMatch!!.played) {
             playRect.set(0f, 0f, 0f, 0f)
         }
 
