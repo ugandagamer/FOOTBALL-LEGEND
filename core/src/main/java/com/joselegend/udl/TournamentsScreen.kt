@@ -53,7 +53,24 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
     }
 
     override fun show() {
+    game.lastResult?.let { result ->
         val t = game.currentTournament
+        if (t != null) {
+            val pm = t.bracket[t.currentRound][t.playerMatchIndex]
+            val playerIsHome = pm.home == t.playerTeam
+            if (playerIsHome) {
+                pm.homeScore = result.homeScore
+                pm.awayScore = result.awayScore
+            } else {
+                pm.homeScore = result.awayScore
+                pm.awayScore = result.homeScore
+            }
+            pm.played = true
+            t.needsAdvance = true
+        }
+        game.lastResult = null
+    }
+    val t = game.currentTournament
         if (t != null) {
             state = t
             if (t.needsAdvance) {
@@ -366,16 +383,15 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
     }
 
     private fun playMatch() {
-        val t = state ?: return
-        if (t.stage == TournamentStage.GROUP) {
-            val idx = t.playerMatchIndices?.getOrNull(t.currentGroupRound) ?: return
-            val pm = t.groupMatches!![idx]
-            game.playerTeam = t.playerTeam
-            game.opponentTeam = if (pm.home == t.playerTeam) pm.away else pm.home
-            game.playerFormation = game.playerFormation ?: Db.formations.first()
-            game.currentTournament = t
-            game.setScreen(MatchScreen(game))
-        } else {
+    val t = state ?: return
+    val pm = t.bracket[t.currentRound][t.playerMatchIndex]
+    game.playerTeam = t.playerTeam
+    game.opponentTeam = if (pm.home == t.playerTeam) pm.away else pm.home
+    game.playerFormation = game.playerFormation ?: Db.formations.first()
+    game.currentTournament = t
+    game.matchContext = MatchContext.TOURNAMENT
+    game.setScreen(MatchScreen(game))
+    } else {
             val pm = t.bracket[t.currentRound][t.playerMatchIndex]
             game.playerTeam = t.playerTeam
             game.opponentTeam = if (pm.home == t.playerTeam) pm.away else pm.home
