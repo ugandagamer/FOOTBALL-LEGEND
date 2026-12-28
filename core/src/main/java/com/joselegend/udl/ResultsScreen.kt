@@ -31,11 +31,21 @@ class ResultsScreen(private val game: UdlGame) : Screen {
         val ctx = game.matchContext
         game.matchContext = MatchContext.QUICK
         when (ctx) {
-            MatchContext.QUICK -> game.setScreen(MenuScreen(game))
+            MatchContext.QUICK -> {
+                // No consumer for a quick-match result -> discard it so it
+                // doesn't leak into the next league / tournament start.
+                game.lastResult = null
+                game.setScreen(MenuScreen(game))
+            }
             MatchContext.LEAGUE -> game.setScreen(LeagueScreen(game))
             MatchContext.MASTER_LEAGUE -> game.setScreen(MasterLeagueScreen(game))
             MatchContext.TOURNAMENT -> game.setScreen(TournamentsScreen(game))
         }
+    }
+
+    private fun readable(c: Color): Color {
+        val lum = 0.299f * c.r + 0.587f * c.g + 0.114f * c.b
+        return if (lum < 0.35f) Color(0.95f, 0.95f, 0.95f, 1f) else c
     }
 
     override fun render(delta: Float) {
@@ -83,12 +93,12 @@ class ResultsScreen(private val game: UdlGame) : Screen {
 
         game.batch.begin()
         game.font.data.setScale(1.6f)
-        game.font.color = result.homeTeam.primary
-        layout.setText(game.font, result.homeTeam.name)
+        game.font.color = readable(result.homeTeam.primary)
+        layout.setText(game.font, Ui.fit(game.font, result.homeTeam.name, 380f))
         game.font.draw(game.batch, layout, w / 2f - 200f - layout.width, cardY + cardH - 50f)
 
-        game.font.color = result.awayTeam.primary
-        layout.setText(game.font, result.awayTeam.name)
+        game.font.color = readable(result.awayTeam.primary)
+        layout.setText(game.font, Ui.fit(game.font, result.awayTeam.name, 380f))
         game.font.draw(game.batch, layout, w / 2f + 200f, cardY + cardH - 50f)
 
         game.font.color = Color.WHITE
@@ -97,10 +107,20 @@ class ResultsScreen(private val game: UdlGame) : Screen {
         game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, cardY + 60f)
         game.batch.end()
 
-        // Goals
+        // Goals — cap lines so they can't run into the STATS block
         val goalsY = cardY - 40f
         val playerGoals = result.goals.filter { it.team == 0 }
         val oppGoals = result.goals.filter { it.team == 1 }
+
+        val maxGoalLines = 6
+        val goalLineH = 24f
+        val displayedPlayerGoals = playerGoals.take(maxGoalLines)
+        val displayedOppGoals = oppGoals.take(maxGoalLines)
+        val extraPlayer = (playerGoals.size - displayedPlayerGoals.size).coerceAtLeast(0)
+        val extraOpp = (oppGoals.size - displayedOppGoals.size).coerceAtLeast(0)
+        val overflowLine = if (extraPlayer > 0 || extraOpp > 0) 1 else 0
+        val linesUsed = maxOf(displayedPlayerGoals.size, displayedOppGoals.size) + overflowLine
+        val statsY = goalsY - 30f - linesUsed * goalLineH - 26f
 
         game.batch.begin()
         game.font.data.setScale(1.2f)
@@ -112,22 +132,29 @@ class ResultsScreen(private val game: UdlGame) : Screen {
         game.font.color = Color(0.75f, 0.85f, 0.95f, 1f)
 
         var gy = goalsY - 30f
-        playerGoals.forEach { g ->
+        displayedPlayerGoals.forEach { g ->
             layout.setText(game.font, "${g.minute}' ${g.scorer}")
             game.font.draw(game.batch, layout, 60f, gy)
-            gy -= 24f
+            gy -= goalLineH
+        }
+        if (extraPlayer > 0) {
+            layout.setText(game.font, "+$extraPlayer more")
+            game.font.draw(game.batch, layout, 60f, gy)
         }
 
         gy = goalsY - 30f
-        oppGoals.forEach { g ->
+        displayedOppGoals.forEach { g ->
             layout.setText(game.font, "${g.scorer} ${g.minute}'")
             game.font.draw(game.batch, layout, w - 60f - layout.width, gy)
-            gy -= 24f
+            gy -= goalLineH
+        }
+        if (extraOpp > 0) {
+            layout.setText(game.font, "+$extraOpp more")
+            game.font.draw(game.batch, layout, w - 60f - layout.width, gy)
         }
         game.batch.end()
 
-        // Stats
-        val statsY = goalsY - 180f
+        // Stats — position depends on how many goal lines were actually drawn
         game.batch.begin()
         game.font.color = Color(0.9f, 0.7f, 0.1f, 1f)
         game.font.data.setScale(1.2f)
@@ -160,9 +187,11 @@ class ResultsScreen(private val game: UdlGame) : Screen {
         // Continue button
         continueRect.set(w / 2f - 200f, 30f, 400f, 70f)
         game.batch.begin()
-        Ui.button(game.batch, game.shapes, game.font, layout, "CONTINUE",
+        Ui.button(
+            game.batch, game.shapes, game.font, layout, "CONTINUE",
             continueRect.x, continueRect.y, continueRect.width, continueRect.height,
-            Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE)
+            Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE
+        )
         game.batch.end()
     }
 
