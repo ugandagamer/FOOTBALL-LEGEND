@@ -16,6 +16,115 @@ data class Team(
 data class FormPos(val x: Float, val y: Float, val role: String)
 data class Formation(val name: String, val positions: List<FormPos>)
 
+data class ScorerInfo(val team: Int, val playerName: String, val minute: Int)
+
+data class BracketMatch(
+    var home: Team, var away: Team,
+    var homeScore: Int = -1, var awayScore: Int = -1,
+    var played: Boolean = false,
+    var homeScorers: MutableList<ScorerInfo> = mutableListOf(),
+    var awayScorers: MutableList<ScorerInfo> = mutableListOf()
+) {
+    val winner: Team? get() = when {
+        !played -> null
+        homeScore > awayScore -> home
+        awayScore > homeScore -> away
+        else -> home
+    }
+}
+
+class GroupEntry(
+    val team: Team,
+    var played: Int = 0, var won: Int = 0, var drawn: Int = 0, var lost: Int = 0,
+    var gf: Int = 0, var ga: Int = 0
+) {
+    val points: Int get() = won * 3 + drawn
+    val gd: Int get() = gf - ga
+}
+
+enum class TournamentFormat { KNOCKOUT, GROUP_KNOCKOUT }
+enum class TournamentStage { GROUP, KNOCKOUT, FINISHED }
+
+class TournamentState(
+    val name: String,
+    val playerTeam: Team,
+    val format: TournamentFormat,
+    // Knockout bracket (index 0 = first round, last = final)
+    val bracket: MutableList<MutableList<BracketMatch>> = mutableListOf(),
+    // Group stage data
+    val groupA: MutableList<Team>? = null,
+    val groupB: MutableList<Team>? = null,
+    val groupMatches: MutableList<BracketMatch>? = null, // all 12 group matches
+    val playerMatchIndices: MutableList<Int>? = null, // indices of player's 3 group matches
+    var currentGroupRound: Int = 0,
+    // Current state
+    var currentRound: Int = 0,
+    var playerMatchIndex: Int = 0,
+    var stage: TournamentStage = if (format == TournamentFormat.KNOCKOUT) TournamentStage.KNOCKOUT else TournamentStage.GROUP,
+    var finished: Boolean = false,
+    var playerWon: Boolean = false,
+    var needsAdvance: Boolean = false
+)
+
+data class TournamentDef(val name: String, val teamCount: Int, val pool: List<Team>, val hasGroupStage: Boolean = false)
+
+object Forms {
+    private val forms = mutableMapOf<String, Int>()
+    fun key(teamShort: String, num: Int) = "${teamShort}_$num"
+    fun get(teamShort: String, num: Int): Int = forms[key(teamShort, num)] ?: 50
+    fun adjust(teamShort: String, num: Int, delta: Int) {
+        val cur = get(teamShort, num)
+        forms[key(teamShort, num)] = (cur + delta).coerceIn(0, 100)
+    }
+    fun stars(teamShort: String, num: Int): Int {
+        val f = get(teamShort, num)
+        return (f / 20).coerceIn(0, 5)
+    }
+}
+
+object Budgets {
+    private val budgets = mutableMapOf<String, Int>()
+    fun get(teamShort: String): Int = budgets[teamShort] ?: 200
+    fun set(teamShort: String, v: Int) { budgets[teamShort] = v }
+    fun deduct(teamShort: String, amount: Int): Boolean {
+        val cur = get(teamShort)
+        if (cur < amount) return false
+        budgets[teamShort] = cur - amount
+        return true
+    }
+    fun cost(player: Player): Int = player.rating * 200_000
+    fun format(v: Int): String {
+        val m = v / 1_000_000
+        val k = (v % 1_000_000) / 1000
+        return "${m}M"
+    }
+}
+
+object SquadExtras {
+    private val extras = mutableMapOf<String, MutableList<Player>>()
+    private val nextNum = mutableMapOf<String, Int>()
+    fun add(teamShort: String, player: Player) {
+        val list = extras.getOrPut(teamShort) { mutableListOf() }
+        val num = nextNum.getOrPut(teamShort) { 19 }
+        list.add(player.copy(number = num))
+        nextNum[teamShort] = num + 1
+    }
+    fun all(team: Team): List<Player> = team.players + (extras[team.short] ?: emptyList())
+    fun starters(team: Team, nums: List<Int>?): List<Player> {
+        val pool = all(team)
+        if (nums != null && nums.size == 11) {
+            val picked = nums.mapNotNull { n -> pool.firstOrNull { it.number == n } }
+            if (picked.size == 11) return picked
+        }
+        return pool.take(11)
+    }
+    fun bench(team: Team, nums: List<Int>?): List<Player> {
+        val pool = all(team)
+        val s = starters(team, nums).map { it.number }.toSet()
+        return pool.filter { it.number !in s }.take(7)
+    }
+}
+
 object Db {
     private fun hexToColor(hex: String): Color {
         val h = hex.trim().removePrefix("#")
@@ -270,26 +379,3 @@ data class GameSettings(
         }
     }
 }
-
-// Tournament data
-data class TournamentDef(val name: String, val teamCount: Int, val pool: List<Team>)
-
-class BracketMatch(var home: Team, var away: Team, var homeScore: Int = -1, var awayScore: Int = -1, var played: Boolean = false) {
-    val winner: Team? get() = when {
-        !played -> null
-        homeScore > awayScore -> home
-        awayScore > homeScore -> away
-        else -> home
-    }
-}
-
-class TournamentState(
-    val name: String,
-    val playerTeam: Team,
-    val bracket: MutableList<MutableList<BracketMatch>>,
-    var currentRound: Int,
-    var playerMatchIndex: Int,
-    var finished: Boolean = false,
-    var playerWon: Boolean = false,
-    var needsAdvance: Boolean = false
-)
