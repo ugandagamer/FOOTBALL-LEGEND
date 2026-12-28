@@ -156,13 +156,12 @@ data class TournamentDef(
 )
 
 object Db {
+    var datasetStatus: String = "not loaded"
+        private set
+
     private fun hexToColor(hex: String): Color {
         val h = hex.trim().removePrefix("#")
-        val padded = when (h.length) {
-            6 -> "${h}FF"
-            8 -> h
-            else -> "FFFFFFFF"
-        }
+        val padded = when (h.length) { 6 -> "${h}FF"; 8 -> h; else -> "FFFFFFFF" }
         return Color.valueOf(padded)
     }
 
@@ -321,7 +320,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
             team
         }.toMutableList()
 
-        // 1) Try CSV.GZ dataset first (phone-friendly, real players)
         val csvOverrides = loadCsvOverrides()
         if (csvOverrides.isNotEmpty()) {
             for (ov in csvOverrides) {
@@ -336,7 +334,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 }
             }
         } else {
-            // 2) Fallback to JSON if present
             val jsonOverrides = loadJsonTeams()
             for (ov in jsonOverrides) {
                 val idx = builtIn.indexOfFirst {
@@ -371,15 +368,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         "AFC Bournemouth" to "Bournemouth",
         "Brighton & Hove Albion" to "Brighton",
         "Wolverhampton Wanderers" to "Wolverhampton",
-        "Leeds United" to "Leeds United",
-        "Nottingham Forest" to "Nottingham Forest",
-        "Newcastle United" to "Newcastle United",
-        "Aston Villa" to "Aston Villa",
-        "West Ham United" to "West Ham United",
-        "Tottenham Hotspur" to "Tottenham Hotspur",
-        "Manchester United" to "Manchester United",
-        "Manchester City" to "Manchester City",
-        "Crystal Palace" to "Crystal Palace",
         "Real Madrid CF" to "Real Madrid",
         "FC Barcelona" to "Barcelona",
         "Club Atlético de Madrid" to "Atletico Madrid",
@@ -395,18 +383,13 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         "RC Celta de Vigo" to "Celta Vigo",
         "RC Celta" to "Celta Vigo",
         "RCD Mallorca" to "Mallorca",
-        "Rayo Vallecano" to "Rayo Vallecano",
         "Getafe CF" to "Getafe",
         "Deportivo Alavés" to "Alaves",
         "RCD Espanyol Barcelona" to "Espanyol",
         "Elche CF" to "Elche",
         "Levante UD" to "Levante",
-        "Real Oviedo" to "Real Oviedo",
         "FC Bayern München" to "Bayern Munich",
-        "Borussia Dortmund" to "Borussia Dortmund",
-        "RB Leipzig" to "RB Leipzig",
         "Bayer 04 Leverkusen" to "Bayer Leverkusen",
-        "Eintracht Frankfurt" to "Eintracht Frankfurt",
         "VfL Wolfsburg" to "Wolfsburg",
         "SC Freiburg" to "Freiburg",
         "1.FC Union Berlin" to "Union Berlin",
@@ -422,7 +405,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         "FC St. Pauli" to "St. Pauli",
         "FC Internazionale Milano" to "Inter",
         "Inter Milan" to "Inter",
-        "AC Milan" to "AC Milan",
         "Juventus FC" to "Juventus",
         "SSC Napoli" to "Napoli",
         "AS Roma" to "Roma",
@@ -441,7 +423,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         "US Sassuolo" to "Sassuolo",
         "Pisa SC" to "Pisa",
         "US Cremonese" to "Cremonese",
-        "Paris Saint-Germain" to "Paris Saint-Germain",
         "AS Monaco" to "Monaco",
         "Olympique de Marseille" to "Marseille",
         "Olympique Marseille" to "Marseille",
@@ -450,7 +431,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         "OGC Nice" to "Nice",
         "Stade Rennais FC 1901" to "Rennes",
         "Stade Rennais FC" to "Rennes",
-        "RC Lens" to "Lens",
         "RC Strasbourg Alsace" to "Strasbourg",
         "FC Nantes" to "Nantes",
         "Toulouse FC" to "Toulouse",
@@ -459,8 +439,7 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         "Angers SCO" to "Angers",
         "Le Havre AC" to "Le Havre",
         "FC Lorient" to "Lorient",
-        "FC Metz" to "Metz",
-        "Paris FC" to "Paris FC"
+        "FC Metz" to "Metz"
     )
 
     private val COUNTRY_ALIASES = mapOf(
@@ -487,9 +466,7 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         return when {
             p.contains("goalkeeper") -> "GK"
             p.contains("defender") -> when {
-                s.contains("left") -> "LB"
-                s.contains("right") -> "RB"
-                else -> "CB"
+                s.contains("left") -> "LB"; s.contains("right") -> "RB"; else -> "CB"
             }
             p.contains("midfield") -> when {
                 s.contains("defensive") -> "CDM"
@@ -514,16 +491,26 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         return r.roundToInt().coerceIn(60, 95)
     }
 
-    private fun openGzAsset(path: String): BufferedReader? {
-        val candidates = listOf(path, "data/$path", "dataset/$path")
+    private fun openGzAsset(name: String, log: StringBuilder): BufferedReader? {
+        val candidates = listOf(
+            name, "data/$name", "dataset/$name",
+            "assets/$name", "assets/data/$name", "assets/dataset/$name"
+        )
         for (c in candidates) {
-            val fh = Gdx.files.internal(c)
-            if (fh.exists()) {
+            val fh = try { Gdx.files.internal(c) } catch (e: Exception) {
+                log.append("badpath $c; "); continue
+            }
+            val exists = try { fh.exists() } catch (e: Exception) { false }
+            if (exists) {
+                log.append("FOUND $c; ")
                 return try {
                     BufferedReader(InputStreamReader(GZIPInputStream(fh.read()), Charsets.UTF_8))
                 } catch (e: Exception) {
+                    log.append("readfail ${e.javaClass.simpleName}; ")
                     null
                 }
+            } else {
+                log.append("miss $c; ")
             }
         }
         return null
@@ -539,14 +526,9 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 val sb = StringBuilder()
                 while (i < n) {
                     if (line[i] == '"') {
-                        if (i + 1 < n && line[i + 1] == '"') {
-                            sb.append('"'); i += 2
-                        } else {
-                            i++; break
-                        }
-                    } else {
-                        sb.append(line[i]); i++
-                    }
+                        if (i + 1 < n && line[i + 1] == '"') { sb.append('"'); i += 2 }
+                        else { i++; break }
+                    } else { sb.append(line[i]); i++ }
                 }
                 out.add(sb.toString())
                 if (i < n && line[i] == ',') i++
@@ -561,75 +543,97 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
     }
 
     private fun readHeader(reader: BufferedReader): Map<String, Int> {
-        val line = reader.readLine() ?: return emptyMap()
+        val raw = reader.readLine() ?: return emptyMap()
+        val line = raw.removePrefix("\uFEFF")
         val cols = parseCsvLine(line)
         val map = HashMap<String, Int>(cols.size)
-        cols.forEachIndexed { idx, name -> map[name.trim()] = idx }
+        cols.forEachIndexed { idx, name ->
+            val clean = name.trim().trim('"').trim()
+            map[clean] = idx
+        }
         return map
     }
 
     private fun loadCsvOverrides(): List<Team> {
+        val log = StringBuilder()
         try {
-            // 1) competitions -> top5 names
-            val compReader = openGzAsset("competitions.csv.gz") ?: return emptyList()
+            val compReader = openGzAsset("competitions.csv.gz", log)
+            if (compReader == null) {
+                datasetStatus = "comp missing | " + log
+                return emptyList()
+            }
             val compMap = HashMap<String, String>()
             compReader.use { r ->
                 val hdr = readHeader(r)
-                val idCol = hdr["competition_id"] ?: return emptyList()
-                r.forEachLine { line ->
-                    if (line.isBlank()) return@forEachLine
-                    val cols = parseCsvLine(line)
-                    if (cols.size > idCol) {
-                        val cid = cols[idCol]
+                val idCol = hdr["competition_id"] ?: -1
+                if (idCol >= 0) {
+                    r.forEachLine { line ->
+                        if (line.isBlank()) return@forEachLine
+                        val cols = parseCsvLine(line)
+                        val cid = cols.getOrNull(idCol) ?: return@forEachLine
                         TM_COMPETITIONS[cid]?.let { compMap[cid] = it }
                     }
                 }
             }
-            if (compMap.isEmpty()) return emptyList()
+            log.append("comp=${compMap.size}; ")
+            if (compMap.isEmpty()) {
+                datasetStatus = "no top5 comp | " + log
+                return emptyList()
+            }
 
-            // 2) clubs -> club_id -> matched built-in team
+            val clubReader = openGzAsset("clubs.csv.gz", log)
+            if (clubReader == null) {
+                datasetStatus = "clubs missing | " + log
+                return emptyList()
+            }
+
             val builtInSnapshot = RAW_TEAMS.trim().lines().map { line ->
                 val p = line.split("|")
                 Team(p[0], p[1], p[2], p[3], hexToColor(p[4]), hexToColor(p[5]),
                     p[6].toInt(), p[7].toInt(), p[8].toInt(), p[9].toInt())
             }
 
-            val clubReader = openGzAsset("clubs.csv.gz") ?: return emptyList()
             val clubs = HashMap<String, Team>()
             clubReader.use { r ->
                 val hdr = readHeader(r)
-                val idCol = hdr["club_id"] ?: return@use
-                val nameCol = hdr["name"] ?: return@use
-                val compCol = hdr["domestic_competition_id"] ?: return@use
-                r.forEachLine { line ->
-                    if (line.isBlank()) return@forEachLine
-                    val cols = parseCsvLine(line)
-                    if (cols.size <= maxOf(idCol, nameCol, compCol)) return@forEachLine
-                    val cid = cols[idCol]
-                    val leagueName = compMap[cols[compCol]] ?: return@forEachLine
-                    val tmName = cols[nameCol].trim()
-                    val mapped = TM_ALIASES[tmName] ?: tmName
-
-                    val matched = builtInSnapshot.firstOrNull {
-                        it.league == leagueName &&
-                            (it.name.equals(mapped, true) || it.name.equals(tmName, true))
-                    } ?: builtInSnapshot.firstOrNull {
-                        it.name.equals(mapped, true) || it.name.equals(tmName, true)
-                    }
-
-                    if (matched != null) {
-                        val copy = matched.copy(players = mutableListOf())
-                        clubs[cid] = copy
+                val idCol = hdr["club_id"] ?: -1
+                val nameCol = hdr["name"] ?: -1
+                val compCol = hdr["domestic_competition_id"] ?: -1
+                if (idCol >= 0 && nameCol >= 0 && compCol >= 0) {
+                    r.forEachLine { line ->
+                        if (line.isBlank()) return@forEachLine
+                        val cols = parseCsvLine(line)
+                        val cid = cols.getOrNull(idCol) ?: return@forEachLine
+                        val leagueName = compMap[cols.getOrNull(compCol)] ?: return@forEachLine
+                        val tmName = (cols.getOrNull(nameCol) ?: "").trim()
+                        val mapped = TM_ALIASES[tmName] ?: tmName
+                        val matched = builtInSnapshot.firstOrNull {
+                            it.league == leagueName && (it.name.equals(mapped, true) || it.name.equals(tmName, true))
+                        } ?: builtInSnapshot.firstOrNull {
+                            it.name.equals(mapped, true) || it.name.equals(tmName, true)
+                        }
+                        if (matched != null) {
+                            clubs[cid] = matched.copy(players = mutableListOf())
+                        }
                     }
                 }
             }
-            if (clubs.isEmpty()) return emptyList()
+            log.append("clubs=${clubs.size}; ")
+            if (clubs.isEmpty()) {
+                datasetStatus = "no clubs matched | " + log
+                return emptyList()
+            }
 
-            // 3) players -> club_id & nationality
             val clubPlayers = HashMap<String, MutableList<Pair<Float, Player>>>()
             val nationPlayers = HashMap<String, MutableList<Pair<Float, Player>>>()
 
-            val playerReader = openGzAsset("players.csv.gz") ?: return emptyList()
+            val playerReader = openGzAsset("players.csv.gz", log)
+            if (playerReader == null) {
+                datasetStatus = "players missing | " + log
+                return emptyList()
+            }
+
+            var totalPlayers = 0
             playerReader.use { r ->
                 val hdr = readHeader(r)
                 val clubCol = hdr["current_club_id"] ?: -1
@@ -638,30 +642,34 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 val subCol = hdr["sub_position"] ?: -1
                 val citCol = hdr["country_of_citizenship"] ?: -1
                 val valCol = hdr["market_value_in_eur"] ?: -1
-                if (nameCol < 0) return emptyList()
+                if (nameCol >= 0) {
+                    r.forEachLine { line ->
+                        if (line.isBlank()) return@forEachLine
+                        val cols = parseCsvLine(line)
+                        val nm = (cols.getOrNull(nameCol) ?: "").trim()
+                        if (nm.isEmpty()) return@forEachLine
+                        totalPlayers++
+                        val pos = mapPosition(cols.getOrNull(posCol), cols.getOrNull(subCol))
+                        val value = cols.getOrNull(valCol)?.toFloatOrNull() ?: 0f
+                        val rating = ratingFromValue(value)
+                        val player = Player(nm, pos, rating, 0)
 
-                r.forEachLine { line ->
-                    if (line.isBlank()) return@forEachLine
-                    val cols = parseCsvLine(line)
-                    val nm = cols.getOrNull(nameCol)?.trim() ?: return@forEachLine
-                    if (nm.isEmpty()) return@forEachLine
-
-                    val pos = mapPosition(cols.getOrNull(posCol), cols.getOrNull(subCol))
-                    val value = cols.getOrNull(valCol)?.toFloatOrNull() ?: 0f
-                    val rating = ratingFromValue(value)
-                    val player = Player(nm, pos, rating, 0)
-
-                    val clubId = cols.getOrNull(clubCol)
-                    if (!clubId.isNullOrBlank() && clubs.containsKey(clubId)) {
-                        clubPlayers.getOrPut(clubId) { mutableListOf() }.add(value to player)
-                    }
-
-                    val country = normalizeCountry(cols.getOrNull(citCol))
-                    if (country.isNotEmpty()) {
-                        nationPlayers.getOrPut(country) { mutableListOf() }.add(value to player)
+                        if (clubCol >= 0) {
+                            val clubId = cols.getOrNull(clubCol)
+                            if (!clubId.isNullOrBlank() && clubs.containsKey(clubId)) {
+                                clubPlayers.getOrPut(clubId) { mutableListOf() }.add(value to player)
+                            }
+                        }
+                        if (citCol >= 0) {
+                            val country = normalizeCountry(cols.getOrNull(citCol))
+                            if (country.isNotEmpty()) {
+                                nationPlayers.getOrPut(country) { mutableListOf() }.add(value to player)
+                            }
+                        }
                     }
                 }
             }
+            log.append("players=$totalPlayers; ")
 
             fun pickBalanced(list: List<Pair<Float, Player>>, limit: Int): List<Player> {
                 val sorted = list.sortedByDescending { it.first }
@@ -673,7 +681,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                     if (result.size >= limit) break
                     result.add(p)
                 }
-                // If still short, fill from all
                 for ((_, p) in sorted) {
                     if (result.size >= limit) break
                     if (result.none { it.name == p.name }) result.add(p)
@@ -682,7 +689,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
             }
 
             val result = mutableListOf<Team>()
-
             for ((clubId, team) in clubs) {
                 val list = clubPlayers[clubId] ?: continue
                 if (list.size < 11) continue
@@ -692,11 +698,8 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 }.toMutableList()
                 result.add(team.copy(players = numbered))
             }
-
-            // National teams
             for (nat in builtInSnapshot.filter { it.league == "National" }) {
-                val country = nat.country
-                val list = nationPlayers[country] ?: continue
+                val list = nationPlayers[nat.country] ?: continue
                 if (list.size < 11) continue
                 val picked = pickBalanced(list, 23)
                 val numbered = picked.mapIndexed { idx, p ->
@@ -705,13 +708,13 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 result.add(nat.copy(players = numbered))
             }
 
+            datasetStatus = "OK teams=${result.size} players=$totalPlayers | " + log
             return result
         } catch (e: Exception) {
+            datasetStatus = "EX ${e.javaClass.simpleName}: ${e.message?.take(80)} | " + log
             return emptyList()
         }
     }
-
-    // ================= JSON FALLBACK LOADER =================
 
     private fun loadJsonTeams(): List<Team> {
         return try {
@@ -731,7 +734,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 val attack = if (tv.has("attack")) tv.getInt("attack") else overall
                 val midfield = if (tv.has("midfield")) tv.getInt("midfield") else overall
                 val defense = if (tv.has("defense")) tv.getInt("defense") else overall
-
                 val parsedPlayers = mutableListOf<Player>()
                 val pv = tv.get("players")
                 if (pv != null && pv.isArray) {
@@ -747,7 +749,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                         autoNumber++
                     }
                 }
-
                 val team = Team(league, country, name, short, primary, secondary, overall, attack, midfield, defense)
                 team.players = if (parsedPlayers.isNotEmpty()) parsedPlayers.toMutableList() else generateSquad(team)
                 out.add(team)
@@ -761,7 +762,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
     fun teamsInLeague(league: String): List<Team> = rawTeams.filter { it.league == league }
     fun allTeams(): List<Team> = rawTeams
     fun teamByShort(short: String): Team? = rawTeams.firstOrNull { it.short.equals(short, true) }
-
     fun leagueTeams(leagueName: String, count: Int = Int.MAX_VALUE): List<Team> =
         teamsInLeague(leagueName).sortedByDescending { it.overall }.take(count)
 
@@ -894,14 +894,12 @@ var UdlGame.playerSquad: MutableList<Int>?
 
 object SquadExtras {
     private const val STARTER_COUNT = 11
-
     private val defence  = setOf("CB", "RB", "LB", "LWB", "RWB")
     private val midfield = setOf("CDM", "CM", "CAM", "LM", "RM")
     private val attack   = setOf("LW", "RW", "ST", "CF")
 
     fun starters(team: Team, playerSquad: MutableList<Int>?): List<Player> {
         val all = team.players
-
         if (playerSquad != null && playerSquad.isNotEmpty()) {
             val byNumber = all.associateBy { it.number }
             val picked = playerSquad.mapNotNull { byNumber[it] }.distinctBy { it.number }
@@ -909,21 +907,15 @@ object SquadExtras {
             val remaining = all.filter { p -> picked.none { it.number == p.number } }
             return (picked + remaining).take(STARTER_COUNT)
         }
-
         val gks  = all.filter { it.position == "GK" }.sortedByDescending { it.rating }
         val defs = all.filter { it.position in defence }.sortedByDescending { it.rating }
         val mids = all.filter { it.position in midfield }.sortedByDescending { it.rating }
         val fwds = all.filter { it.position in attack }.sortedByDescending { it.rating }
-
         val picked = mutableListOf<Player>()
-        picked.addAll(gks.take(1))
-        picked.addAll(defs.take(4))
-        picked.addAll(mids.take(4))
-        picked.addAll(fwds.take(2))
-
+        picked.addAll(gks.take(1)); picked.addAll(defs.take(4))
+        picked.addAll(mids.take(4)); picked.addAll(fwds.take(2))
         if (picked.size < STARTER_COUNT) {
-            val rest = all.filter { p -> picked.none { it.number == p.number } }
-                .sortedByDescending { it.rating }
+            val rest = all.filter { p -> picked.none { it.number == p.number } }.sortedByDescending { it.rating }
             picked.addAll(rest.take(STARTER_COUNT - picked.size))
         }
         return picked.take(STARTER_COUNT)
