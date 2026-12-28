@@ -67,7 +67,7 @@ class LeagueState(
 }
 
 class MasterLeagueState(
-    val league: LeagueState,
+    var league: LeagueState,
     var budget: Int,
     val playerTeam: Team,
     var seasonNumber: Int = 1
