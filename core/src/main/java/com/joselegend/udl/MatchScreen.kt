@@ -59,8 +59,8 @@ object Match3D {
     lateinit var pointerModel: Model
     var initialized = false
 
-    // Explicit Long type so `part()` overload resolution always succeeds
-    private val ATTRS: Long = Usage.Position or Usage.Normal
+    // Fixed: convert both flags to Long before OR-ing
+    private val ATTRS: Long = Usage.Position.toLong() or Usage.Normal.toLong()
 
     fun ensureInit() {
         if (initialized) return
@@ -94,12 +94,10 @@ object Match3D {
         val mb = ModelBuilder()
         mb.begin()
 
-        // Base grass
         val basePb = mb.part("base_grass", GL20.GL_TRIANGLES, ATTRS, matGrassDark)
         basePb.setVertexTransform(Matrix4().translate(0f, -0.10f, 0f))
         basePb.box(105f, 0.20f, 68f)
 
-        // Stripes
         val stripes = 14
         val sw = 105f / stripes
         val stripeLightPb = mb.part("stripe_light", GL20.GL_TRIANGLES, ATTRS, matGrassLight)
@@ -111,7 +109,6 @@ object Match3D {
             pb.box(sw, 0.04f, 68f)
         }
 
-        // Lines
         val linePb = mb.part("lines", GL20.GL_TRIANGLES, ATTRS, matLine)
 
         fun lineBox(w: Float, h: Float, d: Float, x: Float, y: Float, z: Float) {
@@ -160,7 +157,6 @@ object Match3D {
             lineBox(gaW, 0.04f, 0.18f, midX, 0.05f, gaH / 2f)
         }
 
-        // Goals frame
         val goalPb = mb.part("goal_frames", GL20.GL_TRIANGLES, ATTRS, matGoal)
         val postH = 2.44f
         val goalHalfW = 3.66f
@@ -175,7 +171,6 @@ object Match3D {
             goalPb.setVertexTransform(Matrix4().translate(backX, 0.07f, 0f)); goalPb.box(0.10f, 0.10f, goalHalfW * 2f)
         }
 
-        // Nets
         val netPb = mb.part("goal_nets", GL20.GL_TRIANGLES, ATTRS, matNet)
         for (side in listOf(-1f, 1f)) {
             val gx = side * 52.5f
@@ -273,7 +268,6 @@ object Match3D {
         val mb = ModelBuilder()
         mb.begin()
 
-        // Body parts positioned around model origin; node names match later getNode() lookups.
         val torsoPb = mb.part("torso", GL20.GL_TRIANGLES, ATTRS, matJersey)
         torsoPb.setVertexTransform(Matrix4().translate(0f, 1.32f, 0f))
         torsoPb.box(0.56f, 0.68f, 0.34f)
@@ -290,7 +284,6 @@ object Match3D {
         hairPb.setVertexTransform(Matrix4().translate(0f, 2.08f, -0.03f))
         hairPb.sphere(0.32f, 0.18f, 0.32f, 12, 10)
 
-        // Legs: geometry offset so it extends downward from the node origin (hip).
         val lLegPb = mb.part("leftLeg", GL20.GL_TRIANGLES, ATTRS, matSkin)
         lLegPb.setVertexTransform(Matrix4().translate(0f, -0.41f, 0f))
         lLegPb.box(0.15f, 0.82f, 0.18f)
@@ -299,7 +292,6 @@ object Match3D {
         rLegPb.setVertexTransform(Matrix4().translate(0f, -0.41f, 0f))
         rLegPb.box(0.15f, 0.82f, 0.18f)
 
-        // Arms: geometry extends down from the shoulder node origin.
         val lArmPb = mb.part("leftArm", GL20.GL_TRIANGLES, ATTRS, matJersey)
         lArmPb.setVertexTransform(Matrix4().translate(0f, -0.21f, 0f))
         lArmPb.box(0.14f, 0.42f, 0.16f)
@@ -557,7 +549,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             mi.getMaterial("skin")?.set(ColorAttribute.createDiffuse(skinCol))
             mi.getMaterial("hair")?.set(ColorAttribute.createDiffuse(Color(0.08f, 0.05f, 0.03f, 1f)))
 
-            // Set node pivot positions so limbs rotate at the right joint.
             mi.getNode("leftLeg")?.translation?.set(-0.16f, 0.86f, 0f)
             mi.getNode("rightLeg")?.translation?.set(0.16f, 0.86f, 0f)
             mi.getNode("leftArm")?.translation?.set(-0.38f, 1.58f, 0f)
