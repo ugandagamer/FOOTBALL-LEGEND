@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import java.util.Locale
@@ -118,19 +119,45 @@ class MatchScreen(private val game: UdlGame) : Screen {
         switchBtnX = passBtnX; switchBtnY = passBtnY + passBtnR + switchBtnR + 20f
     }
 
+    private fun slotCompatible(slotRole: String, playerPos: String): Boolean {
+        if (slotRole == playerPos) return true
+        val groups = listOf(
+            setOf("GK"),
+            setOf("CB", "RB", "LB", "LWB", "RWB"),
+            setOf("CDM", "CM", "CAM", "LM", "RM"),
+            setOf("LW", "RW", "ST", "CF")
+        )
+        return groups.any { slotRole in it && playerPos in it }
+    }
+
+    private fun arrangeForFormation(formation: Formation, starters: List<Player>): List<Player> {
+        val available = starters.toMutableList()
+        val ordered = mutableListOf<Player>()
+        for (slot in formation.positions) {
+            val idx = available.indexOfFirst { slotCompatible(slot.role, it.position) }
+            val pick = if (idx >= 0) available.removeAt(idx) else available.removeAt(0)
+            ordered.add(pick)
+        }
+        return ordered
+    }
+
     private fun setupEntities() {
         entities.clear()
         val homeFormation = game.playerFormation ?: Db.formations.first()
         val awayFormation = Db.formations.first()
-        val homePlayers = homeTeam.players.take(11)
-        val awayPlayers = awayTeam.players.take(11)
+
+        val homeStarters = SquadExtras.starters(homeTeam, game.playerSquad)
+        val awayStarters = SquadExtras.starters(awayTeam, null)
+
+        val homeOrdered = arrangeForFormation(homeFormation, homeStarters)
+        val awayOrdered = arrangeForFormation(awayFormation, awayStarters)
 
         homeFormation.positions.forEachIndexed { i, pos ->
-            val p = homePlayers.getOrNull(i) ?: Player("P${i + 1}", pos.role, 70, i + 1)
+            val p = homeOrdered.getOrNull(i) ?: Player("P${i + 1}", pos.role, 70, i + 1)
             entities.add(Entity(0, 0f, 0f, 1f, 0f, pos.role, pos.x, pos.y, p.number, p.name))
         }
         awayFormation.positions.forEachIndexed { i, pos ->
-            val p = awayPlayers.getOrNull(i) ?: Player("P${i + 1}", pos.role, 70, i + 1)
+            val p = awayOrdered.getOrNull(i) ?: Player("P${i + 1}", pos.role, 70, i + 1)
             entities.add(Entity(1, 0f, 0f, -1f, 0f, pos.role, pos.x, pos.y, p.number, p.name))
         }
     }
@@ -205,7 +232,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun endMatch() {
-        val elapsed = totalSeconds - timeLeft
         val homePoss = if (homePossessionTime + awayPossessionTime > 0f)
             homePossessionTime / (homePossessionTime + awayPossessionTime)
         else 0.5f
@@ -221,10 +247,11 @@ class MatchScreen(private val game: UdlGame) : Screen {
         )
         game.lastResult = result
         game.career.recordMatch(playerScore, opponentScore)
-        // Update player form based on goals
         for (g in goals) {
             if (g.team == 0) {
-                homeTeam.players.firstOrNull { it.name == g.scorer }?.let { it.form = (it.form + 1).coerceAtMost(3) }
+                homeTeam.players.firstOrNull { it.name == g.scorer }?.let {
+                    it.form = (it.form + 1).coerceAtMost(3)
+                }
             }
         }
         game.setScreen(ResultsScreen(game))
@@ -361,7 +388,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         timeLeft -= delta
         if (timeLeft <= 0f) { timeLeft = 0f; gameOver = true; return }
 
-        // Track possession
         val homeNear = nearestToBall(0)
         val awayNear = nearestToBall(1)
         if (homeNear != null && awayNear != null) {
@@ -460,8 +486,11 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.shapes.setColor(1f, 1f, 1f, 0.9f)
         val baseX = cx + ux * r * 0.8f; val baseY = cy + uy * r * 0.8f
         val tipX = cx + ux * r * 1.2f; val tipY = cy + uy * r * 1.2f
-        game.shapes.triangle(baseX + px * r * 0.22f, baseY + py * r * 0.22f,
-            baseX - px * r * 0.22f, baseY - py * r * 0.22f, tipX, tipY)
+        game.shapes.triangle(
+            baseX + px * r * 0.22f, baseY + py * r * 0.22f,
+            baseX - px * r * 0.22f, baseY - py * r * 0.22f,
+            tipX, tipY
+        )
         game.shapes.end()
     }
 
@@ -477,7 +506,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         game.shapes.end()
     }
 
-    private fun drawControls(proj: com.badlogic.gdx.math.Matrix4) {
+    private fun drawControls(proj: Matrix4) {
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         game.shapes.setColor(0.9f, 0.2f, 0.2f, 0.85f)
