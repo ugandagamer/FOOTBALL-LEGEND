@@ -70,15 +70,17 @@ object Ui {
         font.draw(batch, layout, x + w / 2f - layout.width / 2f, y + h / 2f + layout.height / 2f)
     }
 
-    fun fit(font: BitmapFont, text: String, maxWidth: Float): String {
+    fun textWidth(font: BitmapFont, text: String): Float {
         var w = 0f
-        for (c in text) w += font.data.getGlyph(c.code).xadvance
-        if (w <= maxWidth) return text
+        for (c in text) w += font.data.getGlyph(c).xadvance
+        return w
+    }
+
+    fun fit(font: BitmapFont, text: String, maxWidth: Float): String {
+        if (textWidth(font, text) <= maxWidth) return text
         var s = text
         while (s.length > 3) {
-            var sw = 0f
-            for (c in "$s..") sw += font.data.getGlyph(c.code).xadvance
-            if (sw <= maxWidth) break
+            if (textWidth(font, "$s..") <= maxWidth) break
             s = s.dropLast(1)
         }
         return "$s.."
