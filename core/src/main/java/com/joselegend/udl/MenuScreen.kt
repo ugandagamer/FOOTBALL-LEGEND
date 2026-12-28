@@ -27,8 +27,8 @@ class MenuScreen(private val game: UdlGame) : Screen {
     private val tiles: List<MenuTile> = listOf(
         MenuTile("QUICK MATCH", "Pick teams and play 11v11", Color(0.15f, 0.45f, 0.75f, 1f)) { it.setScreen(MatchSetupScreen(it)) },
         MenuTile("TOURNAMENTS", "Champions League, World Cup, AFCON", Color(0.15f, 0.6f, 0.3f, 1f)) { it.setScreen(TournamentsScreen(it)) },
-        MenuTile("MY TEAM", "Formation and squad", Color(0.55f, 0.25f, 0.75f, 1f)) { it.setScreen(MatchSetupScreen(it)) },
-        MenuTile("TRANSFER MARKET", "Buy and sell players", Color(0.85f, 0.65f, 0.1f, 1f)) { it.setScreen(TransferScreen(it)) },
+        MenuTile("MY TEAM", "Squad and formation", Color(0.55f, 0.25f, 0.75f, 1f)) { it.setScreen(SquadScreen(it)) },
+        MenuTile("TRANSFER MARKET", "Buy players with your budget", Color(0.85f, 0.65f, 0.1f, 1f)) { it.setScreen(TransferScreen(it)) },
         MenuTile("SETTINGS", "Difficulty, duration, camera", Color(0.35f, 0.35f, 0.4f, 1f)) { it.setScreen(SettingsScreen(it)) },
         MenuTile("CAREER", "Build your legacy", Color(0.86f, 0.22f, 0.22f, 1f)) { it.setScreen(TournamentsScreen(it)) }
     )
@@ -145,52 +145,6 @@ class MenuScreen(private val game: UdlGame) : Screen {
             layout.setText(game.font, ">>")
             game.font.draw(game.batch, layout, rect.x + rect.width - layout.width - 16f, rect.y + rect.height - 32f)
         }
-        game.batch.end()
-    }
-
-    override fun resize(width: Int, height: Int) { viewport.update(width, height, true) }
-    override fun pause() {}
-    override fun resume() {}
-    override fun hide() {}
-    override fun dispose() {}
-}
-
-class TransferScreen(private val game: UdlGame) : Screen {
-    private val viewport = ExtendViewport(1280f, 720f, game.camera)
-    private val layout = GlyphLayout()
-    private val tmp = Vector3()
-    private val backRect = Rectangle(60f, 40f, 180f, 60f)
-
-    override fun show() {
-        Gdx.input.inputProcessor = object : InputAdapter() {
-            override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-                Ui.toWorld(viewport, screenX, screenY, tmp)
-                if (backRect.contains(tmp.x, tmp.y)) game.setScreen(MenuScreen(game))
-                return true
-            }
-        }
-    }
-
-    override fun render(delta: Float) {
-        Gdx.gl.glClearColor(0.05f, 0.08f, 0.12f, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        game.camera.update()
-        val proj = game.camera.combined
-        val w = viewport.worldWidth
-        val h = viewport.worldHeight
-        game.batch.projectionMatrix = proj
-        game.batch.begin()
-        game.font.color = Color.WHITE
-        game.font.data.setScale(2f)
-        layout.setText(game.font, "TRANSFER MARKET")
-        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h / 2f + 60f)
-        game.font.data.setScale(1.2f)
-        game.font.color = Color(0.7f, 0.7f, 0.7f, 1f)
-        layout.setText(game.font, "Coming soon")
-        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h / 2f)
-        Ui.button(game.batch, game.shapes, game.font, layout, "BACK",
-            backRect.x, backRect.y, backRect.width, backRect.height,
-            Color(0.3f, 0.3f, 0.4f, 1f))
         game.batch.end()
     }
 
