@@ -51,8 +51,9 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val renewSubmitBtn = Rectangle()
     private val renewCancelBtn = Rectangle()
 
-    // modes: 0 browse, 1 negotiate, 2 incoming, 3 contracts, 4 log, 5 renewal
+    // modes: 0 browse, 1 negotiate, 2 incoming, 3 contracts, 4 log, 5 renewal, 6 offers list
     private var mode = 0
+    private var negotiationReturnMode = 0
     private var selectedLeague = "All"
     private var selectedPos = "All"
     private var activeOffer: TransferOffer? = null
@@ -73,6 +74,15 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val headerH = 70f
     private val margin = 20f
     private val tabNames = listOf("BROWSE", "OFFERS", "INCOMING", "CONTRACTS", "LOG")
+
+    private fun tabForMode(m: Int): Int = when (m) {
+        0 -> 0
+        1, 6 -> 1
+        2 -> 2
+        3, 5 -> 3
+        4 -> 4
+        else -> 0
+    }
 
     private fun allPlayers(): List<Pair<Player, Team>> {
         val ml = game.masterLeague ?: return emptyList()
@@ -114,6 +124,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         }
         scroll.reset()
         mode = 0
+        negotiationReturnMode = 0
         selectedLeague = "All"
         selectedPos = "All"
         activeOffer = null
@@ -137,7 +148,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
                     val idx = it.second
                     pressedKey = "tab:$idx"
                     downAction = {
-                        mode = idx
+                        mode = when (idx) {
+                            1 -> 6
+                            else -> idx
+                        }
                         activeOffer = null
                         renewPlayer = null
                         scroll.reset()
@@ -192,6 +206,13 @@ class TransferScreen(private val game: UdlGame) : Screen {
                     }
                 } else if (mode == 5) {
                     handleRenewalTap(tmp.x, tmp.y)
+                } else if (mode == 6) {
+                    offerRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
+                        val offer = it.second
+                        pressedKey = "offer:${offer.id}"
+                        downAction = { openNegotiationFromOffer(offer) }
+                        return true
+                    }
                 }
                 return true
             }
@@ -262,8 +283,9 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 "finalize" -> ml.finalizeTransfer(offer)
                 "cancel" -> {
                     if (offer.status != NegotiationStatus.COMPLETED) ml.cancelOffer(offer)
-                    mode = 0
+                    mode = negotiationReturnMode
                     activeOffer = null
+                    scroll.reset()
                 }
             }
         }
@@ -312,6 +334,21 @@ class TransferScreen(private val game: UdlGame) : Screen {
         draftWage = if (offer.wage > 0) offer.wage else
             ml.playerDemandedWage(player, ml.playerTeam, fromTeam)
         draftYears = if (offer.years > 0) offer.years else 3
+        negotiationReturnMode = 0
+        mode = 1
+        scroll.reset()
+    }
+
+    private fun openNegotiationFromOffer(offer: TransferOffer) {
+        val ml = game.masterLeague ?: return
+        activeOffer = offer
+        isLoanMode = offer.type == TransferType.LOAN
+        draftFee = if (offer.fee > 0) offer.fee else
+            ml.playerAskingPrice(offer.player, offer.fromTeam)
+        draftWage = if (offer.wage > 0) offer.wage else
+            ml.playerDemandedWage(offer.player, offer.toTeam, offer.fromTeam)
+        draftYears = if (offer.years > 0) offer.years else 3
+        negotiationReturnMode = 6
         mode = 1
         scroll.reset()
     }
@@ -327,8 +364,9 @@ class TransferScreen(private val game: UdlGame) : Screen {
 
     private fun handleBack() {
         when (mode) {
-            1 -> { mode = 0; activeOffer = null; scroll.reset() }
+            1 -> { mode = negotiationReturnMode; activeOffer = null; scroll.reset() }
             5 -> { mode = 3; renewPlayer = null; scroll.reset() }
+            6 -> { mode = 0; scroll.reset() }
             else -> game.setScreen(MasterLeagueScreen(game))
         }
     }
@@ -393,6 +431,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
             contentH = ml.transferLog.size * 60f
             visibleH = (contentTop - contentBottom).coerceAtLeast(1f)
             trackTop = contentTop
+        } else if (mode == 6) {
+            contentH = ml.activeOffers().size * 100f
+            visibleH = (contentTop - contentBottom).coerceAtLeast(1f)
+            trackTop = contentTop
         }
         trackBottom = contentBottom
         scroll.maxOffset = max(0f, contentH - visibleH)
@@ -410,7 +452,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         Ui.roundedRectFilled(game.shapes, margin + 6f, infoY + 8f, 6f, infoH - 16f, 3f, Palette.ACCENT_GOLD)
 
         tabRects.forEach { (rect, idx) ->
-            val sel = idx == mode || (mode == 1 && idx == 1) || (mode == 5 && idx == 3)
+            val sel = idx == tabForMode(mode)
             val isPressed = pressedKey == "tab:$idx"
             val bg = when {
                 sel && isPressed -> Color(0.18f, 0.48f, 0.82f, 1f)
@@ -429,6 +471,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
             3 -> drawContractsShapes(ml, w, contentTop, contentBottom)
             4 -> drawLogShapes(ml, w, contentTop, contentBottom)
             5 -> drawRenewalShapes(ml, w, contentTop, contentBottom)
+            6 -> drawOffersShapes(ml, w, contentTop, contentBottom)
         }
 
         if (showScroll) {
@@ -473,6 +516,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         tabRects.forEach { (rect, idx) ->
             val label = tabNames[idx]
             val count = when (idx) {
+                1 -> ml.activeOffers().size
                 2 -> ml.pendingIncomingOffers().size
                 3 -> ml.expiringContracts().size
                 else -> 0
@@ -489,6 +533,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
             3 -> drawContractsText(ml, w, contentTop, contentBottom)
             4 -> drawLogText(ml, w, contentTop, contentBottom)
             5 -> drawRenewalText(ml, w, contentTop, contentBottom)
+            6 -> drawOffersText(ml, w, contentTop, contentBottom)
         }
 
         game.font.data.setScale(1f)
@@ -540,6 +585,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
             val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
             Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f, bg, Palette.BORDER, 1.5f)
             Ui.roundedRectFilled(game.shapes, margin + 4f, y + 6f, 6f, 52f, 3f, posColor(p.position))
+            // Rating pill drawn here (inside shapes pass) — fixes the crash
+            drawRatingPill(w - margin - 24f - 52f, y + 18f, p.rating)
         }
     }
 
@@ -568,8 +615,61 @@ class TransferScreen(private val game: UdlGame) : Screen {
             drawRight("$${"%,d".format(asking)}", w - margin - 90f, cy + 10f, 0.95f, Palette.ACCENT_GOLD)
             drawRight("$${"%,d".format(wage)}/wk", w - margin - 90f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
 
-            drawRatingPill(w - margin - 24f - 52f, y + 18f, p.rating)
             drawCentered("${p.rating}", w - margin - 24f - 26f, cy, 1.0f, Color.WHITE)
+        }
+    }
+
+    // ============ OFFERS LIST (Option A) ============
+
+    private fun drawOffersShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val offers = ml.activeOffers()
+        offers.forEachIndexed { i, offer ->
+            val y = contentTop - 100f - i * 100f + scroll.offset
+            if (y + 96f < contentBottom || y > contentTop) return@forEachIndexed
+            val rect = Rectangle(margin, y, w - margin * 2f, 96f)
+            offerRects.add(rect to offer)
+            val isPressed = pressedKey == "offer:${offer.id}"
+            val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
+            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 96f, 12f, bg, Palette.BORDER, 1.5f)
+            val statusCol = when (offer.status) {
+                NegotiationStatus.CLUB_COUNTER, NegotiationStatus.PLAYER_COUNTER -> Palette.ACCENT_GOLD
+                NegotiationStatus.READY_TO_SIGN -> Color(0.35f, 0.85f, 0.45f, 1f)
+                NegotiationStatus.CLUB_REJECTED, NegotiationStatus.PLAYER_REJECTED,
+                NegotiationStatus.WINDOW_CLOSED -> Color(0.9f, 0.35f, 0.35f, 1f)
+                else -> Color(0.35f, 0.42f, 0.55f, 1f)
+            }
+            Ui.roundedRectFilled(game.shapes, margin + 4f, y + 8f, 6f, 80f, 3f, statusCol)
+        }
+    }
+
+    private fun drawOffersText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val offers = ml.activeOffers()
+        if (offers.isEmpty()) {
+            drawCentered("NO OPEN NEGOTIATIONS", w / 2f, contentTop - 100f, 1.1f, Palette.TEXT_MUTED)
+            drawCentered("Tap a player in BROWSE to start one", w / 2f, contentTop - 130f, 0.82f, Palette.TEXT_MUTED)
+            return
+        }
+        offers.forEachIndexed { i, offer ->
+            val y = contentTop - 100f - i * 100f + scroll.offset
+            if (y + 96f < contentBottom || y > contentTop) return@forEachIndexed
+            val statusCol = when (offer.status) {
+                NegotiationStatus.CLUB_COUNTER, NegotiationStatus.PLAYER_COUNTER -> Palette.ACCENT_GOLD
+                NegotiationStatus.READY_TO_SIGN -> Color(0.35f, 0.85f, 0.45f, 1f)
+                NegotiationStatus.CLUB_REJECTED, NegotiationStatus.PLAYER_REJECTED,
+                NegotiationStatus.WINDOW_CLOSED -> Color(0.9f, 0.35f, 0.35f, 1f)
+                else -> Color(0.35f, 0.42f, 0.55f, 1f)
+            }
+            drawLeft(fitText(offer.player.name, w - 500f, 1.1f), margin + 22f, y + 72f, 1.1f, Palette.TEXT_PRIMARY)
+            drawLeft("${offer.player.position}  ·  Age ${offer.player.age}  ·  ${offer.fromTeam.name}",
+                margin + 22f, y + 46f, 0.78f, Palette.TEXT_MUTED)
+            drawLeft(offer.status.label, margin + 22f, y + 20f, 0.85f, statusCol)
+
+            if (offer.fee > 0) {
+                drawRight("$${"%,d".format(offer.fee)}", w - margin - 20f, y + 72f, 1.05f, Palette.ACCENT_GOLD)
+            } else {
+                drawRight("—", w - margin - 20f, y + 72f, 1.05f, Palette.TEXT_MUTED)
+            }
+            drawRight("Tap to continue", w - margin - 20f, y + 20f, 0.72f, Palette.TEXT_MUTED)
         }
     }
 
@@ -611,7 +711,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
         var y = cardY - 24f
         val btnSize = 56f
 
-        // Loan toggle (always available when offer not completed)
         if (offer.status != NegotiationStatus.COMPLETED && offer.status != NegotiationStatus.CANCELLED) {
             val ltW = 200f
             loanToggleBtn.set(w - margin - pad - ltW, y, ltW, 44f)
@@ -628,10 +727,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
             feePlus.set(w - margin - pad - btnSize * 2.4f - 8f, rowY, btnSize, btnSize)
             feePlusBig.set(w - margin - pad - btnSize * 1.4f, rowY, btnSize * 1.4f, btnSize)
             if (!isLoanMode) {
-                drawMiniButton(feeMinusBig, "<<", pressedKey == "feeMinusBig")
-                drawMiniButton(feeMinus, "-", pressedKey == "feeMinus")
-                drawMiniButton(feePlus, "+", pressedKey == "feePlus")
-                drawMiniButton(feePlusBig, ">>", pressedKey == "feePlusBig")
+                drawMiniButton(feeMinusBig, pressedKey == "feeMinusBig")
+                drawMiniButton(feeMinus, pressedKey == "feeMinus")
+                drawMiniButton(feePlus, pressedKey == "feePlus")
+                drawMiniButton(feePlusBig, pressedKey == "feePlusBig")
             } else {
                 feeMinusBig.set(0f, 0f, 0f, 0f); feeMinus.set(0f, 0f, 0f, 0f)
                 feePlus.set(0f, 0f, 0f, 0f); feePlusBig.set(0f, 0f, 0f, 0f)
@@ -657,14 +756,14 @@ class TransferScreen(private val game: UdlGame) : Screen {
             val rowY = y
             wageMinus.set(margin + pad, rowY, btnSize, btnSize)
             wagePlus.set(w - margin - pad - btnSize, rowY, btnSize, btnSize)
-            drawMiniButton(wageMinus, "-", pressedKey == "wageMinus")
-            drawMiniButton(wagePlus, "+", pressedKey == "wagePlus")
+            drawMiniButton(wageMinus, pressedKey == "wageMinus")
+            drawMiniButton(wagePlus, pressedKey == "wagePlus")
             y -= btnSize + 18f
 
             yearsMinus.set(margin + pad, y, btnSize, btnSize)
             yearsPlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
-            drawMiniButton(yearsMinus, "-", pressedKey == "yearsMinus")
-            drawMiniButton(yearsPlus, "+", pressedKey == "yearsPlus")
+            drawMiniButton(yearsMinus, pressedKey == "yearsMinus")
+            drawMiniButton(yearsPlus, pressedKey == "yearsPlus")
             y -= btnSize + 18f
 
             submitContractBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 64f)
@@ -690,7 +789,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
             12f, cBg, Color(0.85f, 0.4f, 0.4f, 0.4f), 2f)
     }
 
-    private fun drawMiniButton(rect: Rectangle, label: String, pressed: Boolean) {
+    private fun drawMiniButton(rect: Rectangle, pressed: Boolean) {
         val bg = if (pressed) Color(0.14f, 0.42f, 0.62f, 1f) else Color(0.20f, 0.55f, 0.82f, 1f)
         Ui.roundedRectBordered(game.shapes, rect.x, rect.y, rect.width, rect.height, 10f, bg,
             Color(1f, 1f, 1f, 0.4f), 2f)
@@ -710,7 +809,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
             margin + 26f, cardY + 22f, 0.75f, Palette.ACCENT_GOLD)
         drawRight(offer.fromTeam.short, w - margin - 20f, cardY + cardH / 2f, 1.4f, contrastText(offer.fromTeam.primary))
 
-        // Loan toggle label
         if (loanToggleBtn.width > 0f) {
             drawCentered(if (isLoanMode) "LOAN MODE" else "PERMANENT",
                 loanToggleBtn.x + loanToggleBtn.width / 2f,
@@ -795,7 +893,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 Palette.SURFACE, Palette.BORDER, 1.5f)
             Ui.roundedRectFilled(game.shapes, margin + 4f, y + 8f, 6f, 84f, 3f, Palette.ACCENT_GOLD)
 
-            // Accept & Reject buttons
             val btnW = 180f
             val acceptRect = Rectangle(w - margin - 12f - btnW, y + 12f, btnW, 36f)
             val rejectRect = Rectangle(w - margin - 12f - btnW, y + 52f, btnW, 36f)
@@ -907,14 +1004,14 @@ class TransferScreen(private val game: UdlGame) : Screen {
         val btnSize = 56f
         renewWageMinus.set(margin + pad, y, btnSize, btnSize)
         renewWagePlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
-        drawMiniButton(renewWageMinus, "-", pressedKey == "wMinus")
-        drawMiniButton(renewWagePlus, "+", pressedKey == "wPlus")
+        drawMiniButton(renewWageMinus, pressedKey == "wMinus")
+        drawMiniButton(renewWagePlus, pressedKey == "wPlus")
         y -= btnSize + 18f
 
         renewYearsMinus.set(margin + pad, y, btnSize, btnSize)
         renewYearsPlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
-        drawMiniButton(renewYearsMinus, "-", pressedKey == "yMinus")
-        drawMiniButton(renewYearsPlus, "+", pressedKey == "yPlus")
+        drawMiniButton(renewYearsMinus, pressedKey == "yMinus")
+        drawMiniButton(renewYearsPlus, pressedKey == "yPlus")
         y -= btnSize + 18f
 
         renewSubmitBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 64f)
