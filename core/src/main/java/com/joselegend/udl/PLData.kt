@@ -3,10 +3,11 @@ package com.joselegend.udl
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.utils.JsonReader
+import com.badlogic.gdx.utils.JsonValue
 
 object PLData {
 
-    // Real PL kit colors
+    // Real PL kit colors (fallback hashed if a team is missing)
     private val TEAM_COLORS: Map<String, Pair<Color, Color>> = mapOf(
         "Arsenal" to (Color(0.94f, 0.13f, 0.14f, 1f) to Color.WHITE),
         "Chelsea" to (Color(0.03f, 0.20f, 0.55f, 1f) to Color.WHITE),
@@ -30,21 +31,32 @@ object PLData {
         "Burnley" to (Color(0.50f, 0.05f, 0.10f, 1f) to Color(0.50f, 0.75f, 0.95f, 1f))
     )
 
+    // Short codes matching RAW_TEAMS in Data.kt — so applyRealPLData() finds the right slot
     private val TEAM_SHORTS: Map<String, String> = mapOf(
-        "Arsenal" to "ARS", "Chelsea" to "CHE", "Liverpool" to "LIV",
-        "Manchester United" to "MUN", "Manchester City" to "MCI",
-        "Tottenham Hotspur" to "TOT", "Leeds United" to "LEE",
-        "Newcastle United" to "NEW", "Brighton & Hove Albion" to "BHA",
-        "AFC Bournemouth" to "BOU", "Aston Villa" to "AVL",
-        "West Ham United" to "WHU", "Crystal Palace" to "CRY",
-        "Everton" to "EVE", "Fulham" to "FUL", "Nottingham Forest" to "NFO",
-        "Wolverhampton Wanderers" to "WOL", "Sunderland" to "SUN",
-        "Brentford" to "BRE", "Burnley" to "BUR"
+        "Arsenal" to "ARS",
+        "Chelsea" to "CHE",
+        "Liverpool" to "LIV",
+        "Manchester United" to "MUN",
+        "Manchester City" to "MCI",
+        "Tottenham Hotspur" to "TOT",
+        "Leeds United" to "LEE",
+        "Newcastle United" to "NEW",
+        "Brighton & Hove Albion" to "BHA",
+        "AFC Bournemouth" to "BOU",
+        "Aston Villa" to "AVL",
+        "West Ham United" to "WHU",
+        "Crystal Palace" to "CRY",
+        "Everton" to "EVE",
+        "Fulham" to "FUL",
+        "Nottingham Forest" to "NFO",
+        "Wolverhampton Wanderers" to "WOL",
+        "Sunderland" to "SUN",
+        "Brentford" to "BRE",
+        "Burnley" to "BUR"
     )
 
-    // Position overrides — only players whose real position differs from
-    // the default bucket (Defender→CB, Midfielder→CM, Forward→ST).
-    // These give wingers / fullbacks / CDMs / CAMs accurate positions.
+    // Position overrides — only players whose real position differs from the
+    // default category bucket (Defender→CB, Midfielder→CM, Forward→ST).
     private val POSITION_OVERRIDES: Map<String, String> = buildMap {
         // ----- Wingers -----
         put("Bukayo Saka", "RW")
@@ -86,14 +98,12 @@ object PLData {
         put("Shea Lacey", "LW")
         put("Bazoumana Touré", "RW")
         put("Matias Fernandez-Pardo", "LW")
-        put("Alfie Cresswell", "CM") // not a winger — safety
-        put("Malick Yalcouyé", "CM")
-        put("Myles Lewis-Skelly", "LB")
 
         // ----- Fullbacks -----
         put("Ben White", "RB")
         put("Jurriën Timber", "RB")
         put("Riccardo Calafiori", "LB")
+        put("Myles Lewis-Skelly", "LB")
         put("Reece James", "RB")
         put("Malo Gusto", "RB")
         put("Marc Cucurella", "LB")
@@ -160,7 +170,6 @@ object PLData {
         put("Marcus Tavernier", "CM")
         put("Alex Scott", "CM")
         put("Jordan Henderson", "CM")
-        put("Rodrigo De Paul", "CM")
         put("Wataru Endo", "CDM")
 
         // ----- Notable strikers -----
@@ -186,7 +195,6 @@ object PLData {
         put("Evanilson", "ST")
         put("Lukas Nmecha", "ST")
         put("Mathys Tel", "ST")
-        put("Bazoumana Touré", "ST")
         put("Vakhtang Salia", "ST")
         put("Afner Cá", "ST")
         put("Michael Mills", "ST")
@@ -238,14 +246,29 @@ object PLData {
         return Ratings(overall, atk, mid, def)
     }
 
-    private fun loadRoot(): com.badlogic.gdx.utils.JsonValue? {
-        for (name in listOf("PREMIER_LEAGUE.json", "PREMIER LEAGUE.json")) {
-            val f = Gdx.files.internal(name)
-            if (f.exists()) {
+    /**
+     * Searches all asset paths where the JSON might have been uploaded.
+     * Handles both "PREMIER_LEAGUE.json" and "PREMIER LEAGUE.json" (with space),
+     * and looks in assets root, dataset/ (where your CSV files live), and data/.
+     */
+    private fun loadRoot(): JsonValue? {
+        val paths = listOf(
+            "PREMIER_LEAGUE.json",
+            "PREMIER LEAGUE.json",
+            "dataset/PREMIER_LEAGUE.json",
+            "dataset/PREMIER LEAGUE.json",
+            "data/PREMIER_LEAGUE.json",
+            "data/PREMIER LEAGUE.json"
+        )
+        for (p in paths) {
+            val f = try { Gdx.files.internal(p) } catch (e: Exception) { continue }
+            val exists = try { f.exists() } catch (e: Exception) { false }
+            if (exists) {
                 try {
+                    Gdx.app?.log("PLData", "Found JSON at $p")
                     return JsonReader().parse(f)
                 } catch (e: Exception) {
-                    Gdx.app?.log("PLData", "Parse error in $name: ${e.message}")
+                    Gdx.app?.log("PLData", "Parse error in $p: ${e.message}")
                 }
             }
         }
@@ -293,9 +316,10 @@ object PLData {
 
             result.add(
                 Team(
+                    league = "Premier League",
+                    country = "England",
                     name = name,
                     short = shortCode(name),
-                    league = "Premier League",
                     primary = pri,
                     secondary = sec,
                     overall = r.overall,
@@ -312,7 +336,7 @@ object PLData {
         return result
     }
 
-    /** Diagnostic string — useful for debugging on device */
+    /** Diagnostic string — shown in MenuScreen CSV bar and logs */
     fun diagnostic(): String = try {
         val teams = load()
         if (teams.isEmpty()) "PL: not loaded (using synthetic)"
