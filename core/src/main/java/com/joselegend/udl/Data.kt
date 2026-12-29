@@ -15,7 +15,8 @@ import kotlin.random.Random
 
 data class Player(
     val name: String, val position: String, val rating: Int, val number: Int,
-    var form: Int = 0
+    var form: Int = 0,
+    var age: Int = 25
 ) {
     val price: Int get() = rating * 100_000
     val effectiveRating: Int get() = (rating + form).coerceIn(40, 99)
@@ -144,13 +145,59 @@ object MatchSimulator {
         val l = kotlin.math.exp(-lambda.toDouble())
         var k = 0
         var p = 1.0
-        do {
-            k++
-            p *= rng.nextDouble()
-        } while (p > l)
+        do { k++; p *= rng.nextDouble() } while (p > l)
         return (k - 1).coerceIn(0, 7)
     }
 }
+
+enum class TransferWindow(val label: String) {
+    CLOSED("Closed"),
+    SUMMER("Summer Window"),
+    WINTER("Winter Window")
+}
+
+enum class NegotiationStatus(val label: String) {
+    PENDING("Pending"),
+    CLUB_COUNTER("Club Counter-Offer"),
+    CLUB_REJECTED("Club Rejected"),
+    PLAYER_STAGE("Negotiate Contract"),
+    PLAYER_COUNTER("Player Wants More"),
+    PLAYER_REJECTED("Player Rejected"),
+    READY_TO_SIGN("Ready to Sign"),
+    COMPLETED("Completed"),
+    CANCELLED("Cancelled"),
+    WINDOW_CLOSED("Window Closed")
+}
+
+enum class TransferType { PERMANENT, LOAN }
+
+class TransferOffer(
+    val id: Int,
+    val player: Player,
+    val fromTeam: Team,
+    val toTeam: Team,
+    var fee: Int = 0,
+    var wage: Int = 0,
+    var years: Int = 0,
+    var status: NegotiationStatus = NegotiationStatus.PENDING,
+    var counterFee: Int = 0,
+    var demandedWage: Int = 0,
+    var message: String = "",
+    var weekCreated: Int = 0,
+    var type: TransferType = TransferType.PERMANENT,
+    var loanSeasons: Int = 1
+)
+
+class IncomingOffer(
+    val id: Int,
+    val player: Player,
+    val fromTeam: Team,
+    val toTeam: Team,
+    var fee: Int,
+    var status: NegotiationStatus = NegotiationStatus.PENDING,
+    var message: String = "",
+    var weekCreated: Int = 0
+)
 
 class MasterLeagueState(
     var league: LeagueState,
@@ -163,15 +210,43 @@ class MasterLeagueState(
     var currentWeek: Int = 0,
     val competitions: MutableList<TournamentState> = mutableListOf(),
     val transferLog: MutableList<TransferRecord> = mutableListOf(),
-    val topScorers: LinkedHashMap<String, MutableMap<String, Int>> = LinkedHashMap()
+    val topScorers: LinkedHashMap<String, MutableMap<String, Int>> = LinkedHashMap(),
+    var wageBudget: Int = 4_000_000,
+    val activeNegotiations: MutableList<TransferOffer> = mutableListOf(),
+    val contractYears: MutableMap<String, Int> = LinkedHashMap(),
+    val playerWages: MutableMap<String, Int> = LinkedHashMap(),
+    val releaseClauses: MutableMap<String, Int> = LinkedHashMap(),
+    val incomingOffers: MutableList<IncomingOffer> = mutableListOf(),
+    val loanOrigin: MutableMap<String, Team> = LinkedHashMap(),
+    val loanEndSeason: MutableMap<String, Int> = LinkedHashMap()
 ) {
+    private var nextOfferId: Int = 1
+    private var nextIncomingId: Int = 1
+
     init {
         if (allLeagues.isEmpty()) allLeagues[league.name] = league
         if (!allResults.containsKey(league.name)) allResults[league.name] = mutableListOf()
         if (!topScorers.containsKey(league.name)) topScorers[league.name] = LinkedHashMap()
+        initContracts()
+    }
+
+    private fun initContracts() {
+        val rnd = Random(42)
+        for (p in playerTeam.players) {
+            if (!contractYears.containsKey(p.name)) {
+                contractYears[p.name] = 2 + rnd.nextInt(3)
+            }
+        }
     }
 
     val userLeagueName: String get() = league.name
+
+    val currentWindow: TransferWindow
+        get() = when {
+            currentWeek < 6 -> TransferWindow.SUMMER
+            currentWeek in 18..21 -> TransferWindow.WINTER
+            else -> TransferWindow.CLOSED
+        }
 
     fun userFixture(): Pair<Team, Team>? {
         val ls = allLeagues[userLeagueName] ?: return null
@@ -223,6 +298,7 @@ class MasterLeagueState(
         }
         currentWeek++
         generateNews(userResult)
+        maybeGenerateIncomingOffer()
     }
 
     private fun updateStandings(ls: LeagueState, homeIdx: Int, awayIdx: Int, r: MatchResult) {
@@ -251,12 +327,8 @@ class MasterLeagueState(
                 as_ > hs -> "${userResult.awayTeam.name} win at ${userResult.homeTeam.name} ${as_}-${hs}"
                 else -> "${userResult.homeTeam.name} ${hs}-${as_} ${userResult.awayTeam.name} — share the spoils"
             }
-            news.add(
-                NewsItem(
-                    currentWeek, seasonNumber, "result", headline,
-                    "Week $currentWeek • Master League"
-                )
-            )
+            news.add(NewsItem(currentWeek, seasonNumber, "result", headline,
+                "Week $currentWeek • Master League"))
         }
 
         for ((leagueName, ls) in allLeagues) {
@@ -270,13 +342,9 @@ class MasterLeagueState(
                 val leaderName = top.team.name
                 if (lastLeaders[leagueName] != leaderName) {
                     lastLeaders[leagueName] = leaderName
-                    news.add(
-                        NewsItem(
-                            currentWeek, seasonNumber, "title",
-                            "$leaderName top $leagueName with ${top.points} pts",
-                            "League update"
-                        )
-                    )
+                    news.add(NewsItem(currentWeek, seasonNumber, "title",
+                        "$leaderName top $leagueName with ${top.points} pts",
+                        "League update"))
                 }
             }
         }
@@ -284,13 +352,9 @@ class MasterLeagueState(
         for ((leagueName, scorers) in topScorers) {
             val best = scorers.maxByOrNull { it.value } ?: continue
             if (best.value >= 5 && currentWeek % 5 == 0) {
-                news.add(
-                    NewsItem(
-                        currentWeek, seasonNumber, "top",
-                        "${best.key} leads $leagueName with ${best.value} goals",
-                        "Golden Boot race"
-                    )
-                )
+                news.add(NewsItem(currentWeek, seasonNumber, "top",
+                    "${best.key} leads $leagueName with ${best.value} goals",
+                    "Golden Boot race"))
             }
         }
 
@@ -314,53 +378,454 @@ class MasterLeagueState(
 
     fun isSeasonComplete(): Boolean = allLeagues.values.all { it.isComplete() }
 
-    fun buyPlayer(player: Player, fromTeam: Team): Boolean {
-        if (budget < player.price) return false
-        if (fromTeam.name == playerTeam.name) return false
-        if (!fromTeam.players.removeAll { it.name == player.name }) return false
-        budget -= player.price
+    // ============ AI INCOMING OFFERS ============
 
-        var newNum = player.number
-        if (playerTeam.players.any { it.number == newNum }) {
-            newNum = (1..99).firstOrNull { n -> playerTeam.players.none { it.number == n } } ?: 99
+    private fun maybeGenerateIncomingOffer() {
+        if (currentWindow == TransferWindow.CLOSED) return
+        if (currentWeek % 4 != 0) return
+        val rng = Random(currentWeek * 31 + seasonNumber * 17)
+        if (rng.nextFloat() > 0.55f) return
+
+        val candidates = playerTeam.players.filter {
+            it.rating >= 78 &&
+                incomingOffers.none { o -> o.player.name == it.name && o.status == NegotiationStatus.PENDING }
         }
-        val newPlayer = if (newNum != player.number) player.copy(number = newNum) else player
-        playerTeam.players.add(newPlayer)
+        if (candidates.isEmpty()) return
+        val target = candidates[rng.nextInt(candidates.size)]
 
-        transferLog.add(
-            TransferRecord(
-                currentWeek, seasonNumber, player.name,
-                fromTeam.name, playerTeam.name, player.price
-            )
+        val buyers = allLeagues.values.flatMap { it.teams }
+            .filter { it.name != playerTeam.name && it.overall >= target.rating - 8 }
+        if (buyers.isEmpty()) return
+        val buyer = buyers[rng.nextInt(buyers.size)]
+
+        val baseValue = playerValue(target, playerTeam)
+        val mult = 0.85f + rng.nextFloat() * 0.55f
+        val fee = (baseValue * mult).toInt()
+
+        val offer = IncomingOffer(
+            id = nextIncomingId++,
+            player = target,
+            fromTeam = buyer,
+            toTeam = playerTeam,
+            fee = fee,
+            weekCreated = currentWeek
         )
-        news.add(
-            NewsItem(
-                currentWeek, seasonNumber, "transfer",
-                "${playerTeam.name} sign ${player.name} from ${fromTeam.name}",
-                "Fee: €${player.price / 1_000_000}M"
-            )
-        )
+        incomingOffers.add(offer)
+        news.add(NewsItem(currentWeek, seasonNumber, "transfer",
+            "${buyer.name} bid $${"%,d".format(fee)} for ${target.name}",
+            "Incoming transfer offer"))
+    }
+
+    fun acceptIncomingOffer(offer: IncomingOffer): Boolean {
+        if (offer.status != NegotiationStatus.PENDING) return false
+        if (!playerTeam.players.removeAll { it.name == offer.player.name }) return false
+
+        var num = offer.player.number
+        if (offer.fromTeam.players.any { it.number == num }) {
+            num = (1..99).firstOrNull { n -> offer.fromTeam.players.none { it.number == n } } ?: 99
+        }
+        offer.fromTeam.players.add(offer.player.copy(number = num))
+        budget += offer.fee
+        contractYears.remove(offer.player.name)
+        releaseClauses.remove(offer.player.name)
+        playerWages.remove(offer.player.name)
+        transferLog.add(TransferRecord(currentWeek, seasonNumber, offer.player.name,
+            playerTeam.name, offer.fromTeam.name, offer.fee))
+        offer.status = NegotiationStatus.COMPLETED
+        offer.message = "Sold to ${offer.fromTeam.name}"
+        news.add(NewsItem(currentWeek, seasonNumber, "transfer",
+            "${offer.fromTeam.name} sign ${offer.player.name} from ${playerTeam.name}",
+            "Fee: $${"%,d".format(offer.fee)}"))
         return true
     }
 
-    fun sellPlayer(player: Player): Int {
-        if (!playerTeam.players.removeAll { it.name == player.name }) return 0
-        val fee = (player.price * 0.7f).toInt()
-        budget += fee
-        transferLog.add(
-            TransferRecord(
-                currentWeek, seasonNumber, player.name,
-                playerTeam.name, "Free", fee
-            )
+    fun rejectIncomingOffer(offer: IncomingOffer) {
+        if (offer.status != NegotiationStatus.PENDING) return
+        offer.status = NegotiationStatus.CLUB_REJECTED
+        offer.message = "Rejected"
+    }
+
+    fun pendingIncomingOffers(): List<IncomingOffer> =
+        incomingOffers.filter { it.status == NegotiationStatus.PENDING }
+
+    // ============ CONTRACT RENEWAL ============
+
+    fun renewContract(player: Player, years: Int, wage: Int): Boolean {
+        if (!playerTeam.players.any { it.name == player.name }) return false
+        if (years !in 1..6) return false
+        val demanded = playerDemandedWage(player, playerTeam, playerTeam)
+        if (wage < demanded) return false
+
+        val currentWage = playerWage(player)
+        val newBill = weeklyWageBill() - currentWage + wage
+        if (newBill > wageBudget) return false
+
+        contractYears[player.name] = years
+        playerWages[player.name] = wage
+        news.add(NewsItem(currentWeek, seasonNumber, "transfer",
+            "${player.name} renews with ${playerTeam.name}",
+            "$years year(s) · $${"%,d".format(wage)}/wk"))
+        return true
+    }
+
+    fun expiringContracts(): List<Player> =
+        playerTeam.players.filter { (contractYears[it.name] ?: 99) <= 1 }
+
+    // ============ TRANSFER NEGOTIATION ============
+
+    fun playerWage(player: Player): Int = playerWages[player.name] ?: (player.rating * 1000)
+
+    fun weeklyWageBill(): Int = playerTeam.players.sumOf { playerWage(it) }
+
+    fun wageBudgetRemaining(): Int = wageBudget - weeklyWageBill()
+
+    fun playerValue(player: Player, team: Team): Int {
+        val base = player.price
+        val top11 = team.players.sortedByDescending { it.rating }.take(11)
+        val idx = top11.indexOfFirst { it.name == player.name }
+        val mult = when {
+            idx in 0..2 -> 1.5f
+            idx in 3..6 -> 1.25f
+            idx in 7..10 -> 1.1f
+            else -> 0.9f
+        }
+        return (base * mult).toInt()
+    }
+
+    fun ageAskingMod(player: Player): Float = when {
+        player.age <= 20 -> 1.2f
+        player.age <= 27 -> 1.0f
+        player.age <= 30 -> 0.9f
+        player.age <= 33 -> 0.7f
+        else -> 0.5f
+    }
+
+    fun ageWageMod(player: Player): Float = when {
+        player.age <= 20 -> 0.85f
+        player.age <= 27 -> 1.0f
+        player.age <= 31 -> 1.1f
+        player.age <= 34 -> 1.2f
+        else -> 1.3f
+    }
+
+    fun formMod(player: Player, factor: Float): Float =
+        1f + (player.form * factor)
+
+    fun playerAskingPrice(player: Player, team: Team): Int {
+        val base = playerValue(player, team)
+        val ask = 1.35f * ageAskingMod(player) * formMod(player, 0.05f)
+        return (base * ask).toInt()
+    }
+
+    fun playerReservePrice(player: Player, team: Team): Int =
+        playerValue(player, team)
+
+    fun releaseClauseFor(player: Player, team: Team): Int {
+        releaseClauses[player.name]?.let { return it }
+        val rnd = Random(player.name.hashCode())
+        val base = playerValue(player, team)
+        val mult = 2.5f + rnd.nextFloat() * 1.5f
+        val clause = (base * mult).toInt()
+        releaseClauses[player.name] = clause
+        return clause
+    }
+
+    fun playerDemandedWage(player: Player, toTeam: Team, fromTeam: Team): Int {
+        val base = playerWage(player)
+        val repDiff = toTeam.overall - fromTeam.overall
+        val repMult = when {
+            repDiff >= 10 -> 1.05f
+            repDiff >= 0 -> 1.15f
+            repDiff >= -10 -> 1.4f
+            else -> 1.7f
+        }
+        return (base * repMult * ageWageMod(player) * formMod(player, 0.03f)).toInt()
+    }
+
+    fun startNegotiation(player: Player, fromTeam: Team, type: TransferType = TransferType.PERMANENT): TransferOffer? {
+        if (currentWindow == TransferWindow.CLOSED) return null
+        if (fromTeam.name == playerTeam.name) return null
+
+        activeNegotiations.firstOrNull {
+            it.player.name == player.name &&
+                it.type == type &&
+                it.status !in setOf(
+                    NegotiationStatus.COMPLETED,
+                    NegotiationStatus.CANCELLED,
+                    NegotiationStatus.CLUB_REJECTED,
+                    NegotiationStatus.PLAYER_REJECTED
+                )
+        }?.let { return it }
+
+        val offer = TransferOffer(
+            id = nextOfferId++,
+            player = player,
+            fromTeam = fromTeam,
+            toTeam = playerTeam,
+            fee = 0,
+            status = NegotiationStatus.PENDING,
+            weekCreated = currentWeek,
+            type = type,
+            loanSeasons = 1
         )
-        news.add(
-            NewsItem(
-                currentWeek, seasonNumber, "transfer",
-                "${playerTeam.name} sell ${player.name}",
-                "Fee: €${fee / 1_000_000}M"
+        activeNegotiations.add(offer)
+        return offer
+    }
+
+    fun placeBid(offer: TransferOffer, fee: Int): TransferOffer {
+        if (currentWindow == TransferWindow.CLOSED) {
+            offer.status = NegotiationStatus.WINDOW_CLOSED
+            offer.message = "Transfer window is closed"
+            return offer
+        }
+        if (offer.type == TransferType.LOAN) {
+            return placeLoanRequest(offer)
+        }
+        offer.fee = fee
+        val clause = releaseClauseFor(offer.player, offer.fromTeam)
+        if (fee >= clause) {
+            offer.status = NegotiationStatus.PLAYER_STAGE
+            offer.demandedWage = playerDemandedWage(offer.player, offer.toTeam, offer.fromTeam)
+            offer.message = "Release clause triggered! Negotiate with player."
+            return offer
+        }
+
+        val asking = playerAskingPrice(offer.player, offer.fromTeam)
+        val reserve = playerReservePrice(offer.player, offer.fromTeam)
+        when {
+            fee >= reserve -> {
+                offer.status = NegotiationStatus.PLAYER_STAGE
+                offer.demandedWage = playerDemandedWage(offer.player, offer.toTeam, offer.fromTeam)
+                offer.message = "Club accepted! Negotiate contract with player."
+            }
+            fee >= (reserve * 0.7f).toInt() -> {
+                val counter = ((asking + reserve) / 2).coerceAtMost(asking)
+                offer.status = NegotiationStatus.CLUB_COUNTER
+                offer.counterFee = counter
+                offer.message = "Club wants $${"%,d".format(counter)}"
+            }
+            else -> {
+                offer.status = NegotiationStatus.CLUB_REJECTED
+                offer.message = "Bid too low. Club rejected."
+            }
+        }
+        return offer
+    }
+
+    fun placeLoanRequest(offer: TransferOffer): TransferOffer {
+        if (currentWindow == TransferWindow.CLOSED) {
+            offer.status = NegotiationStatus.WINDOW_CLOSED
+            offer.message = "Transfer window is closed"
+            return offer
+        }
+        val top11 = offer.fromTeam.players.sortedByDescending { it.rating }.take(11)
+        val inTop11 = top11.any { it.name == offer.player.name }
+        if (inTop11 && offer.player.rating >= 80) {
+            offer.status = NegotiationStatus.CLUB_REJECTED
+            offer.message = "${offer.fromTeam.name} refuses to loan key player"
+            return offer
+        }
+        offer.fee = 0
+        offer.status = NegotiationStatus.PLAYER_STAGE
+        offer.demandedWage = playerDemandedWage(offer.player, offer.toTeam, offer.fromTeam)
+        offer.message = "Loan agreed! Negotiate player wages."
+        return offer
+    }
+
+    fun acceptCounter(offer: TransferOffer): TransferOffer {
+        if (offer.status != NegotiationStatus.CLUB_COUNTER) return offer
+        return placeBid(offer, offer.counterFee)
+    }
+
+    fun placeContractOffer(offer: TransferOffer, wage: Int, years: Int): TransferOffer {
+        if (offer.status != NegotiationStatus.PLAYER_STAGE &&
+            offer.status != NegotiationStatus.PLAYER_COUNTER &&
+            offer.status != NegotiationStatus.PLAYER_REJECTED) return offer
+        offer.wage = wage
+        offer.years = years
+        val demanded = playerDemandedWage(offer.player, offer.toTeam, offer.fromTeam)
+        offer.demandedWage = demanded.coerceAtLeast(offer.demandedWage)
+        when {
+            years < 1 || years > 6 -> {
+                offer.status = NegotiationStatus.PLAYER_COUNTER
+                offer.message = "Contract must be 1-6 years"
+            }
+            wage < (demanded * 0.85f).toInt() -> {
+                offer.status = NegotiationStatus.PLAYER_REJECTED
+                offer.message = "Player insulted. Demands $${"%,d".format(demanded)}/wk."
+            }
+            wage < demanded -> {
+                offer.status = NegotiationStatus.PLAYER_COUNTER
+                offer.demandedWage = (demanded * 1.1f).toInt()
+                offer.message = "Player wants $${"%,d".format(offer.demandedWage)}/wk"
+            }
+            else -> {
+                offer.status = NegotiationStatus.READY_TO_SIGN
+                offer.message = "Contract agreed! Finalize the transfer."
+            }
+        }
+        return offer
+    }
+
+    fun finalizeTransfer(offer: TransferOffer): Boolean {
+        if (offer.status != NegotiationStatus.READY_TO_SIGN) return false
+
+        if (offer.type == TransferType.PERMANENT && budget < offer.fee) {
+            offer.status = NegotiationStatus.CANCELLED
+            offer.message = "Insufficient transfer budget"
+            return false
+        }
+
+        val currentWage = if (offer.type == TransferType.LOAN) 0 else playerWage(offer.player)
+        val newWageBill = weeklyWageBill() - (if (playerTeam.players.any { it.name == offer.player.name }) currentWage else 0) + offer.wage
+        if (newWageBill > wageBudget) {
+            offer.status = NegotiationStatus.CANCELLED
+            offer.message = "Wage budget exceeded ($${"%,d".format(newWageBill)} / $${"%,d".format(wageBudget)})"
+            return false
+        }
+        if (!offer.fromTeam.players.removeAll { it.name == offer.player.name }) {
+            offer.status = NegotiationStatus.CANCELLED
+            offer.message = "Player no longer available"
+            return false
+        }
+
+        if (offer.type == TransferType.PERMANENT) {
+            budget -= offer.fee
+            contractYears[offer.player.name] = offer.years
+        } else {
+            loanOrigin[offer.player.name] = offer.fromTeam
+            loanEndSeason[offer.player.name] = seasonNumber + offer.loanSeasons
+            contractYears[offer.player.name] = offer.loanSeasons
+        }
+        playerWages[offer.player.name] = offer.wage
+
+        var num = offer.player.number
+        if (playerTeam.players.any { it.number == num }) {
+            num = (1..99).firstOrNull { n -> playerTeam.players.none { it.number == n } } ?: 99
+        }
+        playerTeam.players.add(offer.player.copy(number = num))
+
+        transferLog.add(TransferRecord(currentWeek, seasonNumber, offer.player.name,
+            offer.fromTeam.name, playerTeam.name, offer.fee))
+
+        val desc = if (offer.type == TransferType.LOAN) "loan" else "sign"
+        val detail = if (offer.type == TransferType.LOAN) {
+            "Loan for ${offer.loanSeasons} season(s) · $${"%,d".format(offer.wage)}/wk"
+        } else {
+            "Fee: $${"%,d".format(offer.fee)} · ${offer.years}yr · $${"%,d".format(offer.wage)}/wk"
+        }
+        news.add(NewsItem(currentWeek, seasonNumber, "transfer",
+            "${playerTeam.name} $desc ${offer.player.name} from ${offer.fromTeam.name}",
+            detail))
+
+        offer.status = NegotiationStatus.COMPLETED
+        offer.message = "Transfer completed!"
+        return true
+    }
+
+    fun cancelOffer(offer: TransferOffer) {
+        offer.status = NegotiationStatus.CANCELLED
+        offer.message = "Cancelled"
+    }
+
+    fun activeOffers(): List<TransferOffer> =
+        activeNegotiations.filter {
+            it.status !in setOf(
+                NegotiationStatus.COMPLETED,
+                NegotiationStatus.CANCELLED
             )
+        }
+
+    fun completedOffers(): List<TransferOffer> =
+        activeNegotiations.filter { it.status == NegotiationStatus.COMPLETED }
+
+    // ============ SEASON ROLLOVER ============
+
+    fun processSeasonRollover() {
+        val expiring = mutableListOf<String>()
+        for ((name, years) in contractYears.toList()) {
+            if (years <= 1 && playerTeam.players.any { it.name == name }) {
+                news.add(NewsItem(currentWeek, seasonNumber, "transfer",
+                    "$name's contract expires",
+                    "Renew now or leave on a free transfer"))
+            }
+            val newYears = years - 1
+            if (newYears <= 0) expiring.add(name)
+            else contractYears[name] = newYears
+        }
+
+        val loanReturns = mutableListOf<String>()
+        for ((name, endSeason) in loanEndSeason.toList()) {
+            if (seasonNumber >= endSeason) loanReturns.add(name)
+        }
+        for (name in loanReturns) {
+            val origin = loanOrigin[name] ?: continue
+            val player = playerTeam.players.firstOrNull { it.name == name } ?: continue
+            playerTeam.players.removeAll { it.name == name }
+            var num = player.number
+            if (origin.players.any { it.number == num }) {
+                num = (1..99).firstOrNull { n -> origin.players.none { it.number == n } } ?: 99
+            }
+            origin.players.add(player.copy(number = num))
+            loanOrigin.remove(name)
+            loanEndSeason.remove(name)
+            contractYears.remove(name)
+            playerWages.remove(name)
+            news.add(NewsItem(currentWeek, seasonNumber, "transfer",
+                "$name returns to ${origin.name} after loan",
+                "Loan expired"))
+        }
+
+        for (name in expiring) {
+            if (playerTeam.players.any { it.name == name }) {
+                playerTeam.players.removeAll { it.name == name }
+                playerWages.remove(name)
+                releaseClauses.remove(name)
+                transferLog.add(TransferRecord(currentWeek, seasonNumber, name,
+                    playerTeam.name, "Free", 0))
+                news.add(NewsItem(currentWeek, seasonNumber, "transfer",
+                    "$name leaves ${playerTeam.name} on a free transfer",
+                    "Contract expired"))
+            }
+            contractYears.remove(name)
+        }
+    }
+
+    fun rolloverSeason(): MasterLeagueState? {
+        val newAllLeagues = LinkedHashMap<String, LeagueState>()
+        for ((leagueName, ls) in allLeagues) {
+            val teams = ls.teams
+            val playerIdx = if (leagueName == userLeagueName) ls.playerTeamIdx else -1
+            newAllLeagues[leagueName] = Db.generateDoubleLeague(leagueName, teams, playerIdx)
+        }
+        val newUserLeague = newAllLeagues[userLeagueName] ?: return null
+        val newPlayerTeam = if (newUserLeague.playerTeamIdx >= 0)
+            newUserLeague.teams[newUserLeague.playerTeamIdx] else playerTeam
+
+        val newWorld = MasterLeagueState(
+            league = newUserLeague,
+            budget = budget,
+            playerTeam = newPlayerTeam,
+            seasonNumber = seasonNumber + 1,
+            allLeagues = newAllLeagues,
+            allResults = LinkedHashMap(),
+            news = mutableListOf(),
+            currentWeek = 0,
+            competitions = mutableListOf(),
+            transferLog = transferLog.toMutableList(),
+            topScorers = LinkedHashMap(),
+            wageBudget = wageBudget,
+            activeNegotiations = mutableListOf(),
+            contractYears = contractYears.toMutableMap(),
+            playerWages = playerWages.toMutableMap(),
+            releaseClauses = releaseClauses.toMutableMap(),
+            incomingOffers = mutableListOf(),
+            loanOrigin = loanOrigin.toMutableMap(),
+            loanEndSeason = loanEndSeason.toMutableMap()
         )
-        return fee
+        newWorld.news.addAll(news.takeLast(80))
+        newWorld.processSeasonRollover()
+        return newWorld
     }
 }
 
@@ -630,9 +1095,7 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         }
 
         appendAllCountries(builtIn)
-
         applyJsonData(builtIn)
-
         builtIn
     }
 
@@ -808,109 +1271,52 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
     }
 
     private val TM_LEAGUES = mapOf(
-        "GB1" to "Premier League",
-        "ES1" to "La Liga",
-        "L1" to "Bundesliga",
-        "IT1" to "Serie A",
-        "FR1" to "Ligue 1"
+        "GB1" to "Premier League", "ES1" to "La Liga", "L1" to "Bundesliga",
+        "IT1" to "Serie A", "FR1" to "Ligue 1"
     )
 
     private val TM_ALIASES = mapOf(
-        "Arsenal FC" to "Arsenal",
-        "Liverpool FC" to "Liverpool",
-        "Chelsea FC" to "Chelsea",
-        "Everton FC" to "Everton",
-        "Brentford FC" to "Brentford",
-        "Fulham FC" to "Fulham",
-        "Burnley FC" to "Burnley",
-        "Sunderland AFC" to "Sunderland",
-        "AFC Bournemouth" to "Bournemouth",
-        "Brighton & Hove Albion" to "Brighton",
-        "Wolverhampton Wanderers" to "Wolverhampton",
-        "Real Madrid CF" to "Real Madrid",
-        "FC Barcelona" to "Barcelona",
-        "Club Atlético de Madrid" to "Atletico Madrid",
-        "Sevilla FC" to "Sevilla",
-        "Real Sociedad de Fútbol" to "Real Sociedad",
-        "Villarreal CF" to "Villarreal",
-        "Valencia CF" to "Valencia",
-        "Athletic Club Bilbao" to "Athletic Bilbao",
-        "Athletic Club" to "Athletic Bilbao",
-        "Real Betis Balompié" to "Real Betis",
-        "Girona FC" to "Girona",
-        "CA Osasuna" to "Osasuna",
-        "RC Celta de Vigo" to "Celta Vigo",
-        "RC Celta" to "Celta Vigo",
-        "RCD Mallorca" to "Mallorca",
-        "Getafe CF" to "Getafe",
-        "Deportivo Alavés" to "Alaves",
-        "RCD Espanyol Barcelona" to "Espanyol",
-        "Elche CF" to "Elche",
-        "Levante UD" to "Levante",
-        "FC Bayern München" to "Bayern Munich",
-        "Bayer 04 Leverkusen" to "Bayer Leverkusen",
-        "VfL Wolfsburg" to "Wolfsburg",
-        "SC Freiburg" to "Freiburg",
-        "1.FC Union Berlin" to "Union Berlin",
-        "1.FSV Mainz 05" to "Mainz",
-        "TSG 1899 Hoffenheim" to "Hoffenheim",
-        "SV Werder Bremen" to "Werder Bremen",
-        "VfB Stuttgart" to "Stuttgart",
-        "Borussia Mönchengladbach" to "Borussia M'gladbach",
-        "FC Augsburg" to "Augsburg",
-        "1.FC Köln" to "Koln",
-        "Hamburger SV" to "Hamburg",
-        "1.FC Heidenheim 1846" to "Heidenheim",
-        "FC St. Pauli" to "St. Pauli",
-        "FC Internazionale Milano" to "Inter",
-        "Inter Milan" to "Inter",
-        "Juventus FC" to "Juventus",
-        "SSC Napoli" to "Napoli",
-        "AS Roma" to "Roma",
-        "SS Lazio" to "Lazio",
-        "Atalanta BC" to "Atalanta",
-        "ACF Fiorentina" to "Fiorentina",
-        "Bologna FC 1909" to "Bologna",
-        "Torino FC" to "Torino",
-        "Udinese Calcio" to "Udinese",
-        "Genoa CFC" to "Genoa",
-        "Como 1907" to "Como",
-        "Cagliari Calcio" to "Cagliari",
-        "Hellas Verona" to "Hellas Verona",
-        "US Lecce" to "Lecce",
-        "Parma Calcio 1913" to "Parma",
-        "US Sassuolo" to "Sassuolo",
-        "Pisa SC" to "Pisa",
-        "US Cremonese" to "Cremonese",
-        "AS Monaco" to "Monaco",
-        "Olympique de Marseille" to "Marseille",
-        "Olympique Marseille" to "Marseille",
-        "Olympique Lyonnais" to "Lyon",
-        "LOSC Lille" to "Lille",
-        "OGC Nice" to "Nice",
-        "Stade Rennais FC 1901" to "Rennes",
-        "Stade Rennais FC" to "Rennes",
-        "RC Strasbourg Alsace" to "Strasbourg",
-        "FC Nantes" to "Nantes",
-        "Toulouse FC" to "Toulouse",
-        "Stade Brestois 29" to "Brest",
-        "AJ Auxerre" to "Auxerre",
-        "Angers SCO" to "Angers",
-        "Le Havre AC" to "Le Havre",
-        "FC Lorient" to "Lorient",
-        "FC Metz" to "Metz"
+        "Arsenal FC" to "Arsenal", "Liverpool FC" to "Liverpool", "Chelsea FC" to "Chelsea",
+        "Everton FC" to "Everton", "Brentford FC" to "Brentford", "Fulham FC" to "Fulham",
+        "Burnley FC" to "Burnley", "Sunderland AFC" to "Sunderland", "AFC Bournemouth" to "Bournemouth",
+        "Brighton & Hove Albion" to "Brighton", "Wolverhampton Wanderers" to "Wolverhampton",
+        "Real Madrid CF" to "Real Madrid", "FC Barcelona" to "Barcelona",
+        "Club Atlético de Madrid" to "Atletico Madrid", "Sevilla FC" to "Sevilla",
+        "Real Sociedad de Fútbol" to "Real Sociedad", "Villarreal CF" to "Villarreal",
+        "Valencia CF" to "Valencia", "Athletic Club Bilbao" to "Athletic Bilbao",
+        "Athletic Club" to "Athletic Bilbao", "Real Betis Balompié" to "Real Betis",
+        "Girona FC" to "Girona", "CA Osasuna" to "Osasuna", "RC Celta de Vigo" to "Celta Vigo",
+        "RC Celta" to "Celta Vigo", "RCD Mallorca" to "Mallorca", "Getafe CF" to "Getafe",
+        "Deportivo Alavés" to "Alaves", "RCD Espanyol Barcelona" to "Espanyol",
+        "Elche CF" to "Elche", "Levante UD" to "Levante",
+        "FC Bayern München" to "Bayern Munich", "Bayer 04 Leverkusen" to "Bayer Leverkusen",
+        "VfL Wolfsburg" to "Wolfsburg", "SC Freiburg" to "Freiburg",
+        "1.FC Union Berlin" to "Union Berlin", "1.FSV Mainz 05" to "Mainz",
+        "TSG 1899 Hoffenheim" to "Hoffenheim", "SV Werder Bremen" to "Werder Bremen",
+        "VfB Stuttgart" to "Stuttgart", "Borussia Mönchengladbach" to "Borussia M'gladbach",
+        "FC Augsburg" to "Augsburg", "1.FC Köln" to "Koln", "Hamburger SV" to "Hamburg",
+        "1.FC Heidenheim 1846" to "Heidenheim", "FC St. Pauli" to "St. Pauli",
+        "FC Internazionale Milano" to "Inter", "Inter Milan" to "Inter",
+        "Juventus FC" to "Juventus", "SSC Napoli" to "Napoli", "AS Roma" to "Roma",
+        "SS Lazio" to "Lazio", "Atalanta BC" to "Atalanta", "ACF Fiorentina" to "Fiorentina",
+        "Bologna FC 1909" to "Bologna", "Torino FC" to "Torino", "Udinese Calcio" to "Udinese",
+        "Genoa CFC" to "Genoa", "Como 1907" to "Como", "Cagliari Calcio" to "Cagliari",
+        "Hellas Verona" to "Hellas Verona", "US Lecce" to "Lecce", "Parma Calcio 1913" to "Parma",
+        "US Sassuolo" to "Sassuolo", "Pisa SC" to "Pisa", "US Cremonese" to "Cremonese",
+        "AS Monaco" to "Monaco", "Olympique de Marseille" to "Marseille", "Olympique Marseille" to "Marseille",
+        "Olympique Lyonnais" to "Lyon", "LOSC Lille" to "Lille", "OGC Nice" to "Nice",
+        "Stade Rennais FC 1901" to "Rennes", "Stade Rennais FC" to "Rennes",
+        "RC Strasbourg Alsace" to "Strasbourg", "FC Nantes" to "Nantes",
+        "Toulouse FC" to "Toulouse", "Stade Brestois 29" to "Brest",
+        "AJ Auxerre" to "Auxerre", "Angers SCO" to "Angers", "Le Havre AC" to "Le Havre",
+        "FC Lorient" to "Lorient", "FC Metz" to "Metz"
     )
 
     private val COUNTRY_ALIASES = mapOf(
-        "United States" to "USA",
-        "Korea, South" to "South Korea",
-        "South Korea" to "South Korea",
-        "Türkiye" to "Turkey",
-        "Turkey" to "Turkey",
-        "Cote d'Ivoire" to "Ivory Coast",
-        "Côte d'Ivoire" to "Ivory Coast",
-        "Congo, DR" to "DR Congo",
-        "DR Congo" to "DR Congo"
+        "United States" to "USA", "Korea, South" to "South Korea", "South Korea" to "South Korea",
+        "Türkiye" to "Turkey", "Turkey" to "Turkey",
+        "Cote d'Ivoire" to "Ivory Coast", "Côte d'Ivoire" to "Ivory Coast",
+        "Congo, DR" to "DR Congo", "DR Congo" to "DR Congo"
     )
 
     private fun normalizeCountry(c: String?): String {
@@ -978,9 +1384,7 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
 
     private fun extractFields(line: String, maxCol: Int): Array<String?> {
         val out = Array<String?>(maxCol + 1) { null }
-        var i = 0
-        var col = 0
-        val n = line.length
+        var i = 0; var col = 0; val n = line.length
         while (i <= n && col <= maxCol) {
             if (i < n && line[i] == '"') {
                 i++
@@ -1006,9 +1410,7 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         val raw = reader.readLine() ?: return emptyMap()
         val line = raw.removePrefix("\uFEFF")
         val map = HashMap<String, Int>()
-        var i = 0
-        var col = 0
-        val n = line.length
+        var i = 0; var col = 0; val n = line.length
         while (i <= n) {
             val start = i
             if (i < n && line[i] == '"') {
@@ -1140,14 +1542,14 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 val list = clubPlayers[clubId] ?: continue
                 if (list.size < 11) continue
                 val picked = pickBalanced(list, 24)
-                val numbered = picked.mapIndexed { idx, p -> Player(p.name, p.position, p.rating, idx + 1, p.form) }.toMutableList()
+                val numbered = picked.mapIndexed { idx, p -> Player(p.name, p.position, p.rating, idx + 1, p.form, p.age) }.toMutableList()
                 result.add(team.copy(players = numbered))
             }
             for (nat in builtInSnapshot.filter { it.league == "National" }) {
                 val list = nationPlayers[nat.country] ?: continue
                 if (list.size < 11) continue
                 val picked = pickBalanced(list, 23)
-                val numbered = picked.mapIndexed { idx, p -> Player(p.name, p.position, p.rating, idx + 1, p.form) }.toMutableList()
+                val numbered = picked.mapIndexed { idx, p -> Player(p.name, p.position, p.rating, idx + 1, p.form, p.age) }.toMutableList()
                 result.add(nat.copy(players = numbered))
             }
             datasetStatus = "OK teams=${result.size} players=$totalPlayers | $log"
@@ -1187,7 +1589,8 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                         val rating = if (p.has("rating")) p.getInt("rating") else overall
                         val number = if (p.has("number")) p.getInt("number") else autoNumber
                         val form = if (p.has("form")) p.getInt("form") else 0
-                        parsedPlayers.add(Player(pname, pos, rating, number, form))
+                        val age = if (p.has("age")) p.getInt("age") else 25
+                        parsedPlayers.add(Player(pname, pos, rating, number, form, age))
                         autoNumber++
                     }
                 }
@@ -1277,7 +1680,8 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         return squadPositions.mapIndexed { i, pos ->
             val nm = "${firstNames[rnd.nextInt(firstNames.size)]} ${pool[rnd.nextInt(pool.size)]}"
             val rating = (team.overall + rnd.nextInt(-5, 6)).coerceIn(55, 95)
-            Player(nm, pos, rating, i + 1)
+            val age = 18 + rnd.nextInt(19)
+            Player(nm, pos, rating, i + 1, 0, age)
         }.toMutableList()
     }
 
@@ -1333,8 +1737,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         return LeagueState(name, teams, standings, fixtures, 0, playerTeamIdx)
     }
 
-    // ============ NEW: Double round-robin + Master World ============
-
     fun generateDoubleLeague(name: String, teams: List<Team>, playerTeamIdx: Int): LeagueState {
         val single = generateLeague(name, teams, playerTeamIdx)
         val doubleFixtures = mutableListOf<List<Pair<Int, Int>>>()
@@ -1376,7 +1778,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         )
     }
 
-    /** Placeholder — resets status string only; full data reload requires app restart. */
     fun reload() {
         datasetStatus = "not loaded"
     }
@@ -1400,9 +1801,9 @@ var UdlGame.masterWorld: MasterLeagueState?
 
 object SquadExtras {
     private const val STARTER_COUNT = 11
-    private val defence  = setOf("CB", "RB", "LB", "LWB", "RWB")
+    private val defence = setOf("CB", "RB", "LB", "LWB", "RWB")
     private val midfield = setOf("CDM", "CM", "CAM", "LM", "RM")
-    private val attack   = setOf("LW", "RW", "ST", "CF")
+    private val attack = setOf("LW", "RW", "ST", "CF")
 
     fun starters(team: Team, playerSquad: MutableList<Int>?): List<Player> {
         val all = team.players
@@ -1413,7 +1814,7 @@ object SquadExtras {
             val remaining = all.filter { p -> picked.none { it.number == p.number } }
             return (picked + remaining).take(STARTER_COUNT)
         }
-        val gks  = all.filter { it.position == "GK" }.sortedByDescending { it.rating }
+        val gks = all.filter { it.position == "GK" }.sortedByDescending { it.rating }
         val defs = all.filter { it.position in defence }.sortedByDescending { it.rating }
         val mids = all.filter { it.position in midfield }.sortedByDescending { it.rating }
         val fwds = all.filter { it.position in attack }.sortedByDescending { it.rating }
