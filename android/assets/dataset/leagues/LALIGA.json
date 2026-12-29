@@ -1,0 +1,422 @@
+{
+  "type": "league",
+  "league": "La Liga",
+  "country": "Spain",
+  "season": "2026/27",
+  "teams": [
+    {
+      "team": "Real Madrid",
+      "manager": "José Mourinho",
+      "stadium": "Santiago Bernabéu",
+      "players": [
+        {"name": "Thibaut Courtois", "position": "GK", "rating": 90, "shirt_number": 1},
+        {"name": "Andriy Lunin", "position": "GK", "rating": 82, "shirt_number": 13},
+        {"name": "Dean Huijsen", "position": "CB", "rating": 83, "shirt_number": 4},
+        {"name": "Éder Militão", "position": "CB", "rating": 84, "shirt_number": 3},
+        {"name": "Antonio Rüdiger", "position": "CB", "rating": 86, "shirt_number": 22},
+        {"name": "Raúl Asencio", "position": "CB", "rating": 78, "shirt_number": 2},
+        {"name": "Trent Alexander-Arnold", "position": "RB", "rating": 87, "shirt_number": 12},
+        {"name": "Denzel Dumfries", "position": "RB", "rating": 82, "shirt_number": 24},
+        {"name": "Marc Cucurella", "position": "LB", "rating": 84, "shirt_number": 17},
+        {"name": "Álvaro Carreras", "position": "LB", "rating": 81, "shirt_number": 18},
+        {"name": "Ferland Mendy", "position": "LB", "rating": 81, "shirt_number": 23},
+        {"name": "Ibrahima Konaté", "position": "CB", "rating": 85, "shirt_number": 16},
+        {"name": "Aurélien Tchouaméni", "position": "CDM", "rating": 86, "shirt_number": 14},
+        {"name": "Eduardo Camavinga", "position": "CM", "rating": 85, "shirt_number": 6},
+        {"name": "Federico Valverde", "position": "CM", "rating": 87, "shirt_number": 8},
+        {"name": "Jude Bellingham", "position": "CAM", "rating": 90, "shirt_number": 5},
+        {"name": "Arda Güler", "position": "CAM", "rating": 83, "shirt_number": 15},
+        {"name": "Bernardo Silva", "position": "CAM", "rating": 87, "shirt_number": 20},
+        {"name": "Vinicius Junior", "position": "LW", "rating": 92, "shirt_number": 7},
+        {"name": "Rodrygo", "position": "RW", "rating": 87, "shirt_number": 11},
+        {"name": "Kylian Mbappé", "position": "ST", "rating": 93, "shirt_number": 10},
+        {"name": "Carlos Espí", "position": "ST", "rating": 76, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "FC Barcelona",
+      "manager": "Hansi Flick",
+      "stadium": "Spotify Camp Nou",
+      "players": [
+        {"name": "Joan García", "position": "GK", "rating": 83, "shirt_number": 1},
+        {"name": "Wojciech Szczęsny", "position": "GK", "rating": 80, "shirt_number": 13},
+        {"name": "Pau Cubarsí", "position": "CB", "rating": 84, "shirt_number": 5},
+        {"name": "Ronald Araújo", "position": "CB", "rating": 84, "shirt_number": 4},
+        {"name": "Andreas Christensen", "position": "CB", "rating": 80, "shirt_number": 15},
+        {"name": "João Cancelo", "position": "RB", "rating": 82, "shirt_number": 2},
+        {"name": "Jules Koundé", "position": "RB", "rating": 85, "shirt_number": 23},
+        {"name": "Alejandro Balde", "position": "LB", "rating": 83, "shirt_number": 3},
+        {"name": "Frenkie de Jong", "position": "CM", "rating": 86, "shirt_number": 21},
+        {"name": "Pedri", "position": "CM", "rating": 89, "shirt_number": 8},
+        {"name": "Gavi", "position": "CM", "rating": 83, "shirt_number": 6},
+        {"name": "Rodri", "position": "CDM", "rating": 91, "shirt_number": 16},
+        {"name": "Fermín López", "position": "CAM", "rating": 82, "shirt_number": 7},
+        {"name": "Dani Olmo", "position": "CAM", "rating": 85, "shirt_number": 20},
+        {"name": "Lamine Yamal", "position": "RW", "rating": 89, "shirt_number": 10},
+        {"name": "Raphinha", "position": "LW", "rating": 86, "shirt_number": 11},
+        {"name": "Karim Adeyemi", "position": "LW", "rating": 80, "shirt_number": 14},
+        {"name": "Anthony Gordon", "position": "LW", "rating": 82, "shirt_number": 17},
+        {"name": "Gabriel Jesus", "position": "ST", "rating": 82, "shirt_number": 9},
+        {"name": "Roony Bardghji", "position": "RW", "rating": 76, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "Atlético Madrid",
+      "manager": "Diego Simeone",
+      "stadium": "Riyadh Air Metropolitano",
+      "players": [
+        {"name": "Jan Oblak", "position": "GK", "rating": 87, "shirt_number": 13},
+        {"name": "Juan Musso", "position": "GK", "rating": 78, "shirt_number": 1},
+        {"name": "Robin Le Normand", "position": "CB", "rating": 82, "shirt_number": 24},
+        {"name": "Cristian Romero", "position": "CB", "rating": 85, "shirt_number": 18},
+        {"name": "David Hancko", "position": "CB", "rating": 83, "shirt_number": 17},
+        {"name": "José María Giménez", "position": "CB", "rating": 82, "shirt_number": 2},
+        {"name": "Nahuel Molina", "position": "RB", "rating": 80, "shirt_number": 16},
+        {"name": "Marc Pubill", "position": "RB", "rating": 76, "shirt_number": 18},
+        {"name": "Alejandro Grimaldo", "position": "LB", "rating": 84, "shirt_number": 21},
+        {"name": "Clément Lenglet", "position": "CB", "rating": 76, "shirt_number": 15},
+        {"name": "Pablo Barrios", "position": "CM", "rating": 81, "shirt_number": 8},
+        {"name": "Rodrigo Mendoza", "position": "CM", "rating": 77, "shirt_number": 30},
+        {"name": "Obed Vargas", "position": "CM", "rating": 78, "shirt_number": 14},
+        {"name": "Álex Baena", "position": "CAM", "rating": 82, "shirt_number": 10},
+        {"name": "Koke", "position": "CM", "rating": 80, "shirt_number": 6},
+        {"name": "Giuliano Simeone", "position": "RW", "rating": 79, "shirt_number": 20},
+        {"name": "Ademola Lookman", "position": "LW", "rating": 83, "shirt_number": 11},
+        {"name": "Lee Kang-in", "position": "RW", "rating": 80, "shirt_number": 7},
+        {"name": "Alexander Sørloth", "position": "ST", "rating": 82, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "Athletic Club",
+      "manager": "Edin Terzić",
+      "stadium": "San Mamés",
+      "players": [
+        {"name": "Unai Simón", "position": "GK", "rating": 83, "shirt_number": 1},
+        {"name": "Julen Agirrezabala", "position": "GK", "rating": 76, "shirt_number": 13},
+        {"name": "Dani Vivian", "position": "CB", "rating": 80, "shirt_number": 3},
+        {"name": "Aymeric Laporte", "position": "CB", "rating": 81, "shirt_number": 4},
+        {"name": "Yeray Álvarez", "position": "CB", "rating": 78, "shirt_number": 5},
+        {"name": "Óscar de Marcos", "position": "RB", "rating": 76, "shirt_number": 18},
+        {"name": "Yuri Berchiche", "position": "LB", "rating": 78, "shirt_number": 17},
+        {"name": "Mikel Jauregizar", "position": "CM", "rating": 76, "shirt_number": 6},
+        {"name": "Mikel Vesga", "position": "CDM", "rating": 77, "shirt_number": 8},
+        {"name": "Oihan Sancet", "position": "CAM", "rating": 81, "shirt_number": 8},
+        {"name": "Iñaki Williams", "position": "RW", "rating": 81, "shirt_number": 9},
+        {"name": "Nico Williams", "position": "LW", "rating": 84, "shirt_number": 10},
+        {"name": "Gorka Guruzeta", "position": "ST", "rating": 80, "shirt_number": 12}
+      ]
+    },
+    {
+      "team": "Real Sociedad",
+      "manager": "Pellegrino Matarazzo",
+      "stadium": "Reale Arena",
+      "players": [
+        {"name": "Álex Remiro", "position": "GK", "rating": 83, "shirt_number": 1},
+        {"name": "Unai Marrero", "position": "GK", "rating": 72, "shirt_number": 13},
+        {"name": "Robin Le Normand", "position": "CB", "rating": 82, "shirt_number": 24},
+        {"name": "Igor Zubeldia", "position": "CB", "rating": 78, "shirt_number": 5},
+        {"name": "Jon Aramburu", "position": "RB", "rating": 76, "shirt_number": 27},
+        {"name": "Aihen Muñoz", "position": "LB", "rating": 76, "shirt_number": 3},
+        {"name": "Martín Zubimendi", "position": "CDM", "rating": 86, "shirt_number": 4},
+        {"name": "Brais Méndez", "position": "CAM", "rating": 82, "shirt_number": 23},
+        {"name": "Mikel Oyarzabal", "position": "ST", "rating": 84, "shirt_number": 10},
+        {"name": "Ander Barrenetxea", "position": "LW", "rating": 79, "shirt_number": 7},
+        {"name": "Takefusa Kubo", "position": "RW", "rating": 82, "shirt_number": 14}
+      ]
+    },
+    {
+      "team": "Villarreal",
+      "manager": "Marcelino",
+      "stadium": "Estadio de la Cerámica",
+      "players": [
+        {"name": "Luiz Júnior", "position": "GK", "rating": 78, "shirt_number": 1},
+        {"name": "Diego Conde", "position": "GK", "rating": 74, "shirt_number": 13},
+        {"name": "Juan Foyth", "position": "CB", "rating": 79, "shirt_number": 8},
+        {"name": "Logan Costa", "position": "CB", "rating": 77, "shirt_number": 2},
+        {"name": "Santiago Mouriño", "position": "CB", "rating": 76, "shirt_number": 4},
+        {"name": "Kiko Femenía", "position": "RB", "rating": 75, "shirt_number": 17},
+        {"name": "Sergi Cardona", "position": "LB", "rating": 76, "shirt_number": 23},
+        {"name": "Dani Parejo", "position": "CM", "rating": 81, "shirt_number": 10},
+        {"name": "Santi Comesaña", "position": "CM", "rating": 78, "shirt_number": 14},
+        {"name": "Pape Gueye", "position": "CDM", "rating": 77, "shirt_number": 5},
+        {"name": "Álex Baena", "position": "CAM", "rating": 82, "shirt_number": 16},
+        {"name": "Nicolas Pépé", "position": "RW", "rating": 80, "shirt_number": 19},
+        {"name": "Yeremy Pino", "position": "RW", "rating": 78, "shirt_number": 7},
+        {"name": "Ayoze Pérez", "position": "ST", "rating": 80, "shirt_number": 22},
+        {"name": "Gerard Moreno", "position": "ST", "rating": 82, "shirt_number": 7}
+      ]
+    },
+    {
+      "team": "Real Betis",
+      "manager": "Manuel Pellegrini",
+      "stadium": "Estadio Benito Villamarín",
+      "players": [
+        {"name": "Rui Silva", "position": "GK", "rating": 79, "shirt_number": 1},
+        {"name": "Adrián", "position": "GK", "rating": 72, "shirt_number": 13},
+        {"name": "Diego Llorente", "position": "CB", "rating": 78, "shirt_number": 3},
+        {"name": "Marc Bartra", "position": "CB", "rating": 77, "shirt_number": 5},
+        {"name": "Natan", "position": "CB", "rating": 76, "shirt_number": 6},
+        {"name": "Héctor Bellerín", "position": "RB", "rating": 76, "shirt_number": 2},
+        {"name": "Romain Perraud", "position": "LB", "rating": 74, "shirt_number": 33},
+        {"name": "Johnny Cardoso", "position": "CDM", "rating": 78, "shirt_number": 4},
+        {"name": "Marc Roca", "position": "CM", "rating": 76, "shirt_number": 21},
+        {"name": "Isco", "position": "CAM", "rating": 82, "shirt_number": 22},
+        {"name": "Giovani Lo Celso", "position": "CAM", "rating": 80, "shirt_number": 20},
+        {"name": "Antony", "position": "RW", "rating": 80, "shirt_number": 7},
+        {"name": "Abde Ezzalzouli", "position": "LW", "rating": 78, "shirt_number": 10},
+        {"name": "Vitor Roque", "position": "ST", "rating": 78, "shirt_number": 9},
+        {"name": "Cucho Hernández", "position": "ST", "rating": 79, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "Sevilla",
+      "manager": "Xavi García Pimienta",
+      "stadium": "Ramón Sánchez-Pizjuán",
+      "players": [
+        {"name": "Ørjan Nyland", "position": "GK", "rating": 77, "shirt_number": 13},
+        {"name": "Álvaro Fernández", "position": "GK", "rating": 74, "shirt_number": 1},
+        {"name": "Loïc Badé", "position": "CB", "rating": 80, "shirt_number": 5},
+        {"name": "Kike Salas", "position": "CB", "rating": 75, "shirt_number": 4},
+        {"name": "José Ángel Carmona", "position": "RB", "rating": 75, "shirt_number": 2},
+        {"name": "Adrià Pedrosa", "position": "LB", "rating": 75, "shirt_number": 3},
+        {"name": "Saúl Ñíguez", "position": "CM", "rating": 78, "shirt_number": 17},
+        {"name": "Lucien Agoumé", "position": "CDM", "rating": 76, "shirt_number": 18},
+        {"name": "Suso", "position": "RW", "rating": 76, "shirt_number": 7},
+        {"name": "Dodi Lukébakio", "position": "RW", "rating": 79, "shirt_number": 11},
+        {"name": "Isaac Romero", "position": "ST", "rating": 75, "shirt_number": 20}
+      ]
+    },
+    {
+      "team": "Valencia",
+      "manager": "Rubén Baraja",
+      "stadium": "Mestalla",
+      "players": [
+        {"name": "Giorgi Mamardashvili", "position": "GK", "rating": 83, "shirt_number": 25},
+        {"name": "Jaume Doménech", "position": "GK", "rating": 72, "shirt_number": 13},
+        {"name": "Cristhian Mosquera", "position": "CB", "rating": 78, "shirt_number": 3},
+        {"name": "Mouctar Diakhaby", "position": "CB", "rating": 76, "shirt_number": 4},
+        {"name": "Dimitri Foulquier", "position": "RB", "rating": 74, "shirt_number": 2},
+        {"name": "José Gayà", "position": "LB", "rating": 80, "shirt_number": 14},
+        {"name": "Pepelu", "position": "CDM", "rating": 77, "shirt_number": 6},
+        {"name": "Javi Guerra", "position": "CM", "rating": 78, "shirt_number": 8},
+        {"name": "André Almeida", "position": "CAM", "rating": 77, "shirt_number": 10},
+        {"name": "Diego López", "position": "RW", "rating": 78, "shirt_number": 16},
+        {"name": "Luis Rioja", "position": "LW", "rating": 75, "shirt_number": 22},
+        {"name": "Hugo Duro", "position": "ST", "rating": 78, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "Girona",
+      "manager": "Míchel",
+      "stadium": "Estadi Montilivi",
+      "players": [
+        {"name": "Paulo Gazzaniga", "position": "GK", "rating": 78, "shirt_number": 13},
+        {"name": "Juan Carlos", "position": "GK", "rating": 72, "shirt_number": 1},
+        {"name": "Daley Blind", "position": "CB", "rating": 76, "shirt_number": 17},
+        {"name": "David López", "position": "CB", "rating": 76, "shirt_number": 5},
+        {"name": "Alejandro Francés", "position": "CB", "rating": 74, "shirt_number": 4},
+        {"name": "Arnau Martínez", "position": "RB", "rating": 78, "shirt_number": 4},
+        {"name": "Miguel Gutiérrez", "position": "LB", "rating": 79, "shirt_number": 3},
+        {"name": "Oriol Romeu", "position": "CDM", "rating": 77, "shirt_number": 14},
+        {"name": "Iván Martín", "position": "CM", "rating": 76, "shirt_number": 23},
+        {"name": "Viktor Tsygankov", "position": "RW", "rating": 80, "shirt_number": 8},
+        {"name": "Cristhian Stuani", "position": "ST", "rating": 77, "shirt_number": 7},
+        {"name": "Abel Ruiz", "position": "ST", "rating": 76, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "Celta Vigo",
+      "manager": "Claudio Giráldez",
+      "stadium": "ABANCA Balaídos",
+      "players": [
+        {"name": "Vicente Guaita", "position": "GK", "rating": 78, "shirt_number": 13},
+        {"name": "Iván Villar", "position": "GK", "rating": 73, "shirt_number": 1},
+        {"name": "Carl Starfelt", "position": "CB", "rating": 76, "shirt_number": 4},
+        {"name": "Marcos Alonso", "position": "CB", "rating": 75, "shirt_number": 20},
+        {"name": "Óscar Mingueza", "position": "RB", "rating": 78, "shirt_number": 3},
+        {"name": "Javi Rueda", "position": "RB", "rating": 73, "shirt_number": 2},
+        {"name": "Mihailo Ristić", "position": "LB", "rating": 75, "shirt_number": 21},
+        {"name": "Fran Beltrán", "position": "CDM", "rating": 76, "shirt_number": 8},
+        {"name": "Ilaix Moriba", "position": "CM", "rating": 76, "shirt_number": 6},
+        {"name": "Iago Aspas", "position": "ST", "rating": 80, "shirt_number": 10},
+        {"name": "Borja Iglesias", "position": "ST", "rating": 77, "shirt_number": 7},
+        {"name": "Williot Swedberg", "position": "LW", "rating": 75, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "Osasuna",
+      "manager": "Jagoba Arrasate",
+      "stadium": "El Sadar",
+      "players": [
+        {"name": "Sergio Herrera", "position": "GK", "rating": 77, "shirt_number": 1},
+        {"name": "Aitor Fernández", "position": "GK", "rating": 73, "shirt_number": 13},
+        {"name": "David García", "position": "CB", "rating": 76, "shirt_number": 5},
+        {"name": "Alejandro Catena", "position": "CB", "rating": 75, "shirt_number": 4},
+        {"name": "Juan Cruz", "position": "LB", "rating": 75, "shirt_number": 3},
+        {"name": "Jesús Areso", "position": "RB", "rating": 74, "shirt_number": 12},
+        {"name": "Lucas Torró", "position": "CDM", "rating": 75, "shirt_number": 6},
+        {"name": "Jon Moncayola", "position": "CM", "rating": 77, "shirt_number": 8},
+        {"name": "Aimar Oroz", "position": "CAM", "rating": 78, "shirt_number": 10},
+        {"name": "Ante Budimir", "position": "ST", "rating": 80, "shirt_number": 17},
+        {"name": "Bryan Zaragoza", "position": "LW", "rating": 77, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "Rayo Vallecano",
+      "manager": "Íñigo Pérez",
+      "stadium": "Estadio de Vallecas",
+      "players": [
+        {"name": "Augusto Batalla", "position": "GK", "rating": 76, "shirt_number": 1},
+        {"name": "Dani Cárdenas", "position": "GK", "rating": 72, "shirt_number": 13},
+        {"name": "Florian Lejeune", "position": "CB", "rating": 75, "shirt_number": 4},
+        {"name": "Abdul Mumin", "position": "CB", "rating": 74, "shirt_number": 5},
+        {"name": "Andrei Rațiu", "position": "RB", "rating": 76, "shirt_number": 2},
+        {"name": "Pep Chavarría", "position": "LB", "rating": 74, "shirt_number": 3},
+        {"name": "Óscar Valentín", "position": "CDM", "rating": 75, "shirt_number": 6},
+        {"name": "Unai López", "position": "CM", "rating": 76, "shirt_number": 8},
+        {"name": "Isi Palazón", "position": "RW", "rating": 77, "shirt_number": 7},
+        {"name": "Álvaro García", "position": "LW", "rating": 76, "shirt_number": 11},
+        {"name": "Jorge de Frutos", "position": "RW", "rating": 76, "shirt_number": 14},
+        {"name": "Sergio Camello", "position": "ST", "rating": 76, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "RCD Mallorca",
+      "manager": "Jagoba Arrasate",
+      "stadium": "Estadi Mallorca Son Moix",
+      "players": [
+        {"name": "Leo Román", "position": "GK", "rating": 76, "shirt_number": 1},
+        {"name": "Dominik Greif", "position": "GK", "rating": 75, "shirt_number": 13},
+        {"name": "Martin Valjent", "position": "CB", "rating": 76, "shirt_number": 4},
+        {"name": "Antonio Raíllo", "position": "CB", "rating": 75, "shirt_number": 5},
+        {"name": "Johan Mojica", "position": "LB", "rating": 75, "shirt_number": 3},
+        {"name": "Pablo Maffeo", "position": "RB", "rating": 77, "shirt_number": 2},
+        {"name": "Sergi Darder", "position": "CM", "rating": 78, "shirt_number": 10},
+        {"name": "Samú Costa", "position": "CDM", "rating": 76, "shirt_number": 6},
+        {"name": "Dani Rodríguez", "position": "CAM", "rating": 75, "shirt_number": 14},
+        {"name": "Vedat Muriqi", "position": "ST", "rating": 80, "shirt_number": 7},
+        {"name": "Cyle Larin", "position": "ST", "rating": 76, "shirt_number": 17}
+      ]
+    },
+    {
+      "team": "Getafe",
+      "manager": "José Bordalás",
+      "stadium": "Coliseum",
+      "players": [
+        {"name": "David Soria", "position": "GK", "rating": 78, "shirt_number": 1},
+        {"name": "Juan Iglesias", "position": "RB", "rating": 75, "shirt_number": 2},
+        {"name": "Djené", "position": "CB", "rating": 76, "shirt_number": 6},
+        {"name": "Omar Alderete", "position": "CB", "rating": 76, "shirt_number": 15},
+        {"name": "Diego Rico", "position": "LB", "rating": 74, "shirt_number": 3},
+        {"name": "Luis Milla", "position": "CM", "rating": 77, "shirt_number": 8},
+        {"name": "Mauro Arambarri", "position": "CDM", "rating": 78, "shirt_number": 5},
+        {"name": "Christantus Uche", "position": "CAM", "rating": 76, "shirt_number": 10},
+        {"name": "Borja Mayoral", "position": "ST", "rating": 80, "shirt_number": 7},
+        {"name": "Álvaro Rodríguez", "position": "ST", "rating": 74, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "Deportivo Alavés",
+      "manager": "Eduardo Coudet",
+      "stadium": "Mendizorroza",
+      "players": [
+        {"name": "Antonio Sivera", "position": "GK", "rating": 77, "shirt_number": 1},
+        {"name": "Jesús Owono", "position": "GK", "rating": 72, "shirt_number": 13},
+        {"name": "Abdel Abqar", "position": "CB", "rating": 75, "shirt_number": 4},
+        {"name": "Sedlar", "position": "CB", "rating": 74, "shirt_number": 5},
+        {"name": "Nahuel Tenaglia", "position": "RB", "rating": 74, "shirt_number": 2},
+        {"name": "Manu Sánchez", "position": "LB", "rating": 75, "shirt_number": 3},
+        {"name": "Antonio Blanco", "position": "CDM", "rating": 76, "shirt_number": 6},
+        {"name": "Jon Guridi", "position": "CM", "rating": 76, "shirt_number": 8},
+        {"name": "Lucas Boyé", "position": "ST", "rating": 77, "shirt_number": 9},
+        {"name": "Toni Martínez", "position": "ST", "rating": 76, "shirt_number": 10}
+      ]
+    },
+    {
+      "team": "Espanyol",
+      "manager": "Manolo González",
+      "stadium": "RCDE Stadium",
+      "players": [
+        {"name": "Joan García", "position": "GK", "rating": 83, "shirt_number": 1},
+        {"name": "Fernando Pacheco", "position": "GK", "rating": 74, "shirt_number": 13},
+        {"name": "Leandro Cabrera", "position": "CB", "rating": 75, "shirt_number": 4},
+        {"name": "Sergi Gómez", "position": "CB", "rating": 74, "shirt_number": 5},
+        {"name": "Omar El Hilali", "position": "RB", "rating": 74, "shirt_number": 2},
+        {"name": "Carlos Romero", "position": "LB", "rating": 75, "shirt_number": 3},
+        {"name": "Alex Král", "position": "CDM", "rating": 75, "shirt_number": 6},
+        {"name": "Pol Lozano", "position": "CM", "rating": 76, "shirt_number": 8},
+        {"name": "Javi Puado", "position": "RW", "rating": 78, "shirt_number": 7},
+        {"name": "Roberto Fernández", "position": "ST", "rating": 76, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "Elche",
+      "manager": "Eder Sarabia",
+      "stadium": "Martínez Valero",
+      "players": [
+        {"name": "Iñaki Peña", "position": "GK", "rating": 78, "shirt_number": 1},
+        {"name": "Matías Dituro", "position": "GK", "rating": 73, "shirt_number": 13},
+        {"name": "Pedro Bigas", "position": "CB", "rating": 74, "shirt_number": 4},
+        {"name": "David Affengruber", "position": "CB", "rating": 75, "shirt_number": 5},
+        {"name": "Héctor Fort", "position": "RB", "rating": 74, "shirt_number": 2},
+        {"name": "Adrià Pedrosa", "position": "LB", "rating": 75, "shirt_number": 3},
+        {"name": "Marc Aguado", "position": "CDM", "rating": 75, "shirt_number": 6},
+        {"name": "Aleix Febas", "position": "CM", "rating": 76, "shirt_number": 8},
+        {"name": "Rafa Mir", "position": "ST", "rating": 76, "shirt_number": 9},
+        {"name": "André Silva", "position": "ST", "rating": 77, "shirt_number": 10}
+      ]
+    },
+    {
+      "team": "Levante",
+      "manager": "Julián Calero",
+      "stadium": "Ciutat de València",
+      "players": [
+        {"name": "Andrés Fernández", "position": "GK", "rating": 75, "shirt_number": 1},
+        {"name": "Mathew Ryan", "position": "GK", "rating": 74, "shirt_number": 13},
+        {"name": "Unai Elgezabal", "position": "CB", "rating": 73, "shirt_number": 4},
+        {"name": "Adrián de la Fuente", "position": "CB", "rating": 73, "shirt_number": 5},
+        {"name": "Jorge Cabello", "position": "RB", "rating": 72, "shirt_number": 2},
+        {"name": "Manu Sánchez", "position": "LB", "rating": 75, "shirt_number": 3},
+        {"name": "Oriol Rey", "position": "CDM", "rating": 73, "shirt_number": 6},
+        {"name": "Pablo Martínez", "position": "CM", "rating": 74, "shirt_number": 8},
+        {"name": "Iker Losada", "position": "CAM", "rating": 74, "shirt_number": 10},
+        {"name": "Iván Romero", "position": "ST", "rating": 74, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "Real Oviedo",
+      "manager": "Veljko Paunović",
+      "stadium": "Carlos Tartiere",
+      "players": [
+        {"name": "Leo Román", "position": "GK", "rating": 76, "shirt_number": 1},
+        {"name": "Quentin Braat", "position": "GK", "rating": 72, "shirt_number": 13},
+        {"name": "David Costas", "position": "CB", "rating": 74, "shirt_number": 4},
+        {"name": "Dani Calvo", "position": "CB", "rating": 74, "shirt_number": 5},
+        {"name": "Nacho Vidal", "position": "RB", "rating": 73, "shirt_number": 2},
+        {"name": "Rahim Alhassane", "position": "LB", "rating": 72, "shirt_number": 3},
+        {"name": "Santi Colombatto", "position": "CDM", "rating": 74, "shirt_number": 6},
+        {"name": "Ilyas Chaira", "position": "CM", "rating": 74, "shirt_number": 8},
+        {"name": "Ilyas Chaira", "position": "LW", "rating": 74, "shirt_number": 10},
+        {"name": "Federico Viñas", "position": "ST", "rating": 75, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "Racing Santander",
+      "manager": "José Alberto López",
+      "stadium": "El Sardinero",
+      "players": [
+        {"name": "Jokin Ezkieta", "position": "GK", "rating": 75, "shirt_number": 1},
+        {"name": "Miquel Parera", "position": "GK", "rating": 72, "shirt_number": 13},
+        {"name": "Manu Hernando", "position": "CB", "rating": 74, "shirt_number": 4},
+        {"name": "Marco Sangalli", "position": "CB", "rating": 74, "shirt_number": 5},
+        {"name": "Álvaro Mantilla", "position": "RB", "rating": 74, "shirt_number": 2},
+        {"name": "Mario García", "position": "LB", "rating": 74, "shirt_number": 3},
+        {"name": "Iñigo Sainz-Maza", "position": "CDM", "rating": 74, "shirt_number": 6},
+        {"name": "Aritz Aldasoro", "position": "CM", "rating": 75, "shirt_number": 8},
+        {"name": "Iñigo Vicente", "position": "CAM", "rating": 76, "shirt_number": 10},
+        {"name": "Andrés Martín", "position": "RW", "rating": 76, "shirt_number": 7},
+        {"name": "Jon Karrikaburu", "position": "ST", "rating": 75, "shirt_number": 9}
+      ]
+    }
+  ]
+}
