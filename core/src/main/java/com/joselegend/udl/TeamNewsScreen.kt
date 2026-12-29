@@ -414,7 +414,7 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
             leftX, infoY + infoH - 92f, 0.85f, Palette.TEXT_PRIMARY)
         drawLeft(fitText("STADIUM: ${team.stadium.ifEmpty { "—" }}", lineMaxW, 0.85f),
             leftX, infoY + infoH - 114f, 0.85f, Palette.TEXT_PRIMARY)
-        drawLeft(fitText("SEASON: ${team.season.ifEmpty { "—" }}    SQUAD: ${team.players.size}", lineMaxW, 0.85f),
+        drawLeft(fitText("LEAGUE: ${team.league}    SQUAD: ${team.players.size}", lineMaxW, 0.85f),
             leftX, infoY + infoH - 136f, 0.85f, Palette.TEXT_PRIMARY)
 
         val labels = listOf("OVR", "ATT", "MID", "DEF")
