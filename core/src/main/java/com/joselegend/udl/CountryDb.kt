@@ -9,7 +9,7 @@ data class CountryInfo(
 )
 
 object CountryDb {
-    private const val RAW = """
+    private val RAW = """
 Afghanistan|AFG|AFC
 Australia|AUS|AFC
 Bahrain|BHR|AFC
