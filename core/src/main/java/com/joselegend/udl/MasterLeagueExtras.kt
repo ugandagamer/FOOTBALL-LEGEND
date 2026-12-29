@@ -481,14 +481,17 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
         }
 
         world.topScorers.clear()
-        val scorersNode = root.get("scorers")
-        if (scorersNode != null) {
-            for ((lg, lgNode) in scorersNode) {
-                val map = LinkedHashMap<String, Int>()
-                for ((pn, cnt) in lgNode) map[pn] = cnt.asInt()
-                world.topScorers[lg] = map
-            }
+val scorersNode = root.get("scorers")
+if (scorersNode != null) {
+    for (leagueEntry in scorersNode) {
+        val leagueName = leagueEntry.name
+        val map = LinkedHashMap<String, Int>()
+        for (playerEntry in leagueEntry) {
+            map[playerEntry.name] = playerEntry.asInt()
         }
+        world.topScorers[leagueName] = map
+    }
+}
 
         Gdx.app?.log("Save", "Loaded $path")
         world
