@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
+import kotlin.math.min
 
 class ResultsScreen(private val game: UdlGame) : Screen {
     private val viewport = ExtendViewport(1280f, 720f, game.camera)
@@ -17,11 +18,31 @@ class ResultsScreen(private val game: UdlGame) : Screen {
     private val tmp = Vector3()
     private val continueRect = Rectangle()
 
+    private var continuePressed = false
+    private var downX = 0f
+    private var downY = 0f
+    private var touchMoved = false
+
     override fun show() {
+        continuePressed = false
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
-                if (continueRect.contains(tmp.x, tmp.y)) continueFromResults()
+                downX = tmp.x; downY = tmp.y; touchMoved = false
+                continuePressed = continueRect.contains(tmp.x, tmp.y)
+                return true
+            }
+            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+                Ui.toWorld(viewport, screenX, screenY, tmp)
+                if (kotlin.math.abs(tmp.x - downX) > 10f || kotlin.math.abs(tmp.y - downY) > 10f) {
+                    touchMoved = true
+                    continuePressed = false
+                }
+                return true
+            }
+            override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (continuePressed && !touchMoved) continueFromResults()
+                continuePressed = false
                 return true
             }
         }
@@ -32,8 +53,6 @@ class ResultsScreen(private val game: UdlGame) : Screen {
         game.matchContext = MatchContext.QUICK
         when (ctx) {
             MatchContext.QUICK -> {
-                // No consumer for a quick-match result -> discard it so it
-                // doesn't leak into the next league / tournament start.
                 game.lastResult = null
                 game.setScreen(MenuScreen(game))
             }
@@ -43,156 +62,355 @@ class ResultsScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    private fun readable(c: Color): Color {
-        val lum = 0.299f * c.r + 0.587f * c.g + 0.114f * c.b
-        return if (lum < 0.35f) Color(0.95f, 0.95f, 0.95f, 1f) else c
+    private fun contrastText(bg: Color): Color {
+        val lum = 0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b
+        return if (lum > 0.55f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE
     }
 
     override fun render(delta: Float) {
-        Gdx.gl.glClearColor(0.04f, 0.06f, 0.10f, 1f)
+        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+
         game.camera.update()
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
         val result = game.lastResult
 
-        game.shapes.projectionMatrix = proj
-        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-        game.shapes.setColor(0.04f, 0.06f, 0.10f, 1f)
-        game.shapes.rect(0f, 0f, w, h)
-        game.shapes.end()
-
+        // ---- NO RESULT fallback ----
         if (result == null) {
+            game.shapes.projectionMatrix = proj
+            game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+            game.shapes.color = Palette.BG_DARK
+            game.shapes.rect(0f, 0f, w, h)
+            game.shapes.end()
+
             game.batch.projectionMatrix = proj
             game.batch.begin()
-            game.font.color = Color.WHITE
-            game.font.data.setScale(2f)
-            layout.setText(game.font, "NO RESULT")
-            game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h / 2f)
+            drawCentered("NO RESULT", w / 2f, h / 2f, 2.5f, Palette.TEXT_MUTED)
+            game.font.data.setScale(1f)
+            game.font.color.set(Color.WHITE)
             game.batch.end()
+            Gdx.gl.glDisable(GL20.GL_BLEND)
             return
         }
 
-        // Header
-        game.batch.projectionMatrix = proj
-        game.batch.begin()
-        game.font.color = Color.WHITE
-        game.font.data.setScale(2f)
-        layout.setText(game.font, "MATCH RESULT")
-        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, h - 60f)
-        game.batch.end()
+        // =============== GEOMETRY ===============
+        val headerH = 55f
+        val margin = 60f
 
-        // Score card
-        val cardY = h - 260f
-        val cardH = 180f
+        val scoreTop = h - headerH - 10f
+        val scoreH = 235f
+        val scoreBottom = scoreTop - scoreH
+
+        val contentTop = scoreBottom - 15f
+        val contentH = 300f
+        val contentBottom = contentTop - contentH
+
+        val btnH = 60f
+        val btnW = 340f
+        val btnY = 30f
+        continueRect.set(w / 2f - btnW / 2f, btnY, btnW, btnH)
+
+        val scoreCardX = margin
+        val scoreCardW = w - margin * 2f
+
+        val teamBlockW = 340f
+        val leftTeamX = scoreCardX + 20f
+        val rightTeamX = scoreCardX + scoreCardW - 20f - teamBlockW
+        val scoreBlockX = leftTeamX + teamBlockW + 40f
+        val scoreBlockW = rightTeamX - 40f - scoreBlockX
+
+        val goalsCardX = margin
+        val goalsCardW = (w - margin * 2f - 20f) / 2f
+        val statsCardX = goalsCardX + goalsCardW + 20f
+        val statsCardW = goalsCardW
+
+        // =============== SHAPES ===============
+        game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-        game.shapes.setColor(0.08f, 0.12f, 0.18f, 1f)
-        game.shapes.rect(w / 2f - 400f, cardY, 800f, cardH)
+
+        // Background
+        game.shapes.color = Palette.BG_DARK
+        game.shapes.rect(0f, 0f, w, h)
+
+        // Subtle pitch stripes
+        val stripes = 14
+        val sw = w / stripes
+        val stripeCol = Color(0.08f, 0.12f, 0.17f, 0.55f)
+        for (i in 0 until stripes step 2) {
+            game.shapes.color = stripeCol
+            game.shapes.rect(sw * i, 0f, sw, h)
+        }
+
+        // Header bar
+        game.shapes.color = Color(0.03f, 0.05f, 0.09f, 0.96f)
+        game.shapes.rect(0f, h - headerH, w, headerH)
+        game.shapes.color = Palette.ACCENT_GOLD
+        game.shapes.rect(0f, h - headerH - 2f, w, 2f)
+
+        // ---- SCORE CARD ----
+        Ui.shadow(game.shapes, scoreCardX, scoreBottom, scoreCardW, scoreH, 22f, 0.45f)
+        Ui.roundedRectBordered(
+            game.shapes, scoreCardX, scoreBottom, scoreCardW, scoreH,
+            22f, Palette.SURFACE, Palette.BORDER, 2f
+        )
+
+        val homeCol = result.homeTeam.primary
+        val awayCol = result.awayTeam.primary
+        val homeTint = Color(homeCol.r * 0.35f, homeCol.g * 0.35f, homeCol.b * 0.35f, 1f)
+        val awayTint = Color(awayCol.r * 0.35f, awayCol.g * 0.35f, awayCol.b * 0.35f, 1f)
+
+        // Left team card
+        Ui.roundedRectFilled(game.shapes, leftTeamX, scoreBottom + 15f, teamBlockW, scoreH - 30f, 18f, homeTint)
+        Ui.roundedRectFilled(game.shapes, leftTeamX + 12f, scoreBottom + scoreH - 24f, teamBlockW - 24f, 5f, 2.5f, homeCol)
+
+        // Right team card
+        Ui.roundedRectFilled(game.shapes, rightTeamX, scoreBottom + 15f, teamBlockW, scoreH - 30f, 18f, awayTint)
+        Ui.roundedRectFilled(game.shapes, rightTeamX + 12f, scoreBottom + scoreH - 24f, teamBlockW - 24f, 5f, 2.5f, awayCol)
+
+        // Left crest
+        val crestR = 52f
+        val leftCrestX = leftTeamX + teamBlockW / 2f
+        val leftCrestY = scoreBottom + scoreH / 2f + 5f
+        game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+        game.shapes.circle(leftCrestX, leftCrestY, crestR + 3f, 44)
+        game.shapes.color = homeCol
+        game.shapes.circle(leftCrestX, leftCrestY, crestR, 44)
+        game.shapes.color = Color(1f, 1f, 1f, 0.16f)
+        game.shapes.circle(leftCrestX, leftCrestY - crestR * 0.35f, crestR * 0.75f, 30)
+
+        // Right crest
+        val rightCrestX = rightTeamX + teamBlockW / 2f
+        val rightCrestY = scoreBottom + scoreH / 2f + 5f
+        game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+        game.shapes.circle(rightCrestX, rightCrestY, crestR + 3f, 44)
+        game.shapes.color = awayCol
+        game.shapes.circle(rightCrestX, rightCrestY, crestR, 44)
+        game.shapes.color = Color(1f, 1f, 1f, 0.16f)
+        game.shapes.circle(rightCrestX, rightCrestY - crestR * 0.35f, crestR * 0.75f, 30)
+
+        // Score circle
+        val scoreCx = scoreBlockX + scoreBlockW / 2f
+        val scoreCy = scoreBottom + scoreH / 2f + 5f
+        Ui.shadow(game.shapes, scoreCx - 120f, scoreCy - 75f, 240f, 150f, 40f, 0.42f)
+        Ui.roundedRectBordered(
+            game.shapes, scoreCx - 120f, scoreCy - 75f, 240f, 150f, 40f,
+            Color(0.06f, 0.08f, 0.14f, 1f), Color(1f, 1f, 1f, 0.22f), 2f
+        )
+
+        // ---- GOALS CARD ----
+        Ui.shadow(game.shapes, goalsCardX, contentBottom, goalsCardW, contentH, 18f, 0.4f)
+        Ui.roundedRectBordered(
+            game.shapes, goalsCardX, contentBottom, goalsCardW, contentH,
+            18f, Palette.SURFACE, Palette.BORDER, 2f
+        )
+        game.shapes.color = Palette.ACCENT_GOLD
+        game.shapes.rect(goalsCardX + 20f, contentTop - 50f, goalsCardW - 40f, 2f)
+
+        // ---- STATS CARD ----
+        Ui.shadow(game.shapes, statsCardX, contentBottom, statsCardW, contentH, 18f, 0.4f)
+        Ui.roundedRectBordered(
+            game.shapes, statsCardX, contentBottom, statsCardW, contentH,
+            18f, Palette.SURFACE, Palette.BORDER, 2f
+        )
+        game.shapes.color = Palette.ACCENT_GOLD
+        game.shapes.rect(statsCardX + 20f, contentTop - 50f, statsCardW - 40f, 2f)
+
+        // ---- Stats bars ----
+        val statBarX = statsCardX + 40f
+        val statBarW = statsCardW - 80f
+        val statBarH = 16f
+
+        val possBarY = contentTop - 115f
+        val homePossFrac = result.homePossession.coerceIn(0f, 1f)
+        val awayPossFrac = 1f - homePossFrac
+
+        Ui.roundedRectFilled(game.shapes, statBarX, possBarY, statBarW, statBarH, 8f, Color(0.10f, 0.14f, 0.20f, 1f))
+        val homeW = statBarW * homePossFrac
+        if (homeW > 4f) Ui.roundedRectFilled(game.shapes, statBarX, possBarY, homeW, statBarH, 8f, homeCol)
+        val awayW = statBarW * awayPossFrac
+        if (awayW > 4f) Ui.roundedRectFilled(game.shapes, statBarX + statBarW - awayW, possBarY, awayW, statBarH, 8f, awayCol)
+
+        val shotsBarY = contentTop - 245f
+        val totalShots = (result.homeShots + result.awayShots).coerceAtLeast(1)
+        val homeShotFrac = result.homeShots.toFloat() / totalShots
+        val awayShotFrac = 1f - homeShotFrac
+
+        Ui.roundedRectFilled(game.shapes, statBarX, shotsBarY, statBarW, statBarH, 8f, Color(0.10f, 0.14f, 0.20f, 1f))
+        val homeSh = statBarW * homeShotFrac
+        if (homeSh > 4f) Ui.roundedRectFilled(game.shapes, statBarX, shotsBarY, homeSh, statBarH, 8f, homeCol)
+        val awaySh = statBarW * awayShotFrac
+        if (awaySh > 4f) Ui.roundedRectFilled(game.shapes, statBarX + statBarW - awaySh, shotsBarY, awaySh, statBarH, 8f, awayCol)
+
+        // ---- CONTINUE BUTTON ----
+        val btnYOff = if (continuePressed) -3f else 0f
+        val btnTop = if (continuePressed) Color(0.16f, 0.58f, 0.24f, 1f) else Color(0.24f, 0.76f, 0.34f, 1f)
+        val btnBot = if (continuePressed) Color(0.10f, 0.44f, 0.18f, 1f) else Color(0.14f, 0.56f, 0.22f, 1f)
+        Ui.shadow(game.shapes, continueRect.x, continueRect.y + btnYOff,
+            continueRect.width, continueRect.height, 14f,
+            if (continuePressed) 0.15f else 0.35f)
+        roundedGradient(game.shapes, continueRect.x, continueRect.y + btnYOff,
+            continueRect.width, continueRect.height, 14f, btnTop, btnBot, 12)
+
         game.shapes.end()
 
+        // =============== TEXT ===============
+        game.batch.projectionMatrix = proj
         game.batch.begin()
-        game.font.data.setScale(1.6f)
-        game.font.color = readable(result.homeTeam.primary)
-        layout.setText(game.font, Ui.fit(game.font, result.homeTeam.name, 380f))
-        game.font.draw(game.batch, layout, w / 2f - 200f - layout.width, cardY + cardH - 50f)
 
-        game.font.color = readable(result.awayTeam.primary)
-        layout.setText(game.font, Ui.fit(game.font, result.awayTeam.name, 380f))
-        game.font.draw(game.batch, layout, w / 2f + 200f, cardY + cardH - 50f)
+        // Header
+        val contextLabel = when (game.matchContext) {
+            MatchContext.LEAGUE -> "LEAGUE MATCH"
+            MatchContext.MASTER_LEAGUE -> "MASTER LEAGUE"
+            MatchContext.TOURNAMENT -> "TOURNAMENT"
+            else -> "QUICK MATCH"
+        }
+        drawCentered("FULL TIME", w / 2f, h - headerH / 2f, 1.7f, Color.WHITE)
+        drawLeft(contextLabel, 24f, h - headerH / 2f, 0.9f, Palette.TEXT_MUTED)
 
-        game.font.color = Color.WHITE
-        game.font.data.setScale(4f)
-        layout.setText(game.font, "${result.homeScore} - ${result.awayScore}")
-        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, cardY + 60f)
-        game.batch.end()
+        // Team short names inside crests
+        drawCentered(result.homeTeam.short, leftCrestX, leftCrestY, 1.4f, contrastText(homeCol))
+        drawCentered(result.awayTeam.short, rightCrestX, rightCrestY, 1.4f, contrastText(awayCol))
 
-        // Goals — cap lines so they can't run into the STATS block
-        val goalsY = cardY - 40f
-        val playerGoals = result.goals.filter { it.team == 0 }
-        val oppGoals = result.goals.filter { it.team == 1 }
+        // Team full names
+        drawCentered(Ui.fit(game.font, result.homeTeam.name, teamBlockW - 30f),
+            leftTeamX + teamBlockW / 2f, scoreBottom + 42f, 1.05f, Color.WHITE)
+        drawCentered(Ui.fit(game.font, result.awayTeam.name, teamBlockW - 30f),
+            rightTeamX + teamBlockW / 2f, scoreBottom + 42f, 1.05f, Color.WHITE)
 
-        val maxGoalLines = 6
-        val goalLineH = 24f
-        val displayedPlayerGoals = playerGoals.take(maxGoalLines)
-        val displayedOppGoals = oppGoals.take(maxGoalLines)
-        val extraPlayer = (playerGoals.size - displayedPlayerGoals.size).coerceAtLeast(0)
-        val extraOpp = (oppGoals.size - displayedOppGoals.size).coerceAtLeast(0)
-        val overflowLine = if (extraPlayer > 0 || extraOpp > 0) 1 else 0
-        val linesUsed = maxOf(displayedPlayerGoals.size, displayedOppGoals.size) + overflowLine
-        val statsY = goalsY - 30f - linesUsed * goalLineH - 26f
+        // Score
+        drawCentered("${result.homeScore} - ${result.awayScore}", scoreCx, scoreCy, 4.2f, Color.WHITE)
 
-        game.batch.begin()
-        game.font.data.setScale(1.2f)
-        game.font.color = Color.WHITE
-        layout.setText(game.font, "GOALS")
-        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, goalsY)
+        // ---- GOALS column ----
+        drawLeft("GOALS", goalsCardX + 24f, contentTop - 28f, 1.2f, Palette.ACCENT_GOLD)
 
+        val homeGoals = result.goals.filter { it.team == 0 }.sortedBy { it.minute }
+        val awayGoals = result.goals.filter { it.team == 1 }.sortedBy { it.minute }
+
+        if (homeGoals.isEmpty() && awayGoals.isEmpty()) {
+            drawCentered("NO GOALS", goalsCardX + goalsCardW / 2f,
+                contentBottom + contentH / 2f - 20f, 0.9f, Palette.TEXT_MUTED)
+        } else {
+            val subColW = (goalsCardW - 48f) / 2f
+            val homeColX = goalsCardX + 16f
+            val awayColX = goalsCardX + 16f + subColW + 16f
+
+            // Sub-column headers
+            drawCentered(result.homeTeam.short, homeColX + subColW / 2f, contentTop - 78f, 0.85f,
+                Color(0.85f, 0.92f, 1f, 0.95f))
+            drawCentered(result.awayTeam.short, awayColX + subColW / 2f, contentTop - 78f, 0.85f,
+                Color(0.85f, 0.92f, 1f, 0.95f))
+
+            val maxRows = 5
+            val rowH = 34f
+            val startY = contentTop - 105f
+
+            homeGoals.take(maxRows).forEachIndexed { i, g ->
+                val rowY = startY - i * rowH
+                drawCentered("${g.minute}'", homeColX + 34f, rowY, 0.85f, Palette.TEXT_MUTED)
+                drawLeft(Ui.fit(game.font, g.scorer, subColW - 80f),
+                    homeColX + 68f, rowY, 0.85f, Color.WHITE)
+            }
+            if (homeGoals.size > maxRows) {
+                drawLeft("+${homeGoals.size - maxRows} more",
+                    homeColX + 68f, startY - maxRows * rowH, 0.75f, Palette.TEXT_MUTED)
+            }
+
+            awayGoals.take(maxRows).forEachIndexed { i, g ->
+                val rowY = startY - i * rowH
+                drawCentered("${g.minute}'", awayColX + subColW - 34f, rowY, 0.85f, Palette.TEXT_MUTED)
+                drawRight(Ui.fit(game.font, g.scorer, subColW - 80f),
+                    awayColX + subColW - 68f, rowY, 0.85f, Color.WHITE)
+            }
+            if (awayGoals.size > maxRows) {
+                drawRight("+${awayGoals.size - maxRows} more",
+                    awayColX + subColW - 68f, startY - maxRows * rowH, 0.75f, Palette.TEXT_MUTED)
+            }
+        }
+
+        // ---- STATS column ----
+        drawLeft("STATISTICS", statsCardX + 24f, contentTop - 28f, 1.2f, Palette.ACCENT_GOLD)
+
+        val homePossPct = (homePossFrac * 100).toInt()
+        val awayPossPct = 100 - homePossPct
+
+        drawCentered("POSSESSION", statsCardX + statsCardW / 2f, contentTop - 65f, 0.85f, Palette.TEXT_MUTED)
+        drawLeft("$homePossPct%", statBarX, possBarY + statBarH + 22f, 1.3f, Color.WHITE)
+        drawRight("$awayPossPct%", statBarX + statBarW, possBarY + statBarH + 22f, 1.3f, Color.WHITE)
+
+        drawCentered("SHOTS", statsCardX + statsCardW / 2f, contentTop - 195f, 0.85f, Palette.TEXT_MUTED)
+        drawLeft("${result.homeShots}", statBarX, shotsBarY + statBarH + 22f, 1.3f, Color.WHITE)
+        drawRight("${result.awayShots}", statBarX + statBarW, shotsBarY + statBarH + 22f, 1.3f, Color.WHITE)
+
+        // Continue button label
+        drawCentered("CONTINUE", continueRect.x + continueRect.width / 2f,
+            continueRect.y + btnYOff + continueRect.height / 2f, 1.4f, Color.WHITE)
+
+        // Reset font
         game.font.data.setScale(1f)
-        game.font.color = Color(0.75f, 0.85f, 0.95f, 1f)
+        game.font.color.set(Color.WHITE)
 
-        var gy = goalsY - 30f
-        displayedPlayerGoals.forEach { g ->
-            layout.setText(game.font, "${g.minute}' ${g.scorer}")
-            game.font.draw(game.batch, layout, 60f, gy)
-            gy -= goalLineH
-        }
-        if (extraPlayer > 0) {
-            layout.setText(game.font, "+$extraPlayer more")
-            game.font.draw(game.batch, layout, 60f, gy)
-        }
-
-        gy = goalsY - 30f
-        displayedOppGoals.forEach { g ->
-            layout.setText(game.font, "${g.scorer} ${g.minute}'")
-            game.font.draw(game.batch, layout, w - 60f - layout.width, gy)
-            gy -= goalLineH
-        }
-        if (extraOpp > 0) {
-            layout.setText(game.font, "+$extraOpp more")
-            game.font.draw(game.batch, layout, w - 60f - layout.width, gy)
-        }
         game.batch.end()
+        Gdx.gl.glDisable(GL20.GL_BLEND)
+    }
 
-        // Stats — position depends on how many goal lines were actually drawn
-        game.batch.begin()
-        game.font.color = Color(0.9f, 0.7f, 0.1f, 1f)
-        game.font.data.setScale(1.2f)
-        layout.setText(game.font, "STATS")
-        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, statsY)
+    private fun roundedGradient(
+        shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float,
+        radius: Float, topColor: Color, bottomColor: Color, steps: Int
+    ) {
+        val r = radius.coerceAtMost(min(w, h) / 2f)
+        val sh = h / steps
+        for (i in 0 until steps) {
+            val ys = y + i * sh
+            val sc = ys + sh / 2f
+            val t = ((sc - y) / h).coerceIn(0f, 1f)
+            val cr = bottomColor.r + (topColor.r - bottomColor.r) * t
+            val cg = bottomColor.g + (topColor.g - bottomColor.g) * t
+            val cb = bottomColor.b + (topColor.b - bottomColor.b) * t
+            val ca = bottomColor.a + (topColor.a - bottomColor.a) * t
+            var inset = 0f
+            if (r > 0f) {
+                val distBottom = sc - y
+                val distTop = (y + h) - sc
+                if (distBottom < r) {
+                    val d = r - distBottom
+                    inset = kotlin.math.max(inset, r - kotlin.math.sqrt(kotlin.math.max(0f, r * r - d * d)))
+                }
+                if (distTop < r) {
+                    val d = r - distTop
+                    inset = kotlin.math.max(inset, r - kotlin.math.sqrt(kotlin.math.max(0f, r * r - d * d)))
+                }
+            }
+            shapes.setColor(cr, cg, cb, ca)
+            shapes.rect(x + inset, ys - 0.5f, w - inset * 2f, sh + 1f)
+        }
+    }
 
-        game.font.color = Color.WHITE
-        game.font.data.setScale(1.1f)
-        val homePoss = (result.homePossession * 100).toInt()
-        val awayPoss = 100 - homePoss
-        layout.setText(game.font, "Possession")
-        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, statsY - 40f)
+    private fun drawCentered(str: String, cx: Float, centerY: Float, scale: Float, color: Color) {
+        game.font.data.setScale(scale)
+        game.font.color.set(color)
+        layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, cx - layout.width / 2f, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
+    }
 
-        layout.setText(game.font, "$homePoss%")
-        game.font.draw(game.batch, layout, w / 2f - 200f - layout.width, statsY - 40f)
+    private fun drawLeft(str: String, x: Float, centerY: Float, scale: Float, color: Color) {
+        game.font.data.setScale(scale)
+        game.font.color.set(color)
+        layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, x, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
+    }
 
-        layout.setText(game.font, "$awayPoss%")
-        game.font.draw(game.batch, layout, w / 2f + 200f, statsY - 40f)
-
-        layout.setText(game.font, "Shots")
-        game.font.draw(game.batch, layout, w / 2f - layout.width / 2f, statsY - 80f)
-
-        layout.setText(game.font, "${result.homeShots}")
-        game.font.draw(game.batch, layout, w / 2f - 200f - layout.width, statsY - 80f)
-
-        layout.setText(game.font, "${result.awayShots}")
-        game.font.draw(game.batch, layout, w / 2f + 200f, statsY - 80f)
-        game.batch.end()
-
-        // Continue button
-        continueRect.set(w / 2f - 200f, 30f, 400f, 70f)
-        game.batch.begin()
-        Ui.button(
-            game.batch, game.shapes, game.font, layout, "CONTINUE",
-            continueRect.x, continueRect.y, continueRect.width, continueRect.height,
-            Color(0.2f, 0.7f, 0.3f, 1f), Color.WHITE
-        )
-        game.batch.end()
+    private fun drawRight(str: String, rightX: Float, centerY: Float, scale: Float, color: Color) {
+        game.font.data.setScale(scale)
+        game.font.color.set(color)
+        layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, rightX - layout.width, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
     }
 
     override fun resize(width: Int, height: Int) { viewport.update(width, height, true) }
