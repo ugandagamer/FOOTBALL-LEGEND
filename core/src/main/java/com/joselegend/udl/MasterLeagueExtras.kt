@@ -2,7 +2,38 @@ package com.joselegend.udl
 
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.utils.JsonReader
+import java.util.WeakHashMap
 import kotlin.random.Random
+
+// ==================== LOAN DATA ====================
+
+data class LoanRecord(
+    val playerName: String,
+    val fromTeamName: String,
+    val toTeamName: String,
+    val startSeason: Int,
+    val returnSeason: Int
+)
+
+// ==================== BACKING STORES ====================
+// Global loans survive season rollover (new world shares them).
+// Dev changes are per-world (WeakHashMap) — arrows disappear when world changes.
+
+private val globalLoans = mutableListOf<LoanRecord>()
+
+private object MasterLeagueExtraStore {
+    private val changes = WeakHashMap<MasterLeagueState, MutableMap<String, Int>>()
+    fun changes(ml: MasterLeagueState): MutableMap<String, Int> =
+        changes.getOrPut(ml) { LinkedHashMap() }
+}
+
+/** Global list — survives rollover so loans can return automatically at season end. */
+val MasterLeagueState.activeLoans: MutableList<LoanRecord>
+    get() = globalLoans
+
+/** Per-world — cleared every week, filled by developPlayers(). */
+val MasterLeagueState.lastWeekChanges: MutableMap<String, Int>
+    get() = MasterLeagueExtraStore.changes(this)
 
 // ==================== AI TRANSFERS ====================
 
@@ -35,7 +66,6 @@ fun MasterLeagueState.simulateAiTransfers() {
 
         val sorted = candidates.sortedByDescending { it.rating }
         val player = sorted[rng.nextInt(minOf(3, sorted.size))]
-
         val fee = (player.price * (0.85f + rng.nextFloat() * 0.5f)).toInt()
 
         seller.players.removeAll { it.name == player.name }
@@ -61,13 +91,14 @@ fun MasterLeagueState.simulateAiTransfers() {
 // ==================== PLAYER DEVELOPMENT ====================
 
 fun MasterLeagueState.developPlayers() {
-    // Collect all scorers from the most recent week's results
     val scorers = mutableSetOf<String>()
     for ((_, rounds) in allResults) {
         rounds.lastOrNull()?.forEach { r ->
             for (g in r.goals) scorers.add(g.scorer)
         }
     }
+
+    lastWeekChanges.clear()
 
     val rng = Random(currentWeek * 97 + seasonNumber * 13 + 5)
 
@@ -98,13 +129,16 @@ fun MasterLeagueState.developPlayers() {
                 else if (roll < growthChance + declineChance && newRating > 50) newRating--
 
                 if (newRating != p.rating) {
+                    val delta = newRating - p.rating
                     team.players[i] = p.copy(rating = newRating)
+                    lastWeekChanges[p.name] = delta
+
                     if (team.name == playerTeam.name) {
-                        val dir = if (newRating > p.rating) "UP" else "DOWN"
+                        val dir = if (delta > 0) "UP" else "DOWN"
                         news.add(NewsItem(
-                            currentWeek, seasonNumber, "top",
+                            currentWeek, seasonNumber, "development",
                             "${p.name} ${dir} to ${newRating} OVR",
-                            "Player development"
+                            "Player development  ·  ${if (delta > 0) "+" else ""}$delta"
                         ))
                     }
                 }
@@ -113,12 +147,113 @@ fun MasterLeagueState.developPlayers() {
     }
 }
 
+// ==================== LOAN FINALIZE ====================
+
+fun MasterLeagueState.finalizeLoan(offer: TransferOffer): Boolean {
+    if (offer.status != NegotiationStatus.READY_TO_SIGN) return false
+
+    val loanFee = (offer.player.price * 0.05f).toInt()
+
+    if (budget < loanFee) {
+        offer.status = NegotiationStatus.CANCELLED
+        offer.message = "Insufficient budget for loan fee"
+        return false
+    }
+
+    val newWageBill = weeklyWageBill() + offer.wage
+    if (newWageBill > wageBudget) {
+        offer.status = NegotiationStatus.CANCELLED
+        offer.message = "Wage budget exceeded"
+        return false
+    }
+
+    if (!offer.fromTeam.players.removeAll { it.name == offer.player.name }) {
+        offer.status = NegotiationStatus.CANCELLED
+        offer.message = "Player no longer available"
+        return false
+    }
+
+    val loanYears = if (offer.years > 0) offer.years else 1
+    activeLoans.add(LoanRecord(
+        playerName = offer.player.name,
+        fromTeamName = offer.fromTeam.name,
+        toTeamName = offer.toTeam.name,
+        startSeason = seasonNumber,
+        returnSeason = seasonNumber + loanYears
+    ))
+
+    budget -= loanFee
+    var num = offer.player.number
+    if (playerTeam.players.any { it.number == num }) {
+        num = (1..99).firstOrNull { n -> playerTeam.players.none { it.number == n } } ?: 99
+    }
+    playerTeam.players.add(offer.player.copy(number = num))
+    contractYears[offer.player.name] = offer.years
+
+    transferLog.add(TransferRecord(
+        currentWeek, seasonNumber,
+        "${offer.player.name} (LOAN)",
+        offer.fromTeam.name, playerTeam.name, loanFee
+    ))
+    news.add(NewsItem(
+        currentWeek, seasonNumber, "transfer",
+        "${playerTeam.name} sign ${offer.player.name} on loan from ${offer.fromTeam.name}",
+        "Loan fee: $${"%,d".format(loanFee)} · Returns season ${seasonNumber + loanYears}"
+    ))
+
+    offer.status = NegotiationStatus.COMPLETED
+    offer.message = "Loan completed! Returns season ${seasonNumber + loanYears}"
+    return true
+}
+
+// ==================== LOAN RETURNS ====================
+
+fun MasterLeagueState.processLoanReturns() {
+    if (activeLoans.isEmpty()) return
+
+    val returning = activeLoans.filter { it.returnSeason <= seasonNumber }
+    for (loan in returning) {
+        val borrowTeam = findTeamByName(loan.toTeamName)
+        val origTeam = findTeamByName(loan.fromTeamName)
+
+        if (borrowTeam != null && origTeam != null) {
+            val player = borrowTeam.players.firstOrNull { it.name == loan.playerName }
+            if (player != null) {
+                borrowTeam.players.removeAll { it.name == loan.playerName }
+                var num = player.number
+                if (origTeam.players.any { it.number == num }) {
+                    num = (1..99).firstOrNull { n -> origTeam.players.none { it.number == n } } ?: 99
+                }
+                origTeam.players.add(player.copy(number = num))
+                contractYears.remove(loan.playerName)
+
+                news.add(NewsItem(
+                    currentWeek, seasonNumber, "transfer",
+                    "${loan.playerName} returns to ${origTeam.name} after loan",
+                    "Loan ended"
+                ))
+            }
+        }
+        activeLoans.remove(loan)
+    }
+}
+
+private fun MasterLeagueState.findTeamByName(name: String): Team? {
+    for ((_, ls) in allLeagues) {
+        ls.teams.firstOrNull { it.name == name }?.let { return it }
+    }
+    return null
+}
+
 // ==================== SAVE / LOAD ====================
 
 private fun esc(s: String): String =
     s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", "")
 
 fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
+    // Auto-process any loans that are due before saving
+    processLoanReturns()
+
     return try {
         val sb = StringBuilder()
         sb.append("{\n")
@@ -130,7 +265,6 @@ fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
         sb.append("\"playerTeamName\":\"${esc(playerTeam.name)}\",\n")
         sb.append("\"playerTeamShort\":\"${esc(playerTeam.short)}\",\n")
 
-        // Leagues
         sb.append("\"leagues\":{")
         var f1 = true
         for ((lgName, ls) in allLeagues) {
@@ -149,7 +283,6 @@ fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
         }
         sb.append("},\n")
 
-        // Rosters
         val allTeams = mutableMapOf<String, Team>()
         for ((_, ls) in allLeagues) for (t in ls.teams) allTeams[t.name] = t
         allTeams[playerTeam.name] = playerTeam
@@ -169,7 +302,6 @@ fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
         }
         sb.append("},\n")
 
-        // Contracts
         sb.append("\"contracts\":{")
         var f3 = true
         for ((pn, yrs) in contractYears) {
@@ -179,7 +311,17 @@ fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
         }
         sb.append("},\n")
 
-        // News
+        sb.append("\"loans\":[")
+        activeLoans.forEachIndexed { i, loan ->
+            if (i > 0) sb.append(",")
+            sb.append("{\"pn\":\"${esc(loan.playerName)}\",")
+            sb.append("\"from\":\"${esc(loan.fromTeamName)}\",")
+            sb.append("\"to\":\"${esc(loan.toTeamName)}\",")
+            sb.append("\"start\":${loan.startSeason},")
+            sb.append("\"ret\":${loan.returnSeason}}")
+        }
+        sb.append("],\n")
+
         sb.append("\"news\":[")
         news.takeLast(80).forEachIndexed { i, n ->
             if (i > 0) sb.append(",")
@@ -188,7 +330,6 @@ fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
         }
         sb.append("],\n")
 
-        // Transfers
         sb.append("\"transfers\":[")
         transferLog.takeLast(80).forEachIndexed { i, tr ->
             if (i > 0) sb.append(",")
@@ -197,7 +338,6 @@ fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
         }
         sb.append("],\n")
 
-        // Top scorers
         sb.append("\"scorers\":{")
         var f4 = true
         for ((lg, map) in topScorers) {
@@ -215,7 +355,6 @@ fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
         sb.append("}\n")
 
         sb.append("}\n")
-
         Gdx.files.local(path).writeString(sb.toString(), false)
         Gdx.app?.log("Save", "Saved $path")
         true
@@ -226,6 +365,9 @@ fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
 }
 
 fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? {
+    // Clear global loans first so stale loans don't leak across ML sessions
+    globalLoans.clear()
+
     return try {
         val f = Gdx.files.local(path)
         if (!f.exists()) return null
@@ -245,7 +387,6 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
         world.seasonNumber = root.getInt("seasonNumber", 1)
         world.currentWeek = root.getInt("currentWeek", 0)
 
-        // Leagues
         val leaguesNode = root.get("leagues")
         if (leaguesNode != null) {
             for ((lgName, ls) in world.allLeagues) {
@@ -269,7 +410,6 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
             }
         }
 
-        // Rosters
         val rostersNode = root.get("rosters")
         if (rostersNode != null) {
             val rosterMap = mutableMapOf<String, Team>()
@@ -287,9 +427,7 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
                     val rating = pNode.getInt("r", 75)
                     val num = pNode.getInt("#", 1)
                     val age = pNode.getInt("a", 25)
-                    newPlayers.add(
-                        Player(n, pos, rating, num, age = age, form = 0)
-                    )
+                    newPlayers.add(Player(n, pos, rating, num, age = age, form = 0))
                 }
                 if (newPlayers.isNotEmpty()) {
                     t.players.clear()
@@ -298,7 +436,6 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
             }
         }
 
-        // Contracts
         val contractsNode = root.get("contracts")
         if (contractsNode != null) {
             world.contractYears.clear()
@@ -307,7 +444,19 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
             }
         }
 
-        // News
+        val loansArr = root.get("loans")
+        if (loansArr != null && loansArr.isArray) {
+            for (ln in loansArr) {
+                globalLoans.add(LoanRecord(
+                    playerName = ln.getString("pn", ""),
+                    fromTeamName = ln.getString("from", ""),
+                    toTeamName = ln.getString("to", ""),
+                    startSeason = ln.getInt("start", 1),
+                    returnSeason = ln.getInt("ret", 2)
+                ))
+            }
+        }
+
         world.news.clear()
         val newsArr = root.get("news")
         if (newsArr != null && newsArr.isArray) {
@@ -319,7 +468,6 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
             }
         }
 
-        // Transfers
         world.transferLog.clear()
         val trArr = root.get("transfers")
         if (trArr != null && trArr.isArray) {
@@ -332,7 +480,6 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
             }
         }
 
-        // Top scorers
         world.topScorers.clear()
         val scorersNode = root.get("scorers")
         if (scorersNode != null) {
@@ -354,4 +501,5 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
 fun deleteMasterLeagueSave(path: String = "ml_save.json") {
     val f = Gdx.files.local(path)
     if (f.exists()) f.delete()
+    globalLoans.clear()
 }
