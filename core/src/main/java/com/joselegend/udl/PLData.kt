@@ -411,7 +411,7 @@ object PLData {
         return out
     }
 
-    private fun normalizeNumbers(players: List<Player>): List<Player> {
+    private fun normalizeNumbers(players: List<Player>): MutableList<Player> {
         val used = mutableSetOf<Int>()
         var next = 1
         val out = mutableListOf<Player>()
@@ -428,7 +428,7 @@ object PLData {
         return out
     }
 
-    private fun mergePlayers(existing: List<Player>, extra: List<Player>, max: Int): List<Player> {
+    private fun mergePlayers(existing: List<Player>, extra: List<Player>, max: Int): MutableList<Player> {
         val map = LinkedHashMap<String, Player>()
         for (p in existing) map[normPlayerName(p.name)] = p
         for (p in extra) {
