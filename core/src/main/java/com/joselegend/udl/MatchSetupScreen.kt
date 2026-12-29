@@ -519,8 +519,6 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         }
         drawCentered(stepTitle, w / 2f, h - headerH / 2f, 1.7f, Palette.TEXT_PRIMARY)
 
-        val backPressed = pressedId == "back"
-        val backYOff = if (backPressed) -2f else 0f
         drawCentered(
             "<",
             backRect.x + backRect.width / 2f,
