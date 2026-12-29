@@ -1,0 +1,1272 @@
+{
+  "type": "league",
+  "league": "Uganda Premier League",
+  "country": "Uganda",
+  "total_teams": 16,
+  "teams": [
+    {
+      "team": "Vipers SC",
+      "manager": "John Ayala Luyinda",
+      "stadium": "St Mary's Stadium Kitende",
+      "players": [
+        {
+          "name": "Alfred Macumu",
+          "position": "GK",
+          "rating": 74,
+          "shirt_number": 1
+        },
+        {
+          "name": "Hillary Mukundane",
+          "position": "CB",
+          "rating": 73,
+          "shirt_number": 2
+        },
+        {
+          "name": "Livingstone Mulondo",
+          "position": "CB",
+          "rating": 73,
+          "shirt_number": 4
+        },
+        {
+          "name": "Gavin Kizito",
+          "position": "RB",
+          "rating": 72,
+          "shirt_number": 3
+        },
+        {
+          "name": "Aziizi Kayondo",
+          "position": "LB",
+          "rating": 72,
+          "shirt_number": 5
+        },
+        {
+          "name": "Bobosi Byaruhanga",
+          "position": "CDM",
+          "rating": 73,
+          "shirt_number": 6
+        },
+        {
+          "name": "Bright Anukani",
+          "position": "CM",
+          "rating": 74,
+          "shirt_number": 8
+        },
+        {
+          "name": "Allan Okello",
+          "position": "CAM",
+          "rating": 74,
+          "shirt_number": 10
+        },
+        {
+          "name": "Elvis Ngonde",
+          "position": "CM",
+          "rating": 73,
+          "shirt_number": 14
+        },
+        {
+          "name": "Denis Omedi",
+          "position": "ST",
+          "rating": 75,
+          "shirt_number": 9
+        },
+        {
+          "name": "Yunus Sentamu",
+          "position": "ST",
+          "rating": 74,
+          "shirt_number": 19
+        },
+        {
+          "name": "Milton Karisa",
+          "position": "RW",
+          "rating": 73,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "KCCA FC",
+      "manager": "Abdallah Mubiru",
+      "stadium": "Lugogo Stadium",
+      "players": [
+        {
+          "name": "Anthony Emojong",
+          "position": "GK",
+          "rating": 73,
+          "shirt_number": 1
+        },
+        {
+          "name": "Filbert Obenchan",
+          "position": "CB",
+          "rating": 72,
+          "shirt_number": 4
+        },
+        {
+          "name": "Peter Magambo",
+          "position": "CB",
+          "rating": 71,
+          "shirt_number": 2
+        },
+        {
+          "name": "Herbert Achai",
+          "position": "RB",
+          "rating": 71,
+          "shirt_number": 3
+        },
+        {
+          "name": "Rogers Torach",
+          "position": "LB",
+          "rating": 71,
+          "shirt_number": 5
+        },
+        {
+          "name": "Joel Sserunjogi",
+          "position": "CDM",
+          "rating": 71,
+          "shirt_number": 6
+        },
+        {
+          "name": "Moses Waiswa",
+          "position": "CM",
+          "rating": 73,
+          "shirt_number": 8
+        },
+        {
+          "name": "Ashraf Mugume",
+          "position": "CAM",
+          "rating": 72,
+          "shirt_number": 10
+        },
+        {
+          "name": "Allan Oyirwoth",
+          "position": "CM",
+          "rating": 71,
+          "shirt_number": 14
+        },
+        {
+          "name": "Sadat Anaku",
+          "position": "ST",
+          "rating": 73,
+          "shirt_number": 9
+        },
+        {
+          "name": "Derrick Nsibambi",
+          "position": "ST",
+          "rating": 73,
+          "shirt_number": 19
+        },
+        {
+          "name": "Travis Mutyaba",
+          "position": "RW",
+          "rating": 72,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "SC Villa",
+      "manager": "Morley Byekwaso",
+      "stadium": "Mutesa II Stadium Wankulukuku",
+      "players": [
+        {
+          "name": "Nafian Alionzi",
+          "position": "GK",
+          "rating": 72,
+          "shirt_number": 1
+        },
+        {
+          "name": "Kenneth Semakula",
+          "position": "CB",
+          "rating": 71,
+          "shirt_number": 4
+        },
+        {
+          "name": "Charles Bbale",
+          "position": "CB",
+          "rating": 70,
+          "shirt_number": 2
+        },
+        {
+          "name": "Jonas Torach",
+          "position": "RB",
+          "rating": 70,
+          "shirt_number": 3
+        },
+        {
+          "name": "Umar Lutalo",
+          "position": "LB",
+          "rating": 70,
+          "shirt_number": 5
+        },
+        {
+          "name": "Patrick Mbowa",
+          "position": "CDM",
+          "rating": 71,
+          "shirt_number": 6
+        },
+        {
+          "name": "Simon Ssemujju",
+          "position": "CM",
+          "rating": 72,
+          "shirt_number": 8
+        },
+        {
+          "name": "Ronald Ssekiganda",
+          "position": "CAM",
+          "rating": 72,
+          "shirt_number": 10
+        },
+        {
+          "name": "Isaac Ogwang",
+          "position": "CM",
+          "rating": 71,
+          "shirt_number": 14
+        },
+        {
+          "name": "Charles Lwanga",
+          "position": "ST",
+          "rating": 73,
+          "shirt_number": 9
+        },
+        {
+          "name": "Hakim Kiwanuka",
+          "position": "ST",
+          "rating": 72,
+          "shirt_number": 19
+        },
+        {
+          "name": "Viane Ssekajugo",
+          "position": "RW",
+          "rating": 72,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "Express FC",
+      "manager": "Wasswa Bbosa",
+      "stadium": "Wankulukuku Stadium",
+      "players": [
+        {
+          "name": "Emmanuel Kalyowa",
+          "position": "GK",
+          "rating": 71,
+          "shirt_number": 1
+        },
+        {
+          "name": "Yaya Muzamir",
+          "position": "CB",
+          "rating": 70,
+          "shirt_number": 4
+        },
+        {
+          "name": "Isaac Sserwadda",
+          "position": "CB",
+          "rating": 70,
+          "shirt_number": 2
+        },
+        {
+          "name": "Davis Ssali",
+          "position": "RB",
+          "rating": 69,
+          "shirt_number": 3
+        },
+        {
+          "name": "Andrew Kaggwa",
+          "position": "LB",
+          "rating": 69,
+          "shirt_number": 5
+        },
+        {
+          "name": "Ramz Ssekamatte",
+          "position": "CDM",
+          "rating": 70,
+          "shirt_number": 6
+        },
+        {
+          "name": "Alphonse Ssemazzi",
+          "position": "CM",
+          "rating": 71,
+          "shirt_number": 8
+        },
+        {
+          "name": "Allan Kayiwa",
+          "position": "CAM",
+          "rating": 71,
+          "shirt_number": 10
+        },
+        {
+          "name": "Moses Kiggundu",
+          "position": "CM",
+          "rating": 70,
+          "shirt_number": 14
+        },
+        {
+          "name": "Isaac Wamala",
+          "position": "ST",
+          "rating": 72,
+          "shirt_number": 9
+        },
+        {
+          "name": "Denis Ssebufu",
+          "position": "ST",
+          "rating": 71,
+          "shirt_number": 19
+        },
+        {
+          "name": "Sadam Masereka",
+          "position": "RW",
+          "rating": 71,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "URA FC",
+      "manager": "Alex Isabirye",
+      "stadium": "Mehta Stadium Lugazi",
+      "players": [
+        {
+          "name": "Hannington Ssebwalunyo",
+          "position": "GK",
+          "rating": 70,
+          "shirt_number": 1
+        },
+        {
+          "name": "Benjamin Nyakoojo",
+          "position": "CB",
+          "rating": 70,
+          "shirt_number": 4
+        },
+        {
+          "name": "Enock Walusimbi",
+          "position": "CB",
+          "rating": 70,
+          "shirt_number": 2
+        },
+        {
+          "name": "Derrick Ngoobi",
+          "position": "RB",
+          "rating": 69,
+          "shirt_number": 3
+        },
+        {
+          "name": "Godfrey Ssekandi",
+          "position": "LB",
+          "rating": 69,
+          "shirt_number": 5
+        },
+        {
+          "name": "Ibrahim Kazindula",
+          "position": "CDM",
+          "rating": 70,
+          "shirt_number": 6
+        },
+        {
+          "name": "Alfred Leku",
+          "position": "CM",
+          "rating": 70,
+          "shirt_number": 8
+        },
+        {
+          "name": "Davis Kamara",
+          "position": "CAM",
+          "rating": 70,
+          "shirt_number": 10
+        },
+        {
+          "name": "Julius Ssekitoleko",
+          "position": "CM",
+          "rating": 70,
+          "shirt_number": 14
+        },
+        {
+          "name": "Bruno Bunyaga",
+          "position": "ST",
+          "rating": 71,
+          "shirt_number": 9
+        },
+        {
+          "name": "Ivan Ahimbisibwe",
+          "position": "ST",
+          "rating": 70,
+          "shirt_number": 19
+        },
+        {
+          "name": "John Ssekibengo",
+          "position": "RW",
+          "rating": 70,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "BUL FC",
+      "manager": "Abbey Kikomeko",
+      "stadium": "Kakindu Stadium Jinja",
+      "players": [
+        {
+          "name": "Tom Ikara",
+          "position": "GK",
+          "rating": 70,
+          "shirt_number": 1
+        },
+        {
+          "name": "Nicholas Mwere",
+          "position": "CB",
+          "rating": 70,
+          "shirt_number": 4
+        },
+        {
+          "name": "Ronald Otti",
+          "position": "CB",
+          "rating": 69,
+          "shirt_number": 2
+        },
+        {
+          "name": "Gerald Ogweti",
+          "position": "RB",
+          "rating": 69,
+          "shirt_number": 3
+        },
+        {
+          "name": "Aggrey Madoi",
+          "position": "LB",
+          "rating": 69,
+          "shirt_number": 5
+        },
+        {
+          "name": "Kirizestom Ntambi",
+          "position": "CDM",
+          "rating": 70,
+          "shirt_number": 6
+        },
+        {
+          "name": "Joel Madondo",
+          "position": "CM",
+          "rating": 70,
+          "shirt_number": 8
+        },
+        {
+          "name": "Jerome Kirya",
+          "position": "CAM",
+          "rating": 70,
+          "shirt_number": 10
+        },
+        {
+          "name": "Alex Kitata",
+          "position": "CM",
+          "rating": 70,
+          "shirt_number": 14
+        },
+        {
+          "name": "Ivan Wani",
+          "position": "ST",
+          "rating": 71,
+          "shirt_number": 9
+        },
+        {
+          "name": "Paul Ssekulima",
+          "position": "ST",
+          "rating": 70,
+          "shirt_number": 19
+        },
+        {
+          "name": "Mathew Odongo",
+          "position": "RW",
+          "rating": 70,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "Maroons FC",
+      "manager": "Douglas Bamweyana",
+      "stadium": "Luzira Prisons Ground",
+      "players": [
+        {
+          "name": "Yusuf Wasswa",
+          "position": "GK",
+          "rating": 68,
+          "shirt_number": 1
+        },
+        {
+          "name": "Timothy Bamukyaye",
+          "position": "CB",
+          "rating": 68,
+          "shirt_number": 4
+        },
+        {
+          "name": "Karim Ndugwa",
+          "position": "CB",
+          "rating": 68,
+          "shirt_number": 2
+        },
+        {
+          "name": "Nickson Ndugwa",
+          "position": "RB",
+          "rating": 67,
+          "shirt_number": 3
+        },
+        {
+          "name": "Fred Ambayo",
+          "position": "LB",
+          "rating": 67,
+          "shirt_number": 5
+        },
+        {
+          "name": "David Ssemakula",
+          "position": "CDM",
+          "rating": 68,
+          "shirt_number": 6
+        },
+        {
+          "name": "Norman Odipio",
+          "position": "CM",
+          "rating": 68,
+          "shirt_number": 8
+        },
+        {
+          "name": "Moses Kizza",
+          "position": "CAM",
+          "rating": 68,
+          "shirt_number": 10
+        },
+        {
+          "name": "Ivan Bulwadda",
+          "position": "CM",
+          "rating": 68,
+          "shirt_number": 14
+        },
+        {
+          "name": "Solomon Walusimbi",
+          "position": "ST",
+          "rating": 69,
+          "shirt_number": 9
+        },
+        {
+          "name": "Erick Kyambadde",
+          "position": "ST",
+          "rating": 68,
+          "shirt_number": 19
+        },
+        {
+          "name": "Ibrahim Juma",
+          "position": "RW",
+          "rating": 68,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "Wakiso Giants",
+      "manager": "Charles Livingstone Mbabazi",
+      "stadium": "Wakisha Grounds",
+      "players": [
+        {
+          "name": "Bashir Ssekagya",
+          "position": "GK",
+          "rating": 68,
+          "shirt_number": 1
+        },
+        {
+          "name": "Edward Satulo",
+          "position": "CB",
+          "rating": 68,
+          "shirt_number": 4
+        },
+        {
+          "name": "Kenneth Ssekiganda",
+          "position": "CB",
+          "rating": 68,
+          "shirt_number": 2
+        },
+        {
+          "name": "Herbert Ssekabira",
+          "position": "RB",
+          "rating": 67,
+          "shirt_number": 3
+        },
+        {
+          "name": "Amos Mwesigwa",
+          "position": "LB",
+          "rating": 67,
+          "shirt_number": 5
+        },
+        {
+          "name": "Ssekandi Fahad",
+          "position": "CDM",
+          "rating": 68,
+          "shirt_number": 6
+        },
+        {
+          "name": "Ronald Mweli",
+          "position": "CM",
+          "rating": 68,
+          "shirt_number": 8
+        },
+        {
+          "name": "Sharif Ssengendo",
+          "position": "CAM",
+          "rating": 68,
+          "shirt_number": 10
+        },
+        {
+          "name": "Titus Ssali",
+          "position": "CM",
+          "rating": 68,
+          "shirt_number": 14
+        },
+        {
+          "name": "Joshua Lubwama",
+          "position": "ST",
+          "rating": 69,
+          "shirt_number": 9
+        },
+        {
+          "name": "Ivan Kigozi",
+          "position": "ST",
+          "rating": 68,
+          "shirt_number": 19
+        },
+        {
+          "name": "Aziz Muwonge",
+          "position": "RW",
+          "rating": 68,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "Bright Stars",
+      "manager": "Paul Kiwanuka",
+      "stadium": "Champions Stadium Mwererwe",
+      "players": [
+        {
+          "name": "Emma Kalyowa",
+          "position": "GK",
+          "rating": 67,
+          "shirt_number": 1
+        },
+        {
+          "name": "Daniel Ssekitto",
+          "position": "CB",
+          "rating": 67,
+          "shirt_number": 4
+        },
+        {
+          "name": "Joseph Janjua",
+          "position": "CB",
+          "rating": 66,
+          "shirt_number": 2
+        },
+        {
+          "name": "Sam Ssekitto",
+          "position": "RB",
+          "rating": 66,
+          "shirt_number": 3
+        },
+        {
+          "name": "Michael Opeto",
+          "position": "LB",
+          "rating": 66,
+          "shirt_number": 5
+        },
+        {
+          "name": "Ashraf Ssekitto",
+          "position": "CDM",
+          "rating": 67,
+          "shirt_number": 6
+        },
+        {
+          "name": "Augustine Nsumba",
+          "position": "CM",
+          "rating": 67,
+          "shirt_number": 8
+        },
+        {
+          "name": "Alfred Onega",
+          "position": "CAM",
+          "rating": 67,
+          "shirt_number": 10
+        },
+        {
+          "name": "Israel Ssebuguzi",
+          "position": "CM",
+          "rating": 67,
+          "shirt_number": 14
+        },
+        {
+          "name": "Yusuf Ndifuna",
+          "position": "ST",
+          "rating": 68,
+          "shirt_number": 9
+        },
+        {
+          "name": "Isaac Ssali",
+          "position": "ST",
+          "rating": 67,
+          "shirt_number": 19
+        },
+        {
+          "name": "Robert Kizza",
+          "position": "RW",
+          "rating": 67,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "Kitara FC",
+      "manager": "Ibrahim Kirya",
+      "stadium": "Masindi Municipal Stadium",
+      "players": [
+        {
+          "name": "Chrispus Kusiima",
+          "position": "GK",
+          "rating": 67,
+          "shirt_number": 1
+        },
+        {
+          "name": "Rogers Mugisha",
+          "position": "CB",
+          "rating": 67,
+          "shirt_number": 4
+        },
+        {
+          "name": "Benjamin Nyakoojo",
+          "position": "CB",
+          "rating": 67,
+          "shirt_number": 2
+        },
+        {
+          "name": "Edmondo Mwesigwa",
+          "position": "RB",
+          "rating": 66,
+          "shirt_number": 3
+        },
+        {
+          "name": "Patrick Senyondo",
+          "position": "LB",
+          "rating": 66,
+          "shirt_number": 5
+        },
+        {
+          "name": "Denis Businge",
+          "position": "CDM",
+          "rating": 67,
+          "shirt_number": 6
+        },
+        {
+          "name": "Brian Mwesigwa",
+          "position": "CM",
+          "rating": 67,
+          "shirt_number": 8
+        },
+        {
+          "name": "Paul Kaggwa",
+          "position": "CAM",
+          "rating": 67,
+          "shirt_number": 10
+        },
+        {
+          "name": "Joel Kaggwa",
+          "position": "CM",
+          "rating": 67,
+          "shirt_number": 14
+        },
+        {
+          "name": "Denis Omedi",
+          "position": "ST",
+          "rating": 68,
+          "shirt_number": 9
+        },
+        {
+          "name": "Sadam Ssebaggala",
+          "position": "ST",
+          "rating": 67,
+          "shirt_number": 19
+        },
+        {
+          "name": "Charles Musige",
+          "position": "RW",
+          "rating": 67,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "NEC FC",
+      "manager": "Hussein Mbalangu",
+      "stadium": "Bugolobi Grounds",
+      "players": [
+        {
+          "name": "Humphrey Oyirwoth",
+          "position": "GK",
+          "rating": 66,
+          "shirt_number": 1
+        },
+        {
+          "name": "Isaac Kirabira",
+          "position": "CB",
+          "rating": 66,
+          "shirt_number": 4
+        },
+        {
+          "name": "Lawrence Kaggwa",
+          "position": "CB",
+          "rating": 66,
+          "shirt_number": 2
+        },
+        {
+          "name": "Moses Aliro",
+          "position": "RB",
+          "rating": 65,
+          "shirt_number": 3
+        },
+        {
+          "name": "Joshua Kigozi",
+          "position": "LB",
+          "rating": 65,
+          "shirt_number": 5
+        },
+        {
+          "name": "Daniel Mwesigwa",
+          "position": "CDM",
+          "rating": 66,
+          "shirt_number": 6
+        },
+        {
+          "name": "Emmanuel Wasswa",
+          "position": "CM",
+          "rating": 66,
+          "shirt_number": 8
+        },
+        {
+          "name": "Ibrahim Kaggwa",
+          "position": "CAM",
+          "rating": 66,
+          "shirt_number": 10
+        },
+        {
+          "name": "Ambrose Ssemakula",
+          "position": "CM",
+          "rating": 66,
+          "shirt_number": 14
+        },
+        {
+          "name": "Emmanuel Odongo",
+          "position": "ST",
+          "rating": 67,
+          "shirt_number": 9
+        },
+        {
+          "name": "Samuel Ssekamate",
+          "position": "ST",
+          "rating": 66,
+          "shirt_number": 19
+        },
+        {
+          "name": "Musa Ssebuguzi",
+          "position": "RW",
+          "rating": 66,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "Lugazi FC",
+      "manager": "Sula Matovu",
+      "stadium": "Lugazi Stadium",
+      "players": [
+        {
+          "name": "Peter Katimbo",
+          "position": "GK",
+          "rating": 65,
+          "shirt_number": 1
+        },
+        {
+          "name": "Isaac Lukwago",
+          "position": "CB",
+          "rating": 65,
+          "shirt_number": 4
+        },
+        {
+          "name": "Steven Bogere",
+          "position": "CB",
+          "rating": 65,
+          "shirt_number": 2
+        },
+        {
+          "name": "Augustine Ssekabira",
+          "position": "RB",
+          "rating": 64,
+          "shirt_number": 3
+        },
+        {
+          "name": "Joshua Ssekabira",
+          "position": "LB",
+          "rating": 64,
+          "shirt_number": 5
+        },
+        {
+          "name": "Charles Kaggwa",
+          "position": "CDM",
+          "rating": 65,
+          "shirt_number": 6
+        },
+        {
+          "name": "Moses Kizito",
+          "position": "CM",
+          "rating": 65,
+          "shirt_number": 8
+        },
+        {
+          "name": "Ibrahim Wamala",
+          "position": "CAM",
+          "rating": 65,
+          "shirt_number": 10
+        },
+        {
+          "name": "Yusuf Ssebuufu",
+          "position": "CM",
+          "rating": 65,
+          "shirt_number": 14
+        },
+        {
+          "name": "Emmanuel Ssebuufu",
+          "position": "ST",
+          "rating": 66,
+          "shirt_number": 9
+        },
+        {
+          "name": "Denis Lukwago",
+          "position": "ST",
+          "rating": 65,
+          "shirt_number": 19
+        },
+        {
+          "name": "Ivan Kaggwa",
+          "position": "RW",
+          "rating": 65,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "Mbarara City",
+      "manager": "Brian Ssenyondo",
+      "stadium": "Kakyeka Stadium",
+      "players": [
+        {
+          "name": "Bashir Kizza",
+          "position": "GK",
+          "rating": 65,
+          "shirt_number": 1
+        },
+        {
+          "name": "Hillary Kaggwa",
+          "position": "CB",
+          "rating": 65,
+          "shirt_number": 4
+        },
+        {
+          "name": "Isaac Musinguzi",
+          "position": "CB",
+          "rating": 65,
+          "shirt_number": 2
+        },
+        {
+          "name": "Caleb Kaggwa",
+          "position": "RB",
+          "rating": 64,
+          "shirt_number": 3
+        },
+        {
+          "name": "Emmanuel Businge",
+          "position": "LB",
+          "rating": 64,
+          "shirt_number": 5
+        },
+        {
+          "name": "Nelson Ssekamate",
+          "position": "CDM",
+          "rating": 65,
+          "shirt_number": 6
+        },
+        {
+          "name": "Simon Ssekamate",
+          "position": "CM",
+          "rating": 65,
+          "shirt_number": 8
+        },
+        {
+          "name": "Ibrahim Mwesigwa",
+          "position": "CAM",
+          "rating": 65,
+          "shirt_number": 10
+        },
+        {
+          "name": "Godfrey Kaggwa",
+          "position": "CM",
+          "rating": 65,
+          "shirt_number": 14
+        },
+        {
+          "name": "Alex Kizza",
+          "position": "ST",
+          "rating": 66,
+          "shirt_number": 9
+        },
+        {
+          "name": "Isaac Wasswa",
+          "position": "ST",
+          "rating": 65,
+          "shirt_number": 19
+        },
+        {
+          "name": "Vicent Ssekamate",
+          "position": "RW",
+          "rating": 65,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "Police FC",
+      "manager": "Paddy Sserunkuma",
+      "stadium": "Kabaka Kyabaggu Stadium",
+      "players": [
+        {
+          "name": "Derrick Ssekitto",
+          "position": "GK",
+          "rating": 64,
+          "shirt_number": 1
+        },
+        {
+          "name": "Ibrahim Sserunkuma",
+          "position": "CB",
+          "rating": 64,
+          "shirt_number": 4
+        },
+        {
+          "name": "Isaac Businge",
+          "position": "CB",
+          "rating": 64,
+          "shirt_number": 2
+        },
+        {
+          "name": "Hillary Wasswa",
+          "position": "RB",
+          "rating": 63,
+          "shirt_number": 3
+        },
+        {
+          "name": "Isaac Ssebuufu",
+          "position": "LB",
+          "rating": 63,
+          "shirt_number": 5
+        },
+        {
+          "name": "Samuel Kaggwa",
+          "position": "CDM",
+          "rating": 64,
+          "shirt_number": 6
+        },
+        {
+          "name": "Ibrahim Ssebuufu",
+          "position": "CM",
+          "rating": 64,
+          "shirt_number": 8
+        },
+        {
+          "name": "Isaac Mwesigwa",
+          "position": "CAM",
+          "rating": 64,
+          "shirt_number": 10
+        },
+        {
+          "name": "Musa Kaggwa",
+          "position": "CM",
+          "rating": 64,
+          "shirt_number": 14
+        },
+        {
+          "name": "Isaac Ssekamate",
+          "position": "ST",
+          "rating": 65,
+          "shirt_number": 9
+        },
+        {
+          "name": "Isaac Kaggwa",
+          "position": "ST",
+          "rating": 64,
+          "shirt_number": 19
+        },
+        {
+          "name": "Joseph Ssebuufu",
+          "position": "RW",
+          "rating": 64,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "Gaddafi FC",
+      "manager": "Umar Ssekitto",
+      "stadium": "Gaddafi Barracks Grounds",
+      "players": [
+        {
+          "name": "Amos Kizza",
+          "position": "GK",
+          "rating": 64,
+          "shirt_number": 1
+        },
+        {
+          "name": "Musa Mwesigwa",
+          "position": "CB",
+          "rating": 64,
+          "shirt_number": 4
+        },
+        {
+          "name": "Ibrahim Kaggwa",
+          "position": "CB",
+          "rating": 64,
+          "shirt_number": 2
+        },
+        {
+          "name": "Samuel Ssekamate",
+          "position": "RB",
+          "rating": 63,
+          "shirt_number": 3
+        },
+        {
+          "name": "Isaac Wasswa",
+          "position": "LB",
+          "rating": 63,
+          "shirt_number": 5
+        },
+        {
+          "name": "Godfrey Businge",
+          "position": "CDM",
+          "rating": 64,
+          "shirt_number": 6
+        },
+        {
+          "name": "Isaac Mwesigwa",
+          "position": "CM",
+          "rating": 64,
+          "shirt_number": 8
+        },
+        {
+          "name": "Isaac Ssekamate",
+          "position": "CAM",
+          "rating": 64,
+          "shirt_number": 10
+        },
+        {
+          "name": "Joseph Businge",
+          "position": "CM",
+          "rating": 64,
+          "shirt_number": 14
+        },
+        {
+          "name": "Samuel Ssebuufu",
+          "position": "ST",
+          "rating": 65,
+          "shirt_number": 9
+        },
+        {
+          "name": "Ibrahim Ssekamate",
+          "position": "ST",
+          "rating": 64,
+          "shirt_number": 19
+        },
+        {
+          "name": "Isaac Ssebuufu",
+          "position": "RW",
+          "rating": 64,
+          "shirt_number": 11
+        }
+      ]
+    },
+    {
+      "team": "Busoga United",
+      "manager": "Peter Onen",
+      "stadium": "Kakindu Stadium",
+      "players": [
+        {
+          "name": "Emmanuel Mwesigwa",
+          "position": "GK",
+          "rating": 63,
+          "shirt_number": 1
+        },
+        {
+          "name": "Isaac Kaggwa",
+          "position": "CB",
+          "rating": 63,
+          "shirt_number": 4
+        },
+        {
+          "name": "Ibrahim Businge",
+          "position": "CB",
+          "rating": 63,
+          "shirt_number": 2
+        },
+        {
+          "name": "Isaac Ssekabira",
+          "position": "RB",
+          "rating": 62,
+          "shirt_number": 3
+        },
+        {
+          "name": "Joseph Ssekamate",
+          "position": "LB",
+          "rating": 62,
+          "shirt_number": 5
+        },
+        {
+          "name": "Isaac Wasswa",
+          "position": "CDM",
+          "rating": 63,
+          "shirt_number": 6
+        },
+        {
+          "name": "Samuel Kaggwa",
+          "position": "CM",
+          "rating": 63,
+          "shirt_number": 8
+        },
+        {
+          "name": "Isaac Ssekamate",
+          "position": "CAM",
+          "rating": 63,
+          "shirt_number": 10
+        },
+        {
+          "name": "Musa Businge",
+          "position": "CM",
+          "rating": 63,
+          "shirt_number": 14
+        },
+        {
+          "name": "Ibrahim Ssekamate",
+          "position": "ST",
+          "rating": 64,
+          "shirt_number": 9
+        },
+        {
+          "name": "Isaac Ssebuufu",
+          "position": "ST",
+          "rating": 63,
+          "shirt_number": 19
+        },
+        {
+          "name": "Joseph Ssebuufu",
+          "position": "RW",
+          "rating": 63,
+          "shirt_number": 11
+        }
+      ]
+    }
+  ]
+}
