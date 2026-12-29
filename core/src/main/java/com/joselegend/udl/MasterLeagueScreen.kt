@@ -51,7 +51,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     private val tabNames = listOf("MY LEAGUE", "ALL LEAGUES", "RESULTS", "NEWS", "SCORERS", "QUALIFIED")
 
     private data class InfoRow(
-        val kind: Int, // 0 section header, 1 competition, 2 league header, 3 team row
+        val kind: Int,
         val text1: String,
         val text2: String,
         val color: Color
@@ -62,6 +62,15 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         pressedKey = null
         downAction = null
 
+        // Auto-load save if there is no active world
+        if (game.masterLeague == null && game.masterWorld == null) {
+            val loaded = loadMasterLeagueFromFile()
+            if (loaded != null) {
+                game.masterLeague = loaded
+                game.masterWorld = loaded
+                game.playerTeam = loaded.playerTeam
+            }
+        }
         if (game.masterLeague == null && game.masterWorld != null) {
             game.masterLeague = game.masterWorld
         }
@@ -77,6 +86,11 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             game.lastResult?.let { res ->
                 ml.advanceWeek(res)
                 game.lastResult = null
+
+                // AI + development + save
+                ml.developPlayers()
+                ml.simulateAiTransfers()
+                ml.saveToFile()
 
                 val pName = ml.playerTeam.name
                 val pScore = if (res.homeTeam.name == pName) res.homeScore else res.awayScore
@@ -189,7 +203,10 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
     private fun handleBack() {
         when {
-            mode == 1 -> game.setScreen(MenuScreen(game))
+            mode == 1 -> {
+                game.masterLeague?.saveToFile()
+                game.setScreen(MenuScreen(game))
+            }
             selectedLeague != null -> { selectedLeague = null; scroll.reset() }
             else -> game.setScreen(MenuScreen(game))
         }
@@ -207,6 +224,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         selectedLeague = null
         viewLeague = world.league.name
         scroll.reset()
+        world.saveToFile()
     }
 
     private fun checkSeasonEnd() {
@@ -225,6 +243,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         viewLeague = newWorld.league.name
         dashTab = 0
         scroll.reset()
+        newWorld.saveToFile()
     }
 
     private fun startNextMatch() {
@@ -243,9 +262,11 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
     private fun simulateWeek() {
         val ml = game.masterLeague ?: return
-        val ls = ml.allLeagues[ml.userLeagueName] ?: ml.league
 
         ml.advanceWeek(null)
+        ml.developPlayers()
+        ml.simulateAiTransfers()
+        ml.saveToFile()
 
         val latest = ml.latestResults(ml.userLeagueName)
         val pName = ml.playerTeam.name
@@ -377,9 +398,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     val chipY = contentTop - chipH
                     val listTop = chipY - 8f
                     var ch = 0f
-                    for (r in rounds) {
-                        ch += 26f + r.size * 28f + 10f
-                    }
+                    for (r in rounds) ch += 26f + r.size * 28f + 10f
                     contentH = ch
                     visibleH = (listTop - contentBottom).coerceAtLeast(1f)
                     trackTop = listTop
@@ -407,10 +426,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     var ch = 0f
                     for (row in rows) {
                         ch += when (row.kind) {
-                            0 -> 28f
-                            1 -> 44f
-                            2 -> 24f
-                            else -> 24f
+                            0 -> 28f; 1 -> 44f; 2 -> 24f; else -> 24f
                         }
                     }
                     contentH = ch
@@ -894,7 +910,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val sorted = ml.standingsSorted(leagueName)
         val rowsTop = listTop - headerH
 
-        // Subtle header background
         if (rowsTop - 2f > contentBottom) {
             Ui.roundedRectFilled(game.shapes, margin, rowsTop + 2f, w - margin * 2f, headerH - 4f, 6f,
                 Color(0.08f, 0.12f, 0.20f, 0.85f))
@@ -1101,7 +1116,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             val col = medalColor(i + 1)
             Ui.roundedRectFilled(game.shapes, margin + 4f, rowY + 4f, 6f, rowHh - 8f, 3f, col)
 
-            // Medal circle
             val cy = (clipBottom + clipTop) / 2f
             val medalCx = margin + 36f
             game.shapes.color = Color(1f, 1f, 1f, 0.20f)
@@ -1172,10 +1186,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         var y = listTop + scroll.offset
         for (row in rows) {
             val h = when (row.kind) {
-                0 -> 28f
-                1 -> 44f
-                2 -> 24f
-                else -> 24f
+                0 -> 28f; 1 -> 44f; 2 -> 24f; else -> 24f
             }
             val bottom = y - h
             if (bottom < contentBottom || y > listTop) {
@@ -1211,10 +1222,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         var y = listTop + scroll.offset
         for (row in rows) {
             val h = when (row.kind) {
-                0 -> 28f
-                1 -> 44f
-                2 -> 24f
-                else -> 24f
+                0 -> 28f; 1 -> 44f; 2 -> 24f; else -> 24f
             }
             val bottom = y - h
             if (bottom < contentBottom || y > listTop) {
