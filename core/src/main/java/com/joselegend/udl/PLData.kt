@@ -1,6 +1,7 @@
 package com.joselegend.udl
 
 import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.files.FileHandle
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.utils.JsonReader
 import com.badlogic.gdx.utils.JsonValue
@@ -168,6 +169,62 @@ object PLData {
         return null
     }
 
+    /**
+     * Extracts team entries from ANY supported JSON structure:
+     *   1. { "teams": [ { ... }, { ... } ] }         (league file)
+     *   2. { "team": { "name": "...", "players": [...] } }   (nested single team)
+     *   3. { "team": "Name", "players": [...] }      (flat single team)
+     */
+    private fun extractEntries(root: JsonValue): List<JsonValue> {
+        val teamsArr = root.get("teams")
+        if (teamsArr != null && teamsArr.isArray) {
+            val l = mutableListOf<JsonValue>()
+            for (v in teamsArr) l.add(v)
+            return l
+        }
+        val teamNode = root.get("team")
+        if (teamNode != null && teamNode.isObject) {
+            return listOf(teamNode)
+        }
+        if (root.has("players")) {
+            return listOf(root)
+        }
+        return emptyList()
+    }
+
+    /** Reads team name from any of the common field layouts. */
+    private fun extractTeamName(tv: JsonValue): String {
+        val t = tv.get("team")
+        if (t != null && t.isString) return tv.getString("team", "")
+        val n = tv.get("name")
+        if (n != null && n.isString) return tv.getString("name", "")
+        return ""
+    }
+
+    private fun extractManager(tv: JsonValue): String {
+        val m = tv.getString("manager", "")
+        if (m.isNotBlank()) return m
+        return tv.getString("coach", "")
+    }
+
+    private fun extractStadium(tv: JsonValue): String {
+        val s = tv.get("stadium")
+        if (s == null || s.isNull) return ""
+        if (s.isString) return s.asString()
+        if (s.isArray) {
+            val list = mutableListOf<String>()
+            for (v in s) if (v.isString) list.add(v.asString())
+            return list.joinToString(", ")
+        }
+        return ""
+    }
+
+    private fun extractPlayerRating(p: JsonValue): Int = when {
+        p.has("random_rating") -> p.getInt("random_rating", 75)
+        p.has("rating") -> p.getInt("rating", 75)
+        else -> 75
+    }
+
     private fun parseTeams(
         root: JsonValue,
         leagueName: String,
@@ -179,20 +236,11 @@ object PLData {
     ): List<Team> {
         val out = mutableListOf<Team>()
         val rootCountry = root.getString("country", "")
-        val teamsArr = root.get("teams")
-
-        val entries: List<JsonValue> = when {
-            teamsArr != null && teamsArr.isArray -> {
-                val l = mutableListOf<JsonValue>()
-                for (v in teamsArr) l.add(v)
-                l
-            }
-            root.has("players") -> listOf(root)
-            else -> emptyList()
-        }
+        val entries = extractEntries(root)
 
         for (tv in entries) {
-            val name = tv.getString("team", forcedCountry ?: "")
+            val rawName = extractTeamName(tv)
+            val name = rawName.ifBlank { forcedCountry ?: "" }
             if (name.isBlank()) continue
 
             val players = mutableListOf<Player>()
@@ -211,7 +259,7 @@ object PLData {
                     } else shirtVal.asInt()
                     usedNumbers.add(shirtNum)
                     val pos = mapPosition(pname, p.getString("position", "Midfielder"))
-                    val rating = p.getInt("random_rating", 75)
+                    val rating = extractPlayerRating(p)
                     players.add(Player(pname, pos, rating, shirtNum))
                 }
             }
@@ -240,8 +288,8 @@ object PLData {
             }
 
             val r = computeRatings(players)
-            val manager = tv.getString("manager", "")
-            val stadium = tv.getString("stadium", "")
+            val manager = extractManager(tv)
+            val stadium = extractStadium(tv)
 
             out.add(
                 Team(
@@ -264,31 +312,132 @@ object PLData {
         return out
     }
 
-    /** Loads all league JSONs + country JSONs present in assets. */
+    // ---------- Auto-discovery of ALL JSON files ----------
+
+    private fun listJsonFiles(): List<FileHandle> {
+        val dirs = listOf("", "dataset", "dataset/")
+        val out = LinkedHashMap<String, FileHandle>()
+
+        for (d in dirs) {
+            try {
+                val dirHandle = if (d.isBlank()) Gdx.files.internal("") else Gdx.files.internal(d)
+                if (!dirHandle.exists() || !dirHandle.isDirectory) continue
+                val children = try { dirHandle.list() } catch (e: Exception) { continue }
+                for (f in children) {
+                    if (!f.isDirectory && f.extension().equals("json", true)) {
+                        out[f.path().lowercase()] = f
+                    }
+                }
+            } catch (e: Exception) {
+                Gdx.app?.log("PLData", "listJsonFiles err $d: ${e.message}")
+            }
+        }
+        return out.values.toList()
+    }
+
+    private fun fileBaseName(f: FileHandle): String =
+        f.nameWithoutExtension().replace("_", " ").trim()
+
+    private fun normalizeKey(s: String): String =
+        s.lowercase().replace(Regex("[^a-z0-9]"), "")
+
+    private val countryByKey: Map<String, CountryInfo> by lazy {
+        val m = HashMap<String, CountryInfo>()
+        for (c in CountryDb.all) {
+            m[normalizeKey(c.name)] = c
+            m[normalizeKey(c.code)] = c
+        }
+        m
+    }
+
+    private fun countryForFile(fileBase: String, root: JsonValue, teamName: String?): CountryInfo? {
+        countryByKey[normalizeKey(fileBase)]?.let { return it }
+        countryByKey[normalizeKey(root.getString("country", ""))]?.let { return it }
+        if (!teamName.isNullOrBlank()) {
+            countryByKey[normalizeKey(teamName)]?.let { return it }
+        }
+        return null
+    }
+
+    private fun addTeamsToMap(out: MutableMap<String, MutableList<Team>>, lg: String, list: List<Team>) {
+        if (list.isEmpty()) return
+        out.getOrPut(lg) { mutableListOf() }.addAll(list)
+    }
+
+    /** Loads ALL JSON files present in assets root + dataset/. */
     fun loadAll(baseTeams: List<Team>): Map<String, List<Team>> {
         val out = LinkedHashMap<String, MutableList<Team>>()
+        val files = listJsonFiles()
+        val processed = mutableSetOf<String>()
 
-        for (lg in KNOWN_LEAGUES) {
-            val root = findJson(lg) ?: continue
-            val leagueFromJson = root.getString("league", lg).ifBlank { lg }
-            val list = parseTeams(root, leagueFromJson, baseTeams, null)
-            if (list.isNotEmpty()) {
-                out.getOrPut(leagueFromJson) { mutableListOf() }.addAll(list)
+        Gdx.app?.log("PLData", "Discovered ${files.size} JSON files")
+
+        for (f in files) {
+            val pathKey = f.path().lowercase()
+            if (!processed.add(pathKey)) continue
+
+            val root = try {
+                JsonReader().parse(f)
+            } catch (e: Exception) {
+                Gdx.app?.log("PLData", "Parse error ${f.path()}: ${e.message}")
+                continue
+            }
+
+            val teamsArr = root.get("teams")
+            val teamNode = root.get("team")
+            val hasTeamsArray = teamsArr != null && teamsArr.isArray
+            val hasTeamObject = teamNode != null && teamNode.isObject
+            val hasPlayers = root.has("players")
+
+            if (!hasTeamsArray && !hasTeamObject && !hasPlayers) {
+                Gdx.app?.log("PLData", "Skip ${f.name()} (no teams/players/team object)")
+                continue
+            }
+
+            val baseName = fileBaseName(f)
+            val rawTeamName = when {
+                hasTeamObject -> teamNode.getString("name", "")
+                teamNode != null && teamNode.isString -> root.getString("team", "")
+                else -> ""
+            }
+            val possibleCountry = countryForFile(baseName, root, rawTeamName)
+
+            if (possibleCountry != null) {
+                // National team file
+                val (pri, sec) = CountryDb.colorPair(possibleCountry)
+                val list = parseTeams(root, "National", baseTeams, possibleCountry.name,
+                    possibleCountry.code, pri, sec)
+                addTeamsToMap(out, "National", list)
+                Gdx.app?.log("PLData", "National ${possibleCountry.name}: ${list.size} teams")
+            } else {
+                // Club league file
+                val leagueFromJson = root.getString("league", baseName).ifBlank { baseName }
+                val list = parseTeams(root, leagueFromJson, baseTeams, null)
+                addTeamsToMap(out, leagueFromJson, list)
                 Gdx.app?.log("PLData", "League $leagueFromJson: ${list.size} teams")
             }
         }
 
-        val nat = mutableListOf<Team>()
-        for (c in CountryDb.all) {
-            val root = findJson(c.name) ?: continue
-            val (pri, sec) = CountryDb.colorPair(c)
-            val list = parseTeams(root, "National", baseTeams, c.name, c.code, pri, sec)
-            if (list.isNotEmpty()) {
-                nat.addAll(list)
-                Gdx.app?.log("PLData", "Nation ${c.name}: ${list.size} teams")
-            }
+        // Fallback: try KNOWN_LEAGUES if discovery missed them
+        for (lg in KNOWN_LEAGUES) {
+            if (out.containsKey(lg)) continue
+            val root = findJson(lg) ?: continue
+            val leagueFromJson = root.getString("league", lg).ifBlank { lg }
+            val list = parseTeams(root, leagueFromJson, baseTeams, null)
+            addTeamsToMap(out, leagueFromJson, list)
         }
-        if (nat.isNotEmpty()) out["National"] = nat
+
+        // Fallback: try countries if discovery missed them
+        if (!out.containsKey("National")) {
+            val nat = mutableListOf<Team>()
+            for (c in CountryDb.all) {
+                val root = findJson(c.name) ?: continue
+                val (pri, sec) = CountryDb.colorPair(c)
+                val list = parseTeams(root, "National", baseTeams, c.name, c.code, pri, sec)
+                nat.addAll(list)
+            }
+            addTeamsToMap(out, "National", nat)
+        }
 
         return out
     }
