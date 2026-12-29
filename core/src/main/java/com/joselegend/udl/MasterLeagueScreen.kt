@@ -210,23 +210,23 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     }
 
     private fun checkSeasonEnd() {
-    val ml = game.masterLeague ?: return
-    if (!ml.isSeasonComplete()) return
+        val ml = game.masterLeague ?: return
+        if (!ml.isSeasonComplete()) return
 
-    val sorted = ml.standingsSorted(ml.league.name)
-    if (sorted.firstOrNull()?.teamIdx == ml.league.playerTeamIdx) {
-        game.career.leagueTitles++
+        val sorted = ml.standingsSorted(ml.league.name)
+        if (sorted.firstOrNull()?.teamIdx == ml.league.playerTeamIdx) {
+            game.career.leagueTitles++
+        }
+
+        val newWorld = ml.rolloverSeason() ?: return
+        game.masterLeague = newWorld
+        game.masterWorld = newWorld
+        game.playerTeam = newWorld.playerTeam
+        viewLeague = newWorld.league.name
+        dashTab = 0
+        scroll.reset()
     }
 
-    val newWorld = ml.rolloverSeason() ?: return
-    game.masterLeague = newWorld
-    game.masterWorld = newWorld
-    game.playerTeam = newWorld.playerTeam
-    viewLeague = newWorld.league.name
-    dashTab = 0
-    scroll.reset()
-    }
-    
     private fun startNextMatch() {
         val ml = game.masterLeague ?: return
         val ls = ml.allLeagues[ml.userLeagueName] ?: ml.league
@@ -244,9 +244,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     private fun simulateWeek() {
         val ml = game.masterLeague ?: return
         val ls = ml.allLeagues[ml.userLeagueName] ?: ml.league
-        val playerIdx = ls.playerTeamIdx
 
-        // Simulate all matches including user's
         ml.advanceWeek(null)
 
         val latest = ml.latestResults(ml.userLeagueName)
@@ -276,6 +274,19 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         r >= 85 -> Color(1f, 0.84f, 0.25f, 1f)
         r >= 75 -> Color(0.78f, 0.85f, 0.9f, 1f)
         else -> Color(0.82f, 0.58f, 0.36f, 1f)
+    }
+
+    private fun medalColor(rank: Int): Color = when (rank) {
+        1 -> Color(1f, 0.84f, 0.25f, 1f)
+        2 -> Color(0.85f, 0.88f, 0.92f, 1f)
+        3 -> Color(0.82f, 0.58f, 0.36f, 1f)
+        else -> Color(0.35f, 0.42f, 0.55f, 1f)
+    }
+
+    private fun windowColor(ml: MasterLeagueState): Color = when (ml.currentWindow) {
+        TransferWindow.SUMMER -> Color(0.35f, 0.85f, 0.45f, 1f)
+        TransferWindow.WINTER -> Color(0.28f, 0.62f, 1f, 1f)
+        TransferWindow.CLOSED -> Color(0.9f, 0.35f, 0.35f, 1f)
     }
 
     override fun render(delta: Float) {
@@ -310,11 +321,13 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val btnY = 42f
         val btnH = 70f
 
-        val budgetCardW = 280f
-        val seasonCardW = 200f
-        val seasonX = margin + budgetCardW + 15f
-        val teamCardX = seasonX + seasonCardW + 15f
-        val teamCardW = w - margin - teamCardX
+        // 4 PES-style info cards
+        val cardGap = 12f
+        val cardW = ((w - margin * 2f - cardGap * 3f) / 4f).coerceAtLeast(100f)
+        val budgetCardX = margin
+        val wageCardX = budgetCardX + cardW + cardGap
+        val seasonCardX = wageCardX + cardW + cardGap
+        val windowCardX = seasonCardX + cardW + cardGap
 
         val tabGap = 6f
         val tabW = (w - margin * 2f - tabGap * (tabNames.size - 1)) / tabNames.size
@@ -333,6 +346,8 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val tableHeaderH = 24f
         val standRowH = 32f
         val chipH = 32f
+        val newsItemH = 70f
+        val newsStep = 76f
 
         if (mode == 1 && ml != null) {
             when (dashTab) {
@@ -372,7 +387,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 }
                 3 -> {
                     val listTop = contentTop
-                    contentH = ml.news.size * 72f
+                    contentH = ml.news.size * newsStep
                     visibleH = (listTop - contentBottom).coerceAtLeast(1f)
                     trackTop = listTop
                     trackBottom = contentBottom
@@ -509,7 +524,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 }
             }
         } else if (mode == 1 && ml != null) {
-            // Tabs
+            // Tabs with gold underline on active
             tabNames.forEachIndexed { i, _ ->
                 val x = margin + i * (tabW + tabGap)
                 val rect = Rectangle(x, tabsY, tabW, tabsH)
@@ -524,26 +539,36 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 }
                 val border = if (sel) Color(1f, 1f, 1f, 0.5f) else Palette.BORDER
                 Ui.roundedRectBordered(game.shapes, x, tabsY, tabW, tabsH, 10f, bg, border, 2f)
+                if (sel) {
+                    Ui.roundedRectFilled(game.shapes, x + 10f, tabsY - 3f, tabW - 20f, 3f, 1.5f,
+                        Palette.ACCENT_GOLD)
+                }
             }
 
-            // Info cards
-            Ui.shadow(game.shapes, margin, infoY, budgetCardW, infoH, 12f, 0.30f)
-            Ui.roundedRectBordered(game.shapes, margin, infoY, budgetCardW, infoH, 12f,
+            // Info cards (4)
+            Ui.shadow(game.shapes, budgetCardX, infoY, cardW, infoH, 12f, 0.30f)
+            Ui.roundedRectBordered(game.shapes, budgetCardX, infoY, cardW, infoH, 12f,
                 Palette.SURFACE, Palette.BORDER, 2f)
-            Ui.roundedRectFilled(game.shapes, margin + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
+            Ui.roundedRectFilled(game.shapes, budgetCardX + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
                 Palette.ACCENT_GOLD)
 
-            Ui.shadow(game.shapes, seasonX, infoY, seasonCardW, infoH, 12f, 0.30f)
-            Ui.roundedRectBordered(game.shapes, seasonX, infoY, seasonCardW, infoH, 12f,
+            Ui.shadow(game.shapes, wageCardX, infoY, cardW, infoH, 12f, 0.30f)
+            Ui.roundedRectBordered(game.shapes, wageCardX, infoY, cardW, infoH, 12f,
                 Palette.SURFACE, Palette.BORDER, 2f)
-            Ui.roundedRectFilled(game.shapes, seasonX + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
+            Ui.roundedRectFilled(game.shapes, wageCardX + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
+                Color(0.3f, 0.85f, 0.55f, 1f))
+
+            Ui.shadow(game.shapes, seasonCardX, infoY, cardW, infoH, 12f, 0.30f)
+            Ui.roundedRectBordered(game.shapes, seasonCardX, infoY, cardW, infoH, 12f,
+                Palette.SURFACE, Palette.BORDER, 2f)
+            Ui.roundedRectFilled(game.shapes, seasonCardX + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
                 Color(0.3f, 0.62f, 1f, 1f))
 
-            Ui.shadow(game.shapes, teamCardX, infoY, teamCardW, infoH, 12f, 0.30f)
-            Ui.roundedRectBordered(game.shapes, teamCardX, infoY, teamCardW, infoH, 12f,
+            Ui.shadow(game.shapes, windowCardX, infoY, cardW, infoH, 12f, 0.30f)
+            Ui.roundedRectBordered(game.shapes, windowCardX, infoY, cardW, infoH, 12f,
                 Palette.SURFACE, Palette.BORDER, 2f)
-            Ui.roundedRectFilled(game.shapes, teamCardX + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
-                ml.playerTeam.primary)
+            Ui.roundedRectFilled(game.shapes, windowCardX + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
+                windowColor(ml))
 
             // Position strip on My League
             if (dashTab == 0) {
@@ -571,7 +596,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     drawChipsShapes(ml, activeLeague, w, contentTop - chipH, chipH)
                     drawResultsShapes(ml, activeLeague, w, contentTop - chipH - 8f, contentBottom)
                 }
-                3 -> drawNewsShapes(ml, w, contentTop, contentBottom)
+                3 -> drawNewsShapes(ml, w, contentTop, contentBottom, newsItemH, newsStep)
                 4 -> {
                     drawChipsShapes(ml, activeLeague, w, contentTop - chipH, chipH)
                     drawScorersShapes(ml, activeLeague, w, contentTop - chipH - 8f, contentBottom)
@@ -591,6 +616,8 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 Ui.shadow(game.shapes, margin, fixtureY, w - margin * 2f, fixtureH, 12f, 0.30f)
                 Ui.roundedRectBordered(game.shapes, margin, fixtureY, w - margin * 2f, fixtureH,
                     12f, Palette.SURFACE, Palette.BORDER, 2f)
+                Ui.roundedRectFilled(game.shapes, margin + 3f, fixtureY + 8f, 4f, fixtureH - 16f, 2f,
+                    Palette.ACCENT_GOLD)
 
                 game.shapes.color = Color(1f, 1f, 1f, 0.22f)
                 game.shapes.circle(leftCrestX, fixCy, 18f, 22)
@@ -673,6 +700,16 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         Ui.roundedRectBordered(game.shapes, backRect.x, backRect.y + backYOff,
             backRect.width, backRect.height, 10f, backBg, Palette.BORDER, 2f)
 
+        // Club crest in header (right)
+        if (mode == 1 && ml != null) {
+            val crestCx = w - 44f
+            val crestCy = h - headerH / 2f
+            game.shapes.color = Color(1f, 1f, 1f, 0.25f)
+            game.shapes.circle(crestCx, crestCy, 24f, 26)
+            game.shapes.color = ml.playerTeam.primary
+            game.shapes.circle(crestCx, crestCy, 21f, 26)
+        }
+
         game.shapes.end()
 
         // ============ TEXT ============
@@ -703,18 +740,20 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             }
 
             // Info cards
-            drawLeft("BUDGET", margin + 22f, infoY + infoH - 16f, 0.75f, Palette.TEXT_MUTED)
-            drawLeft("$${"%,d".format(ml.budget)}", margin + 22f, infoY + 18f, 1.15f, Palette.TEXT_PRIMARY)
+            drawLeft("BUDGET", budgetCardX + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
+            drawLeft("$${"%,d".format(ml.budget)}", budgetCardX + 22f, infoY + 18f, 0.95f, Palette.TEXT_PRIMARY)
 
-            drawLeft("SEASON", seasonX + 22f, infoY + infoH - 16f, 0.75f, Palette.TEXT_MUTED)
-            drawLeft("${ml.seasonNumber}  ·  R${ml.league.currentRound + 1}/${ml.league.fixtures.size}",
-                seasonX + 22f, infoY + 18f, 0.95f, Palette.TEXT_PRIMARY)
+            drawLeft("WAGES / WK", wageCardX + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
+            drawLeft("$${"%,d".format(ml.weeklyWageBill())}", wageCardX + 22f, infoY + 18f, 0.88f, Palette.TEXT_PRIMARY)
+            drawRight("/ $${"%,d".format(ml.wageBudget)}", wageCardX + cardW - 14f, infoY + 18f, 0.58f, Palette.TEXT_MUTED)
 
-            drawLeft("CLUB", teamCardX + 22f, infoY + infoH - 16f, 0.75f, Palette.TEXT_MUTED)
-            drawLeft(fitText(ml.playerTeam.name, teamCardW - 180f, 1.1f),
-                teamCardX + 22f, infoY + 18f, 1.1f, Palette.TEXT_PRIMARY)
-            drawRight("OVR ${ml.playerTeam.overall}", teamCardX + teamCardW - 16f,
-                infoY + 18f, 1.1f, Palette.ACCENT_GOLD)
+            drawLeft("SEASON", seasonCardX + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
+            drawLeft("S${ml.seasonNumber}  ·  R${ml.league.currentRound + 1}/${ml.league.fixtures.size}",
+                seasonCardX + 22f, infoY + 18f, 0.85f, Palette.TEXT_PRIMARY)
+
+            drawLeft("WINDOW", windowCardX + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
+            drawLeft(fitText(ml.currentWindow.label, cardW - 40f, 0.88f),
+                windowCardX + 22f, infoY + 18f, 0.88f, windowColor(ml))
 
             // Position strip on My League
             if (dashTab == 0) {
@@ -743,7 +782,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     drawChipsText(w, contentTop - chipH, chipH)
                     drawResultsText(ml, activeLeague, w, contentTop - chipH - 8f, contentBottom)
                 }
-                3 -> drawNewsText(ml, w, contentTop, contentBottom)
+                3 -> drawNewsText(ml, w, contentTop, contentBottom, newsItemH, newsStep)
                 4 -> {
                     drawChipsText(w, contentTop - chipH, chipH)
                     drawScorersText(ml, activeLeague, w, contentTop - chipH - 8f, contentBottom)
@@ -798,6 +837,17 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         drawCentered("<", backRect.x + backRect.width / 2f,
             backRect.y + backYOff + backRect.height / 2f, 1.4f, Palette.TEXT_PRIMARY)
 
+        // Header club info (right)
+        if (mode == 1 && ml != null) {
+            val crestCx = w - 44f
+            val crestCy = h - headerH / 2f
+            val cb = ml.playerTeam.primary.r + ml.playerTeam.primary.g + ml.playerTeam.primary.b
+            drawCentered(ml.playerTeam.short, crestCx, crestCy, 0.62f,
+                if (cb > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
+            drawRight(fitText(ml.playerTeam.name, 240f, 0.95f), crestCx - 30f, crestCy + 11f, 0.95f, Palette.TEXT_PRIMARY)
+            drawRight("OVR ${ml.playerTeam.overall}", crestCx - 30f, crestCy - 11f, 0.70f, Palette.ACCENT_GOLD)
+        }
+
         game.font.data.setScale(1f)
         game.font.color.set(Color.WHITE)
 
@@ -843,6 +893,13 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val ls = ml.allLeagues[leagueName] ?: return
         val sorted = ml.standingsSorted(leagueName)
         val rowsTop = listTop - headerH
+
+        // Subtle header background
+        if (rowsTop - 2f > contentBottom) {
+            Ui.roundedRectFilled(game.shapes, margin, rowsTop + 2f, w - margin * 2f, headerH - 4f, 6f,
+                Color(0.08f, 0.12f, 0.20f, 0.85f))
+        }
+
         sorted.forEachIndexed { i, row ->
             val rowBottom = rowsTop - (i + 1) * rowH + scroll.offset
             val rowTop = rowBottom + rowH
@@ -907,7 +964,8 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             drawCentered("${row.lost}", colX[5], textY, 0.90f, Palette.TEXT_PRIMARY)
             drawCentered("${row.gf}", colX[6], textY, 0.90f, Palette.TEXT_PRIMARY)
             drawCentered("${row.ga}", colX[7], textY, 0.90f, Palette.TEXT_PRIMARY)
-            drawCentered("${row.gd}", colX[8], textY, 0.90f, Palette.TEXT_PRIMARY)
+            val gdStr = if (row.gd >= 0) "+${row.gd}" else "${row.gd}"
+            drawCentered(gdStr, colX[8], textY, 0.90f, Palette.TEXT_PRIMARY)
             drawCentered("${row.points}", colX[9], textY, 1.05f, Palette.ACCENT_GOLD)
         }
     }
@@ -926,10 +984,10 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 y -= blockH
                 continue
             }
-            // round header bg line
             if (y - 26f > contentBottom && y < listTop) {
                 Ui.roundedRectFilled(game.shapes, margin, y - 24f, w - margin * 2f, 22f, 6f,
                     Color(0.08f, 0.12f, 0.20f, 0.8f))
+                Ui.roundedRectFilled(game.shapes, margin + 4f, y - 20f, 4f, 14f, 2f, Palette.ACCENT_GOLD)
             }
             round.forEachIndexed { mIdx, _ ->
                 val rowTop = y - 26f - mIdx * 28f
@@ -972,13 +1030,15 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    private fun drawNewsShapes(ml: MasterLeagueState, w: Float, listTop: Float, contentBottom: Float) {
+    private fun drawNewsShapes(
+        ml: MasterLeagueState, w: Float, listTop: Float, contentBottom: Float,
+        itemH: Float, step: Float
+    ) {
         val news = ml.news.asReversed()
-        val itemH = 66f
-        val step = 72f
         news.forEachIndexed { i, item ->
             val y = listTop - step * (i + 1) + scroll.offset
             if (y + itemH < contentBottom || y > listTop) return@forEachIndexed
+            Ui.shadow(game.shapes, margin, y + 3f, w - margin * 2f, itemH, 10f, 0.25f)
             Ui.roundedRectBordered(game.shapes, margin, y + 3f, w - margin * 2f, itemH, 10f,
                 Palette.SURFACE, Palette.BORDER, 1.5f)
             val col = when (item.category) {
@@ -987,14 +1047,15 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 "top" -> Color(0.28f, 0.62f, 1f, 1f)
                 else -> Color(0.35f, 0.85f, 0.45f, 1f)
             }
-            Ui.roundedRectFilled(game.shapes, margin + 6f, y + 9f, 6f, itemH - 12f, 3f, col)
+            Ui.roundedRectFilled(game.shapes, margin + 6f, y + 12f, 6f, itemH - 18f, 3f, col)
         }
     }
 
-    private fun drawNewsText(ml: MasterLeagueState, w: Float, listTop: Float, contentBottom: Float) {
+    private fun drawNewsText(
+        ml: MasterLeagueState, w: Float, listTop: Float, contentBottom: Float,
+        itemH: Float, step: Float
+    ) {
         val news = ml.news.asReversed()
-        val itemH = 66f
-        val step = 72f
         news.forEachIndexed { i, item ->
             val y = listTop - step * (i + 1) + scroll.offset
             if (y + itemH < contentBottom || y > listTop) return@forEachIndexed
@@ -1004,12 +1065,12 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 "top" -> Color(0.28f, 0.62f, 1f, 1f)
                 else -> Color(0.35f, 0.85f, 0.45f, 1f)
             }
-            drawLeft(item.category.uppercase(), margin + 22f, y + itemH - 12f, 0.62f, col)
-            drawRight("W${item.week} · S${item.season}", w - margin - 14f, y + itemH - 12f, 0.62f, Palette.TEXT_MUTED)
-            drawLeft(fitText(item.headline, w - margin * 2f - 40f, 0.92f),
-                margin + 22f, y + 38f, 0.92f, Palette.TEXT_PRIMARY)
+            drawLeft(item.category.uppercase(), margin + 22f, y + itemH - 8f, 0.65f, col)
+            drawRight("W${item.week} · S${item.season}", w - margin - 14f, y + itemH - 8f, 0.65f, Palette.TEXT_MUTED)
+            drawLeft(fitText(item.headline, w - margin * 2f - 40f, 0.95f),
+                margin + 22f, y + 42f, 0.95f, Palette.TEXT_PRIMARY)
             drawLeft(fitText(item.body, w - margin * 2f - 40f, 0.72f),
-                margin + 22f, y + 16f, 0.72f, Palette.TEXT_MUTED)
+                margin + 22f, y + 20f, 0.72f, Palette.TEXT_MUTED)
         }
     }
 
@@ -1037,8 +1098,16 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 Ui.roundedRectBordered(game.shapes, margin, rowY, w - margin * 2f, rowHh, 8f,
                     Color(0.16f, 0.28f, 0.48f, 1f), Palette.ACCENT_GOLD, 2f)
             }
-            val col = if (i < 3) Palette.ACCENT_GOLD else Color(0.35f, 0.42f, 0.55f, 1f)
+            val col = medalColor(i + 1)
             Ui.roundedRectFilled(game.shapes, margin + 4f, rowY + 4f, 6f, rowHh - 8f, 3f, col)
+
+            // Medal circle
+            val cy = (clipBottom + clipTop) / 2f
+            val medalCx = margin + 36f
+            game.shapes.color = Color(1f, 1f, 1f, 0.20f)
+            game.shapes.circle(medalCx, cy, 13f, 20)
+            game.shapes.color = col
+            game.shapes.circle(medalCx, cy, 11f, 20)
         }
     }
 
@@ -1065,9 +1134,9 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             if (clipTop - clipBottom < 12f) return@forEachIndexed
             val cy = (clipBottom + clipTop) / 2f
             val rank = i + 1
-            drawCentered("#$rank", margin + 40f, cy, 0.9f,
-                if (i < 3) Palette.ACCENT_GOLD else Palette.TEXT_PRIMARY)
-            drawLeft(fitText(e.key, w / 2f - 160f, 0.95f), margin + 80f, cy, 0.95f, Palette.TEXT_PRIMARY)
+            drawCentered("$rank", margin + 36f, cy, 0.78f,
+                if (i < 3) Color(0.06f, 0.08f, 0.12f, 1f) else Palette.TEXT_PRIMARY)
+            drawLeft(fitText(e.key, w / 2f - 160f, 0.95f), margin + 60f, cy, 0.95f, Palette.TEXT_PRIMARY)
             drawLeft(fitText(teamOf(e.key), w / 2f - 120f, 0.75f), w / 2f + 10f, cy, 0.75f, Palette.TEXT_MUTED)
             drawRight("${e.value}", w - margin - 20f, cy, 1.1f, Palette.ACCENT_GOLD)
         }
