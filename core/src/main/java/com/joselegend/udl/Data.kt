@@ -24,7 +24,10 @@ data class Team(
     val league: String, val country: String, val name: String, val short: String,
     val primary: Color, val secondary: Color,
     val overall: Int, val attack: Int, val midfield: Int, val defense: Int,
-    var players: MutableList<Player> = mutableListOf()
+    var players: MutableList<Player> = mutableListOf(),
+    val manager: String = "",
+    val stadium: String = "",
+    val season: String = ""
 )
 
 data class FormPos(val x: Float, val y: Float, val role: String)
@@ -319,10 +322,8 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
             team
         }.toMutableList()
 
-        // 1) Embedded real squads fallback for elite clubs
         applyEmbeddedRealSquads(builtIn)
 
-        // 2) CSV dataset overrides all leagues + national teams if files exist
         val csvOverrides = loadCsvOverrides()
         if (csvOverrides.isNotEmpty()) {
             for (ov in csvOverrides) {
@@ -347,45 +348,40 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
             }
         }
 
-        // 3) NEW: Real Premier League JSON data (highest priority for PL)
-        applyRealPLData(builtIn)
+        // JSON leagues have highest priority — replaces ALL teams for those leagues
+        applyRealLeagueJson(builtIn)
 
         builtIn
     }
 
     /**
-     * Replaces Premier League teams with real squads loaded from
-     * android/assets/PREMIER_LEAGUE.json (or PREMIER LEAGUE.json).
-     * Falls back silently if the JSON is missing or malformed.
+     * Loads all *.json league files via PLData.loadAll() and replaces every
+     * team of each loaded league. So Premier League will show ONLY JSON teams
+     * (14 now, or 20 once the JSON is complete). Applies to all leagues found.
      */
-    private fun applyRealPLData(teams: MutableList<Team>) {
-        val realPL = try {
-            PLData.load()
+    private fun applyRealLeagueJson(teams: MutableList<Team>) {
+        val loaded = try {
+            PLData.loadAll()
         } catch (e: Exception) {
-            Gdx.app?.log("Db", "PLData load failed: ${e.message}")
-            emptyList()
+            Gdx.app?.log("Db", "JSON league load failed: ${e.message}")
+            emptyMap()
         }
-        if (realPL.isEmpty()) return
+        if (loaded.isEmpty()) return
 
-        var replaced = 0
-        for (real in realPL) {
-            if (real.players.size < 11) continue
-            val idx = teams.indexOfFirst {
-                it.short.equals(real.short, ignoreCase = true) &&
-                    it.league.equals("Premier League", ignoreCase = true)
-            }
-            if (idx >= 0) {
-                teams[idx] = real
-                replaced++
-            }
+        val summary = StringBuilder()
+        var totalTeams = 0
+        for ((leagueName, list) in loaded) {
+            if (list.isEmpty()) continue
+            teams.removeAll { it.league.equals(leagueName, ignoreCase = true) }
+            teams.addAll(list)
+            totalTeams += list.size
+            if (summary.isNotEmpty()) summary.append(", ")
+            summary.append("$leagueName=${list.size}")
         }
 
-        if (replaced > 0) {
-            Gdx.app?.log("Db", "PL JSON applied: $replaced teams")
-            // Reflect in datasetStatus only if CSV did not already succeed
-            if (!datasetStatus.startsWith("OK")) {
-                datasetStatus = "OK PL=$replaced teams (JSON) | $datasetStatus"
-            }
+        if (totalTeams > 0) {
+            Gdx.app?.log("Db", "JSON leagues applied: $summary ($totalTeams teams)")
+            datasetStatus = "JSON[$summary] | $datasetStatus"
         }
     }
 
@@ -505,100 +501,55 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
     )
 
     private val TM_ALIASES = mapOf(
-        "Arsenal FC" to "Arsenal",
-        "Liverpool FC" to "Liverpool",
-        "Chelsea FC" to "Chelsea",
-        "Everton FC" to "Everton",
-        "Brentford FC" to "Brentford",
-        "Fulham FC" to "Fulham",
-        "Burnley FC" to "Burnley",
-        "Sunderland AFC" to "Sunderland",
-        "AFC Bournemouth" to "Bournemouth",
-        "Brighton & Hove Albion" to "Brighton",
+        "Arsenal FC" to "Arsenal", "Liverpool FC" to "Liverpool",
+        "Chelsea FC" to "Chelsea", "Everton FC" to "Everton",
+        "Brentford FC" to "Brentford", "Fulham FC" to "Fulham",
+        "Burnley FC" to "Burnley", "Sunderland AFC" to "Sunderland",
+        "AFC Bournemouth" to "Bournemouth", "Brighton & Hove Albion" to "Brighton",
         "Wolverhampton Wanderers" to "Wolverhampton",
-        "Real Madrid CF" to "Real Madrid",
-        "FC Barcelona" to "Barcelona",
-        "Club Atlético de Madrid" to "Atletico Madrid",
-        "Sevilla FC" to "Sevilla",
-        "Real Sociedad de Fútbol" to "Real Sociedad",
-        "Villarreal CF" to "Villarreal",
-        "Valencia CF" to "Valencia",
-        "Athletic Club Bilbao" to "Athletic Bilbao",
-        "Athletic Club" to "Athletic Bilbao",
-        "Real Betis Balompié" to "Real Betis",
-        "Girona FC" to "Girona",
-        "CA Osasuna" to "Osasuna",
-        "RC Celta de Vigo" to "Celta Vigo",
-        "RC Celta" to "Celta Vigo",
-        "RCD Mallorca" to "Mallorca",
-        "Getafe CF" to "Getafe",
-        "Deportivo Alavés" to "Alaves",
-        "RCD Espanyol Barcelona" to "Espanyol",
-        "Elche CF" to "Elche",
-        "Levante UD" to "Levante",
-        "FC Bayern München" to "Bayern Munich",
-        "Bayer 04 Leverkusen" to "Bayer Leverkusen",
-        "VfL Wolfsburg" to "Wolfsburg",
-        "SC Freiburg" to "Freiburg",
-        "1.FC Union Berlin" to "Union Berlin",
-        "1.FSV Mainz 05" to "Mainz",
-        "TSG 1899 Hoffenheim" to "Hoffenheim",
-        "SV Werder Bremen" to "Werder Bremen",
-        "VfB Stuttgart" to "Stuttgart",
-        "Borussia Mönchengladbach" to "Borussia M'gladbach",
-        "FC Augsburg" to "Augsburg",
-        "1.FC Köln" to "Koln",
-        "Hamburger SV" to "Hamburg",
-        "1.FC Heidenheim 1846" to "Heidenheim",
-        "FC St. Pauli" to "St. Pauli",
-        "FC Internazionale Milano" to "Inter",
-        "Inter Milan" to "Inter",
-        "Juventus FC" to "Juventus",
-        "SSC Napoli" to "Napoli",
-        "AS Roma" to "Roma",
-        "SS Lazio" to "Lazio",
-        "Atalanta BC" to "Atalanta",
-        "ACF Fiorentina" to "Fiorentina",
-        "Bologna FC 1909" to "Bologna",
-        "Torino FC" to "Torino",
-        "Udinese Calcio" to "Udinese",
-        "Genoa CFC" to "Genoa",
-        "Como 1907" to "Como",
-        "Cagliari Calcio" to "Cagliari",
-        "Hellas Verona" to "Hellas Verona",
-        "US Lecce" to "Lecce",
-        "Parma Calcio 1913" to "Parma",
-        "US Sassuolo" to "Sassuolo",
-        "Pisa SC" to "Pisa",
-        "US Cremonese" to "Cremonese",
-        "AS Monaco" to "Monaco",
-        "Olympique de Marseille" to "Marseille",
-        "Olympique Marseille" to "Marseille",
-        "Olympique Lyonnais" to "Lyon",
-        "LOSC Lille" to "Lille",
-        "OGC Nice" to "Nice",
-        "Stade Rennais FC 1901" to "Rennes",
-        "Stade Rennais FC" to "Rennes",
-        "RC Strasbourg Alsace" to "Strasbourg",
-        "FC Nantes" to "Nantes",
-        "Toulouse FC" to "Toulouse",
-        "Stade Brestois 29" to "Brest",
-        "AJ Auxerre" to "Auxerre",
-        "Angers SCO" to "Angers",
-        "Le Havre AC" to "Le Havre",
-        "FC Lorient" to "Lorient",
+        "Real Madrid CF" to "Real Madrid", "FC Barcelona" to "Barcelona",
+        "Club Atlético de Madrid" to "Atletico Madrid", "Sevilla FC" to "Sevilla",
+        "Real Sociedad de Fútbol" to "Real Sociedad", "Villarreal CF" to "Villarreal",
+        "Valencia CF" to "Valencia", "Athletic Club Bilbao" to "Athletic Bilbao",
+        "Athletic Club" to "Athletic Bilbao", "Real Betis Balompié" to "Real Betis",
+        "Girona FC" to "Girona", "CA Osasuna" to "Osasuna",
+        "RC Celta de Vigo" to "Celta Vigo", "RC Celta" to "Celta Vigo",
+        "RCD Mallorca" to "Mallorca", "Getafe CF" to "Getafe",
+        "Deportivo Alavés" to "Alaves", "RCD Espanyol Barcelona" to "Espanyol",
+        "Elche CF" to "Elche", "Levante UD" to "Levante",
+        "FC Bayern München" to "Bayern Munich", "Bayer 04 Leverkusen" to "Bayer Leverkusen",
+        "VfL Wolfsburg" to "Wolfsburg", "SC Freiburg" to "Freiburg",
+        "1.FC Union Berlin" to "Union Berlin", "1.FSV Mainz 05" to "Mainz",
+        "TSG 1899 Hoffenheim" to "Hoffenheim", "SV Werder Bremen" to "Werder Bremen",
+        "VfB Stuttgart" to "Stuttgart", "Borussia Mönchengladbach" to "Borussia M'gladbach",
+        "FC Augsburg" to "Augsburg", "1.FC Köln" to "Koln",
+        "Hamburger SV" to "Hamburg", "1.FC Heidenheim 1846" to "Heidenheim",
+        "FC St. Pauli" to "St. Pauli", "FC Internazionale Milano" to "Inter",
+        "Inter Milan" to "Inter", "Juventus FC" to "Juventus",
+        "SSC Napoli" to "Napoli", "AS Roma" to "Roma", "SS Lazio" to "Lazio",
+        "Atalanta BC" to "Atalanta", "ACF Fiorentina" to "Fiorentina",
+        "Bologna FC 1909" to "Bologna", "Torino FC" to "Torino",
+        "Udinese Calcio" to "Udinese", "Genoa CFC" to "Genoa",
+        "Como 1907" to "Como", "Cagliari Calcio" to "Cagliari",
+        "Hellas Verona" to "Hellas Verona", "US Lecce" to "Lecce",
+        "Parma Calcio 1913" to "Parma", "US Sassuolo" to "Sassuolo",
+        "Pisa SC" to "Pisa", "US Cremonese" to "Cremonese",
+        "AS Monaco" to "Monaco", "Olympique de Marseille" to "Marseille",
+        "Olympique Marseille" to "Marseille", "Olympique Lyonnais" to "Lyon",
+        "LOSC Lille" to "Lille", "OGC Nice" to "Nice",
+        "Stade Rennais FC 1901" to "Rennes", "Stade Rennais FC" to "Rennes",
+        "RC Strasbourg Alsace" to "Strasbourg", "FC Nantes" to "Nantes",
+        "Toulouse FC" to "Toulouse", "Stade Brestois 29" to "Brest",
+        "AJ Auxerre" to "Auxerre", "Angers SCO" to "Angers",
+        "Le Havre AC" to "Le Havre", "FC Lorient" to "Lorient",
         "FC Metz" to "Metz"
     )
 
     private val COUNTRY_ALIASES = mapOf(
-        "United States" to "USA",
-        "Korea, South" to "South Korea",
-        "South Korea" to "South Korea",
-        "Türkiye" to "Turkey",
-        "Turkey" to "Turkey",
-        "Cote d'Ivoire" to "Ivory Coast",
-        "Côte d'Ivoire" to "Ivory Coast",
-        "Congo, DR" to "DR Congo",
+        "United States" to "USA", "Korea, South" to "South Korea",
+        "South Korea" to "South Korea", "Türkiye" to "Turkey",
+        "Turkey" to "Turkey", "Cote d'Ivoire" to "Ivory Coast",
+        "Côte d'Ivoire" to "Ivory Coast", "Congo, DR" to "DR Congo",
         "DR Congo" to "DR Congo"
     )
 
