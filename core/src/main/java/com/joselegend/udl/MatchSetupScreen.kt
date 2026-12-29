@@ -7,7 +7,6 @@ import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
-import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
@@ -36,6 +35,7 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
     private var downX = 0f
     private var downY = 0f
     private var downAction: (() -> Unit)? = null
+    private var pressedId: Any? = null
     private var touchMoved = false
 
     private val headerH = 70f
@@ -62,43 +62,62 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
 
     override fun show() {
         scroll.reset()
+        pressedId = null
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
                 downX = tmp.x; downY = tmp.y; touchMoved = false
                 scroll.touchDown(tmp.y)
                 downAction = null
+                pressedId = null
 
-                if (backRect.contains(tmp.x, tmp.y)) { downAction = { handleBack() }; return true }
-                if (step == 3 && playRect.contains(tmp.x, tmp.y)) { downAction = { startMatch() }; return true }
+                if (backRect.contains(tmp.x, tmp.y)) {
+                    downAction = { handleBack() }
+                    pressedId = "back"
+                    return true
+                }
+                if (step == 3 && playRect.contains(tmp.x, tmp.y)) {
+                    downAction = { startMatch() }
+                    pressedId = "play"
+                    return true
+                }
 
                 leagueTabs.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                     val lg = it.second
                     downAction = { selectedLeague = lg; scroll.reset(); refreshScroll() }
+                    pressedId = lg
                     return true
                 }
                 teamRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                     val team = it.second
                     downAction = { pickTeam(team) }
+                    pressedId = team.name
                     return true
                 }
                 formationRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                     val f = it.second
                     downAction = { formation = f; step = 3; scroll.reset(); refreshScroll() }
+                    pressedId = f.name
                     return true
                 }
                 return true
             }
+
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
                 scroll.touchDragged(tmp.y)
-                if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) touchMoved = true
+                if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) {
+                    touchMoved = true
+                    pressedId = null
+                }
                 return true
             }
+
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 scroll.touchUp()
                 if (!touchMoved) downAction?.invoke()
                 downAction = null
+                pressedId = null
                 return true
             }
         }
@@ -156,15 +175,14 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         game.setScreen(MatchScreen(game))
     }
 
-    private fun readable(c: Color): Color {
-        val lum = 0.299f * c.r + 0.587f * c.g + 0.114f * c.b
-        return if (lum < 0.35f) Color(0.95f, 0.95f, 0.95f, 1f) else c
-    }
-
     override fun render(delta: Float) {
         scroll.update(delta)
-        Gdx.gl.glClearColor(0.05f, 0.08f, 0.12f, 1f)
+        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+
         game.camera.update()
         val proj = game.camera.combined
         val w = viewport.worldWidth
@@ -179,26 +197,35 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        roundedGradient(game.shapes, 0f, 0f, w, h, 0f,
-            Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18)
+        roundedGradient(
+            game.shapes, 0f, 0f, w, h, 0f,
+            Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18
+        )
 
-        // ---- Content shapes ----
+        // ---- Tabs (step 0 / 1) ----
         if (step == 0 || step == 1) {
             val tabW = (w - 40f) / Db.leagues.size
             val tabY = contentTop - tabsH
             Db.leagues.forEachIndexed { i, lg ->
                 val x = 20f + i * tabW
                 val sel = lg == selectedLeague
+                val isPressed = pressedId == lg
                 if (sel) {
-                    roundedGradient(game.shapes, x, tabY, tabW - 4f, tabsH, 8f,
-                        Color(0.24f, 0.6f, 0.98f, 1f), Color(0.08f, 0.34f, 0.78f, 1f), 10)
+                    val top = if (isPressed) Color(0.2f, 0.52f, 0.88f, 1f) else Color(0.24f, 0.6f, 0.98f, 1f)
+                    val bot = if (isPressed) Color(0.06f, 0.28f, 0.68f, 1f) else Color(0.08f, 0.34f, 0.78f, 1f)
+                    roundedGradient(game.shapes, x, tabY, tabW - 4f, tabsH, 8f, top, bot, 10)
                 } else {
-                    roundedRect(game.shapes, x, tabY, tabW - 4f, tabsH, 8f, Color(0.11f, 0.15f, 0.23f, 1f))
+                    val bg = if (isPressed) Color(0.08f, 0.12f, 0.20f, 1f) else Palette.SURFACE
+                    Ui.roundedRectBordered(
+                        game.shapes, x, tabY, tabW - 4f, tabsH,
+                        8f, bg, Palette.BORDER, 2f
+                    )
                 }
                 leagueTabs.add(Rectangle(x, tabY, tabW - 4f, tabsH) to lg)
             }
         }
 
+        // ---- Team tiles ----
         if (step == 0 || step == 1) {
             val listTop = contentTop - tabsH - 10f
             val teams = Db.teamsInLeague(selectedLeague)
@@ -209,12 +236,25 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 val x = 20f + col * (tileW + tileGap)
                 val y = listTop - tileH - row * (tileH + tileGap) + scroll.offset
                 if (y + tileH < contentBottom || y > listTop) return@forEachIndexed
+
                 teamRects.add(Rectangle(x, y, tileW, tileH) to team)
-                roundedRect(game.shapes, x, y, tileW, tileH, 12f, Color(0.10f, 0.14f, 0.22f, 1f))
-                roundedRect(game.shapes, x, y, 10f, tileH, 6f, team.primary)
+
+                val isPressed = pressedId == team.name
+                val isCurrentHome = step == 1 && homeTeam?.name == team.name
+                val bg = when {
+                    isPressed -> Palette.SURFACE.cpy().lerp(Color.BLACK, 0.20f)
+                    isCurrentHome -> Color(0.14f, 0.22f, 0.34f, 1f)
+                    else -> Palette.SURFACE
+                }
+                val border = if (isCurrentHome) Palette.ACCENT_GOLD else Palette.BORDER
+
+                Ui.shadow(game.shapes, x, y, tileW, tileH, 12f, if (isPressed) 0.14f else 0.30f)
+                Ui.roundedRectBordered(game.shapes, x, y, tileW, tileH, 12f, bg, border, 2f)
+                Ui.roundedRectFilled(game.shapes, x + 4f, y + 10f, 10f, tileH - 20f, 5f, team.primary)
+
                 val bx = x + tileW - 14f - 58f
                 val by = y + (tileH - 38f) / 2f
-                roundedRect(game.shapes, bx, by, 58f, 38f, 10f, ratingTier(team.overall))
+                Ui.roundedRectFilled(game.shapes, bx, by, 58f, 38f, 10f, ratingTier(team.overall))
             }
         } else if (step == 2) {
             val fW = (w - 40f - tileGap * (formCols - 1)) / formCols
@@ -225,34 +265,46 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 val x = 20f + col * (fW + tileGap)
                 val y = listTop - formTileH - row * (formTileH + tileGap) + scroll.offset
                 if (y + formTileH < contentBottom || y > listTop) return@forEachIndexed
+
                 formationRects.add(Rectangle(x, y, fW, formTileH) to f)
+
+                val isPressed = pressedId == f.name
                 val sel = f.name == formation.name
-                roundedRect(game.shapes, x, y, fW, formTileH, 12f,
-                    if (sel) Color(0.18f, 0.34f, 0.56f, 1f) else Color(0.10f, 0.14f, 0.22f, 1f))
-                if (sel) {
-                    roundedRect(game.shapes, x, y, fW, 5f, 3f, Color(0.24f, 0.6f, 0.98f, 1f))
+                val bg = when {
+                    isPressed -> Color(0.12f, 0.24f, 0.42f, 1f)
+                    sel -> Color(0.18f, 0.34f, 0.56f, 1f)
+                    else -> Palette.SURFACE
                 }
+                val border = if (sel) Palette.ACCENT_GOLD else Palette.BORDER
+
+                Ui.shadow(game.shapes, x, y, fW, formTileH, 12f, if (isPressed) 0.14f else 0.30f)
+                Ui.roundedRectBordered(game.shapes, x, y, fW, formTileH, 12f, bg, border, 2f)
+
                 // Mini pitch
                 val pitchPad = 14f
                 val pitchW = fW - pitchPad * 2f
                 val pitchH = formTileH - 60f
                 val pitchX = x + pitchPad
                 val pitchY = y + 40f
-                game.shapes.setColor(0.11f, 0.42f, 0.16f, 1f)
-                game.shapes.rect(pitchX, pitchY, pitchW, pitchH)
+                Ui.roundedRectFilled(
+                    game.shapes, pitchX, pitchY, pitchW, pitchH, 6f,
+                    Color(0.11f, 0.42f, 0.16f, 1f)
+                )
 
-                // Colored role badges instead of plain dots
                 val bw = 11f
                 val bh = 9f
                 f.positions.forEach { pos ->
                     val cx = pitchX + 6f + (1f - pos.y) * (pitchW - 12f)
                     val cy = pitchY + 6f + pos.x * (pitchH - 12f)
-                    roundedRect(game.shapes, cx - bw / 2f, cy - bh / 2f, bw, bh, 3f, roleColor(pos.role))
-                    game.shapes.setColor(1f, 1f, 1f, 0.95f)
+                    Ui.roundedRectFilled(
+                        game.shapes, cx - bw / 2f, cy - bh / 2f, bw, bh, 3f, roleColor(pos.role)
+                    )
+                    game.shapes.color = Color(1f, 1f, 1f, 0.95f)
                     game.shapes.circle(cx, cy, 1.9f, 8)
                 }
             }
         } else {
+            // ---- Ready screen ----
             val home = homeTeam
             val away = awayTeam
             if (home != null && away != null) {
@@ -262,28 +314,66 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 val homeCardX = w / 2f - cardW - 30f
                 val awayCardX = w / 2f + 30f
 
-                roundedGradient(game.shapes, homeCardX, cardY, cardW, cardH, 16f,
-                    Color(0.18f, 0.34f, 0.56f, 1f), Color(0.08f, 0.18f, 0.34f, 1f), 14)
-                roundedRect(game.shapes, homeCardX, cardY, 12f, cardH, 6f, home.primary)
+                // Home card
+                Ui.shadow(game.shapes, homeCardX, cardY, cardW, cardH, 16f, 0.35f)
+                roundedGradient(
+                    game.shapes, homeCardX, cardY, cardW, cardH, 16f,
+                    Color(0.18f, 0.34f, 0.56f, 1f), Color(0.08f, 0.18f, 0.34f, 1f), 14
+                )
+                Ui.roundedRectBordered(
+                    game.shapes, homeCardX, cardY, cardW, cardH,
+                    16f, Color(0f, 0f, 0f, 0f), Palette.BORDER, 2f
+                )
+                Ui.roundedRectFilled(game.shapes, homeCardX + 10f, cardY + 14f, 12f, cardH - 28f, 6f, home.primary)
 
-                roundedGradient(game.shapes, awayCardX, cardY, cardW, cardH, 16f,
-                    Color(0.56f, 0.22f, 0.22f, 1f), Color(0.30f, 0.10f, 0.10f, 1f), 14)
-                roundedRect(game.shapes, awayCardX + cardW - 12f, cardY, 12f, cardH, 6f, away.primary)
+                // Away card
+                Ui.shadow(game.shapes, awayCardX, cardY, cardW, cardH, 16f, 0.35f)
+                roundedGradient(
+                    game.shapes, awayCardX, cardY, cardW, cardH, 16f,
+                    Color(0.56f, 0.22f, 0.22f, 1f), Color(0.30f, 0.10f, 0.10f, 1f), 14
+                )
+                Ui.roundedRectBordered(
+                    game.shapes, awayCardX, cardY, cardW, cardH,
+                    16f, Color(0f, 0f, 0f, 0f), Palette.BORDER, 2f
+                )
+                Ui.roundedRectFilled(game.shapes, awayCardX + cardW - 22f, cardY + 14f, 12f, cardH - 28f, 6f, away.primary)
 
-                game.shapes.setColor(0.05f, 0.08f, 0.14f, 1f)
-                game.shapes.circle(w / 2f, cardY + cardH / 2f, 44f, 30)
+                // VS circle
+                Ui.roundedRectFilled(
+                    game.shapes, w / 2f - 44f, cardY + cardH / 2f - 44f, 88f, 88f, 44f,
+                    Color(0.05f, 0.08f, 0.14f, 1f)
+                )
 
+                // Info pills under cards
                 val infoY = cardY - 40f
                 val infoW = 300f
                 val infoH = 44f
                 val info1X = w / 2f - infoW - 10f
                 val info2X = w / 2f + 10f
-                roundedRect(game.shapes, info1X, infoY - infoH, infoW, infoH, 12f, Color(0.10f, 0.14f, 0.22f, 1f))
-                roundedRect(game.shapes, info2X, infoY - infoH, infoW, infoH, 12f, Color(0.10f, 0.14f, 0.22f, 1f))
+                Ui.roundedRectBordered(
+                    game.shapes, info1X, infoY - infoH, infoW, infoH,
+                    12f, Palette.SURFACE, Palette.BORDER, 2f
+                )
+                Ui.roundedRectBordered(
+                    game.shapes, info2X, infoY - infoH, infoW, infoH,
+                    12f, Palette.SURFACE, Palette.BORDER, 2f
+                )
 
+                // KICK OFF button
                 playRect.set(w / 2f - 200f, 30f, 400f, 70f)
-                roundedRect(game.shapes, playRect.x, playRect.y, playRect.width, playRect.height, 14f,
-                    Color(0.2f, 0.7f, 0.3f, 1f))
+                val isPressed = pressedId == "play"
+                val yOff = if (isPressed) -3f else 0f
+                val topCol = if (isPressed) Color(0.16f, 0.58f, 0.24f, 1f) else Color(0.24f, 0.76f, 0.34f, 1f)
+                val botCol = if (isPressed) Color(0.10f, 0.44f, 0.18f, 1f) else Color(0.14f, 0.56f, 0.22f, 1f)
+                Ui.shadow(
+                    game.shapes, playRect.x, playRect.y + yOff,
+                    playRect.width, playRect.height, 14f,
+                    if (isPressed) 0.15f else 0.35f
+                )
+                roundedGradient(
+                    game.shapes, playRect.x, playRect.y + yOff,
+                    playRect.width, playRect.height, 14f, topCol, botCol, 12
+                )
             }
         }
 
@@ -301,17 +391,28 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
             val travel = (trackH - thumbH).coerceAtLeast(1f)
             val scrollRatio = (scroll.offset / scroll.maxOffset).coerceIn(0f, 1f)
             val thumbY = trackTop - thumbH - travel * scrollRatio
-            game.shapes.setColor(1f, 1f, 1f, 0.10f)
-            game.shapes.rect(trackX, trackBottom, trackW, trackH)
-            game.shapes.setColor(0.4f, 0.7f, 0.95f, 0.85f)
-            game.shapes.rect(trackX, thumbY, trackW, thumbH)
+            Ui.roundedRectFilled(game.shapes, trackX, trackBottom, trackW, trackH, trackW / 2f, Color(1f, 1f, 1f, 0.10f))
+            Ui.roundedRectFilled(game.shapes, trackX, thumbY, trackW, thumbH, trackW / 2f, Color(0.4f, 0.7f, 0.95f, 0.85f))
         }
 
-        // Header on top
-        game.shapes.setColor(0.03f, 0.05f, 0.09f, 0.96f)
+        // Header shadow (cast onto content)
+        game.shapes.color = Color(0f, 0f, 0f, 0.35f)
+        game.shapes.rect(0f, h - headerH - 6f, w, 6f)
+
+        // Header bar
+        game.shapes.color = Color(0.03f, 0.05f, 0.09f, 0.96f)
         game.shapes.rect(0f, h - headerH, w, headerH)
-        roundedRect(game.shapes, backRect.x, backRect.y, backRect.width, backRect.height, 10f,
-            Color(0.16f, 0.22f, 0.32f, 1f))
+        game.shapes.color = Palette.ACCENT_GOLD
+        game.shapes.rect(0f, h - headerH - 2f, w, 2f)
+
+        // Back button
+        val backPressed = pressedId == "back"
+        val backYOff = if (backPressed) -2f else 0f
+        val backBg = if (backPressed) Palette.SURFACE_HI.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
+        Ui.roundedRectBordered(
+            game.shapes, backRect.x, backRect.y + backYOff,
+            backRect.width, backRect.height, 10f, backBg, Palette.BORDER, 2f
+        )
 
         game.shapes.end()
 
@@ -320,24 +421,36 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         game.batch.begin()
 
         if (step == 0 || step == 1) {
-            game.font.data.setScale(0.95f)
-            game.font.color = Color.WHITE
             leagueTabs.forEach { (rect, lg) ->
-                layout.setText(game.font, fitText(lg, rect.width - 10f, 0.95f))
-                game.font.draw(game.batch, layout, rect.x + rect.width / 2f - layout.width / 2f,
-                    rect.y + rect.height / 2f + layout.height / 2f)
+                drawCentered(
+                    fitText(lg, rect.width - 10f, 0.95f),
+                    rect.x + rect.width / 2f, rect.y + rect.height / 2f,
+                    0.95f, Palette.TEXT_PRIMARY
+                )
             }
             teamRects.forEach { (rect, team) ->
-                drawLeft(fitText(team.name, rect.width - 100f, 0.95f), rect.x + 20f, rect.y + rect.height - 26f, 0.95f, Color.WHITE)
-                drawLeft("ATK ${team.attack}  MID ${team.midfield}  DEF ${team.defense}",
-                    rect.x + 20f, rect.y + 26f, 0.72f, Color(0.62f, 0.72f, 0.85f, 1f))
-                drawCentered("${team.overall}", rect.x + rect.width - 14f - 29f,
-                    rect.y + rect.height / 2f, 1.05f, Color(0.08f, 0.1f, 0.14f, 1f))
+                drawLeft(
+                    fitText(team.name, rect.width - 100f, 0.95f),
+                    rect.x + 22f, rect.y + rect.height - 26f,
+                    0.95f, Palette.TEXT_PRIMARY
+                )
+                drawLeft(
+                    "ATK ${team.attack}  MID ${team.midfield}  DEF ${team.defense}",
+                    rect.x + 22f, rect.y + 26f, 0.72f, Palette.TEXT_MUTED
+                )
+                drawCentered(
+                    "${team.overall}",
+                    rect.x + rect.width - 14f - 29f, rect.y + rect.height / 2f,
+                    1.05f, Color(0.08f, 0.1f, 0.14f, 1f)
+                )
             }
         } else if (step == 2) {
             formationRects.forEach { (rect, f) ->
-                drawCentered(fitText(f.name, rect.width - 20f, 1.05f),
-                    rect.x + rect.width / 2f, rect.y + rect.height - 22f, 1.05f, Color.WHITE)
+                drawCentered(
+                    fitText(f.name, rect.width - 20f, 1.05f),
+                    rect.x + rect.width / 2f, rect.y + rect.height - 22f,
+                    1.05f, Palette.TEXT_PRIMARY
+                )
             }
         } else {
             val home = homeTeam
@@ -349,30 +462,52 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
                 val homeCardX = w / 2f - cardW - 30f
                 val awayCardX = w / 2f + 30f
 
-                drawCentered(fitText(home.name, cardW - 80f, 1.55f),
-                    homeCardX + 30f + (cardW - 30f) / 2f, cardY + cardH - 50f, 1.55f, Color.WHITE)
-                drawCentered("OVR ${home.overall}", homeCardX + 30f + (cardW - 30f) / 2f,
-                    cardY + 40f, 1.1f, Color(0.85f, 0.95f, 1f, 1f))
+                drawCentered(
+                    fitText(home.name, cardW - 80f, 1.55f),
+                    homeCardX + 30f + (cardW - 30f) / 2f, cardY + cardH - 50f,
+                    1.55f, Palette.TEXT_PRIMARY
+                )
+                drawCentered(
+                    "OVR ${home.overall}",
+                    homeCardX + 30f + (cardW - 30f) / 2f, cardY + 40f,
+                    1.1f, Color(0.85f, 0.95f, 1f, 1f)
+                )
 
-                drawCentered(fitText(away.name, cardW - 80f, 1.55f),
-                    awayCardX + (cardW - 30f) / 2f, cardY + cardH - 50f, 1.55f, Color.WHITE)
-                drawCentered("OVR ${away.overall}", awayCardX + (cardW - 30f) / 2f,
-                    cardY + 40f, 1.1f, Color(0.85f, 0.95f, 1f, 1f))
+                drawCentered(
+                    fitText(away.name, cardW - 80f, 1.55f),
+                    awayCardX + (cardW - 30f) / 2f, cardY + cardH - 50f,
+                    1.55f, Palette.TEXT_PRIMARY
+                )
+                drawCentered(
+                    "OVR ${away.overall}",
+                    awayCardX + (cardW - 30f) / 2f, cardY + 40f,
+                    1.1f, Color(0.85f, 0.95f, 1f, 1f)
+                )
 
-                drawCentered("VS", w / 2f, cardY + cardH / 2f, 1.8f, Color(1f, 0.86f, 0.35f, 1f))
+                drawCentered("VS", w / 2f, cardY + cardH / 2f, 1.8f, Palette.ACCENT_GOLD)
 
                 val infoY = cardY - 40f
                 val infoW = 300f
                 val infoH = 44f
                 val info1X = w / 2f - infoW - 10f
                 val info2X = w / 2f + 10f
-                drawCentered("FORMATION: ${formation.name}", info1X + infoW / 2f,
-                    infoY - infoH / 2f, 1f, Color.WHITE)
-                drawCentered("DIFFICULTY: ${game.settings.difficulty.label}  ·  ${game.settings.matchSeconds}s",
-                    info2X + infoW / 2f, infoY - infoH / 2f, 0.9f, Color.WHITE)
+                drawCentered(
+                    "FORMATION: ${formation.name}",
+                    info1X + infoW / 2f, infoY - infoH / 2f, 1f, Palette.TEXT_PRIMARY
+                )
+                drawCentered(
+                    "DIFFICULTY: ${game.settings.difficulty.label}  ·  ${game.settings.matchSeconds}s",
+                    info2X + infoW / 2f, infoY - infoH / 2f, 0.9f, Palette.TEXT_PRIMARY
+                )
 
-                drawCentered("KICK OFF", playRect.x + playRect.width / 2f,
-                    playRect.y + playRect.height / 2f, 1.5f, Color.WHITE)
+                val playPressed = pressedId == "play"
+                val playYOff = if (playPressed) -3f else 0f
+                drawCentered(
+                    "KICK OFF",
+                    playRect.x + playRect.width / 2f,
+                    playRect.y + playYOff + playRect.height / 2f,
+                    1.5f, Palette.TEXT_PRIMARY
+                )
             }
         }
 
@@ -382,10 +517,18 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
             2 -> "PICK FORMATION"
             else -> "READY TO PLAY"
         }
-        drawCentered(stepTitle, w / 2f, h - headerH / 2f, 1.7f, Color.WHITE)
-        drawCentered("<", backRect.x + backRect.width / 2f,
-            backRect.y + backRect.height / 2f, 1.4f, Color.WHITE)
+        drawCentered(stepTitle, w / 2f, h - headerH / 2f, 1.7f, Palette.TEXT_PRIMARY)
 
+        val backPressed = pressedId == "back"
+        val backYOff = if (backPressed) -2f else 0f
+        drawCentered(
+            "<",
+            backRect.x + backRect.width / 2f,
+            backRect.y + backYOff + backRect.height / 2f,
+            1.4f, Palette.TEXT_PRIMARY
+        )
+
+        // Summary labels next to back
         var sumX = backRect.x + backRect.width + 20f
         game.font.data.setScale(0.9f)
         if (homeTeam != null) {
@@ -402,22 +545,15 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
             game.font.draw(game.batch, layout, sumX, h - headerH / 2f + layout.height / 2f)
         }
 
+        // Reset font
+        game.font.data.setScale(1f)
+        game.font.color.set(Color.WHITE)
+
         game.batch.end()
+        Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
     // ============ HELPERS ============
-
-    private fun roundedRect(shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float, r: Float, color: Color) {
-        val rr = r.coerceAtMost(min(w, h) / 2f)
-        shapes.setColor(color)
-        shapes.rect(x + rr, y, w - rr * 2f, h)
-        shapes.rect(x, y + rr, rr, h - rr * 2f)
-        shapes.rect(x + w - rr, y + rr, rr, h - rr * 2f)
-        shapes.circle(x + rr, y + rr, rr, 16)
-        shapes.circle(x + w - rr, y + rr, rr, 16)
-        shapes.circle(x + rr, y + h - rr, rr, 16)
-        shapes.circle(x + w - rr, y + h - rr, rr, 16)
-    }
 
     private fun roundedGradient(
         shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float,
@@ -437,8 +573,14 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
             if (r > 0f) {
                 val distBottom = sc - y
                 val distTop = (y + h) - sc
-                if (distBottom < r) { val d = r - distBottom; inset = max(inset, r - sqrt(max(0f, r * r - d * d))) }
-                if (distTop < r) { val d = r - distTop; inset = max(inset, r - sqrt(max(0f, r * r - d * d))) }
+                if (distBottom < r) {
+                    val d = r - distBottom
+                    inset = max(inset, r - sqrt(max(0f, r * r - d * d)))
+                }
+                if (distTop < r) {
+                    val d = r - distTop
+                    inset = max(inset, r - sqrt(max(0f, r * r - d * d)))
+                }
             }
             shapes.setColor(cr, cg, cb, ca)
             shapes.rect(x + inset, ys - 0.5f, w - inset * 2f, sh + 1f)
@@ -448,31 +590,43 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
     private fun fitText(str: String, maxW: Float, scale: Float): String {
         game.font.data.setScale(scale)
         layout.setText(game.font, str)
-        if (layout.width <= maxW) return str
+        if (layout.width <= maxW) {
+            game.font.data.setScale(1f)
+            return str
+        }
         var s = str
         while (s.length > 3) {
             s = s.dropLast(1)
             layout.setText(game.font, "$s..")
-            if (layout.width <= maxW) return "$s.."
+            if (layout.width <= maxW) {
+                game.font.data.setScale(1f)
+                return "$s.."
+            }
         }
+        game.font.data.setScale(1f)
         return "$s.."
     }
 
     private fun drawCentered(str: String, cx: Float, centerY: Float, scale: Float, color: Color) {
         game.font.data.setScale(scale)
-        game.font.color = color
+        game.font.color.set(color)
         layout.setText(game.font, str)
         game.font.draw(game.batch, layout, cx - layout.width / 2f, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
     }
 
     private fun drawLeft(str: String, x: Float, centerY: Float, scale: Float, color: Color) {
         game.font.data.setScale(scale)
-        game.font.color = color
+        game.font.color.set(color)
         layout.setText(game.font, str)
         game.font.draw(game.batch, layout, x, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
     }
 
-    override fun resize(width: Int, height: Int) { viewport.update(width, height, true); refreshScroll() }
+    override fun resize(width: Int, height: Int) {
+        viewport.update(width, height, true)
+        refreshScroll()
+    }
     override fun pause() {}
     override fun resume() {}
     override fun hide() {}
