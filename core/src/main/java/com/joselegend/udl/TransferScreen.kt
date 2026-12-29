@@ -1,24 +1,17 @@
 package com.joselegend.udl
 
 import com.badlogic.gdx.Gdx
-import com.badlogic.gdx.Input
 import com.badlogic.gdx.InputAdapter
 import com.badlogic.gdx.Screen
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
-import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 class TransferScreen(private val game: UdlGame) : Screen {
     private val viewport = ExtendViewport(1280f, 720f, game.camera)
@@ -27,232 +20,984 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val scroll = ScrollState()
 
     private val backRect = Rectangle()
-    private val marketTabRect = Rectangle()
-    private val squadTabRect = Rectangle()
-    private val searchRect = Rectangle()
-    private val teamBarRect = Rectangle()
-    private val sortRect = Rectangle()
-    private val modalCardRect = Rectangle()
-    private val modalBuyRect = Rectangle()
-    private val modalCloseRect = Rectangle()
-    private val posChipRects = mutableListOf<Pair<Rectangle, Int>>()
-    private val teamCards = mutableListOf<TeamCard>()
-    private val playerCards = mutableListOf<PlayerCard>()
-    private val squadCards = mutableListOf<PlayerCard>()
+    private val tabRects = mutableListOf<Pair<Rectangle, Int>>()
+    private val chipRects = mutableListOf<Pair<Rectangle, String>>()
+    private val playerRects = mutableListOf<Pair<Rectangle, Pair<Player, Team>>>()
+    private val offerRects = mutableListOf<Pair<Rectangle, TransferOffer>>()
+    private val incomingRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
+    private val incomingAcceptRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
+    private val incomingRejectRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
+    private val contractRects = mutableListOf<Pair<Rectangle, Player>>()
 
-    private var tab = 0 // 0 = market, 1 = my squad
-    private var selectedTeam: Team? = null
-    private var searchQuery = ""
-    private var posFilter = 0
-    private var sortIndex = 0
-    private var modalPlayer: Player? = null
-    private var modalFromTeam: Team? = null
-    private var feedback = ""
-    private var feedbackTimer = 0f
+    private val feeMinusBig = Rectangle()
+    private val feeMinus = Rectangle()
+    private val feePlus = Rectangle()
+    private val feePlusBig = Rectangle()
+    private val bidBtn = Rectangle()
+    private val acceptCounterBtn = Rectangle()
+    private val loanToggleBtn = Rectangle()
+    private val wageMinus = Rectangle()
+    private val wagePlus = Rectangle()
+    private val yearsMinus = Rectangle()
+    private val yearsPlus = Rectangle()
+    private val submitContractBtn = Rectangle()
+    private val finalizeBtn = Rectangle()
+    private val cancelBtn = Rectangle()
+
+    private val renewWageMinus = Rectangle()
+    private val renewWagePlus = Rectangle()
+    private val renewYearsMinus = Rectangle()
+    private val renewYearsPlus = Rectangle()
+    private val renewSubmitBtn = Rectangle()
+    private val renewCancelBtn = Rectangle()
+
+    // modes: 0 browse, 1 negotiate, 2 incoming, 3 contracts, 4 log, 5 renewal
+    private var mode = 0
+    private var selectedLeague = "All"
+    private var selectedPos = "All"
+    private var activeOffer: TransferOffer? = null
+    private var renewPlayer: Player? = null
+    private var draftFee = 0
+    private var draftWage = 0
+    private var draftYears = 3
+    private var renewDraftWage = 0
+    private var renewDraftYears = 3
+    private var isLoanMode = false
 
     private var downX = 0f
     private var downY = 0f
     private var downAction: (() -> Unit)? = null
+    private var pressedKey: String? = null
     private var touchMoved = false
 
-    private val buyerTeam: Team? get() = game.masterLeague?.playerTeam ?: game.playerTeam
-    private val budget: Int get() = game.masterLeague?.budget ?: 0
-
-    private data class PosGroup(val label: String, val positions: Set<String>)
-    private val posGroups = listOf(
-        PosGroup("ALL", emptySet()),
-        PosGroup("GK", setOf("GK")),
-        PosGroup("DEF", setOf("CB", "RB", "LB", "LWB", "RWB")),
-        PosGroup("MID", setOf("CDM", "CM", "CAM", "LM", "RM")),
-        PosGroup("ATT", setOf("LW", "RW", "ST", "CF"))
-    )
-    private val sorts = listOf("RATING", "CHEAPEST", "EXPENSIVE", "A-Z")
-
-    private data class TeamCard(val team: Team, val x: Float, val y: Float, val w: Float, val h: Float)
-    private data class PlayerCard(
-        val player: Player, val team: Team,
-        val x: Float, val y: Float, val w: Float, val h: Float,
-        val actionRect: Rectangle
-    )
-
-    // Shared layout constants
     private val headerH = 70f
-    private val tabsH = 48f
     private val margin = 20f
-    private val searchH = 44f
-    private val teamBarH = 44f
-    private val chipsH = 38f
-    private val teamCardH = 72f
-    private val cardH = 74f
-    private val cardGap = 10f
-    private val listBottom = 16f
+    private val tabNames = listOf("BROWSE", "OFFERS", "INCOMING", "CONTRACTS", "LOG")
+
+    private fun allPlayers(): List<Pair<Player, Team>> {
+        val ml = game.masterLeague ?: return emptyList()
+        val myName = ml.playerTeam.name
+        val out = mutableListOf<Pair<Player, Team>>()
+        for ((_, ls) in ml.allLeagues) {
+            for (t in ls.teams) {
+                if (t.name == myName) continue
+                if (selectedLeague != "All" && t.league != selectedLeague) continue
+                for (p in t.players) {
+                    if (selectedPos != "All" && !posMatches(p.position)) continue
+                    out.add(p to t)
+                }
+            }
+        }
+        return out.sortedByDescending { it.first.rating }
+    }
+
+    private fun posMatches(pos: String): Boolean = when (selectedPos) {
+        "GK" -> pos == "GK"
+        "DEF" -> pos in setOf("CB", "RB", "LB", "LWB", "RWB")
+        "MID" -> pos in setOf("CDM", "CM", "CAM", "LM", "RM")
+        "ATT" -> pos in setOf("ST", "CF", "LW", "RW")
+        else -> true
+    }
+
+    private fun leagueChips(): List<String> {
+        val set = linkedSetOf("All")
+        game.masterLeague?.allLeagues?.keys?.forEach { set.add(it) }
+        return set.toList()
+    }
+
+    private fun posChips(): List<String> = listOf("All", "GK", "DEF", "MID", "ATT")
 
     override fun show() {
+        if (game.masterLeague == null) {
+            game.setScreen(MasterLeagueScreen(game))
+            return
+        }
         scroll.reset()
-        selectedTeam = null
-        modalPlayer = null
-        modalFromTeam = null
-        feedback = ""
-        feedbackTimer = 0f
-        posFilter = 0
-        sortIndex = 0
-        searchQuery = ""
+        mode = 0
+        selectedLeague = "All"
+        selectedPos = "All"
+        activeOffer = null
+        renewPlayer = null
+        pressedKey = null
+        downAction = null
 
         Gdx.input.inputProcessor = object : InputAdapter() {
-            override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-                Ui.toWorld(viewport, screenX, screenY, tmp)
-                downX = tmp.x
-                downY = tmp.y
-                touchMoved = false
-                downAction = null
+            override fun touchDown(sx: Int, sy: Int, ptr: Int, btn: Int): Boolean {
+                Ui.toWorld(viewport, sx, sy, tmp)
+                downX = tmp.x; downY = tmp.y; touchMoved = false; downAction = null; pressedKey = null
+                scroll.touchDown(tmp.y)
 
-                if (modalPlayer != null) {
-                    if (modalBuyRect.contains(tmp.x, tmp.y)) { downAction = { confirmBuy() }; return true }
-                    if (modalCloseRect.contains(tmp.x, tmp.y)) { downAction = { closeModal() }; return true }
-                    if (!modalCardRect.contains(tmp.x, tmp.y)) { downAction = { closeModal() } }
+                if (backRect.contains(tmp.x, tmp.y)) {
+                    pressedKey = "back"
+                    downAction = { handleBack() }
                     return true
                 }
 
-                scroll.touchDown(tmp.y)
+                tabRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
+                    val idx = it.second
+                    pressedKey = "tab:$idx"
+                    downAction = {
+                        mode = idx
+                        activeOffer = null
+                        renewPlayer = null
+                        scroll.reset()
+                    }
+                    return true
+                }
 
-                if (backRect.contains(tmp.x, tmp.y)) { downAction = { handleBack() }; return true }
-                if (marketTabRect.contains(tmp.x, tmp.y)) { downAction = { switchTab(0) }; return true }
-                if (squadTabRect.contains(tmp.x, tmp.y)) { downAction = { switchTab(1) }; return true }
-
-                when {
-                    tab == 0 && selectedTeam == null -> {
-                        if (searchRect.contains(tmp.x, tmp.y)) { downAction = { openSearch() }; return true }
-                        teamCards.firstOrNull { it.x <= tmp.x && tmp.x <= it.x + it.w && it.y <= tmp.y && tmp.y <= it.y + it.h }?.let {
-                            val t = it.team
-                            downAction = { selectedTeam = t; posFilter = 0; sortIndex = 0; scroll.reset() }
-                            return true
+                if (mode == 0) {
+                    chipRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
+                        val chip = it.second
+                        pressedKey = "chip:$chip"
+                        downAction = {
+                            when {
+                                chip.startsWith("L:") -> selectedLeague = chip.removePrefix("L:")
+                                chip.startsWith("P:") -> selectedPos = chip.removePrefix("P:")
+                            }
+                            scroll.reset()
                         }
+                        return true
                     }
-                    tab == 0 -> {
-                        if (teamBarRect.contains(tmp.x, tmp.y)) {
-                            downAction = { selectedTeam = null; scroll.reset() }
-                            return true
-                        }
-                        if (sortRect.contains(tmp.x, tmp.y)) {
-                            downAction = { sortIndex = (sortIndex + 1) % sorts.size; scroll.reset() }
-                            return true
-                        }
-                        posChipRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
-                            val idx = it.second
-                            downAction = { posFilter = idx; scroll.reset() }
-                            return true
-                        }
-                        playerCards.firstOrNull { it.actionRect.contains(tmp.x, tmp.y) }?.let {
-                            downAction = { openModal(it.team, it.player) }
-                            return true
-                        }
-                        playerCards.firstOrNull { it.x <= tmp.x && tmp.x <= it.x + it.w && it.y <= tmp.y && tmp.y <= it.y + it.h }?.let {
-                            downAction = { openModal(it.team, it.player) }
-                            return true
-                        }
+                    playerRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
+                        val (player, team) = it.second
+                        pressedKey = "player:${player.name}"
+                        downAction = { openNegotiation(player, team, TransferType.PERMANENT) }
+                        return true
                     }
-                    else -> {
-                        squadCards.firstOrNull { it.actionRect.contains(tmp.x, tmp.y) }?.let {
-                            downAction = { sellPlayer(it.player) }
-                            return true
+                } else if (mode == 1) {
+                    handleNegotiationTap(tmp.x, tmp.y)
+                } else if (mode == 2) {
+                    incomingAcceptRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
+                        val offer = it.second
+                        pressedKey = "inAccept:${offer.id}"
+                        downAction = {
+                            game.masterLeague?.acceptIncomingOffer(offer)
                         }
+                        return true
                     }
+                    incomingRejectRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
+                        val offer = it.second
+                        pressedKey = "inReject:${offer.id}"
+                        downAction = {
+                            game.masterLeague?.rejectIncomingOffer(offer)
+                        }
+                        return true
+                    }
+                } else if (mode == 3) {
+                    contractRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
+                        val player = it.second
+                        pressedKey = "renew:${player.name}"
+                        downAction = { openRenewal(player) }
+                        return true
+                    }
+                } else if (mode == 5) {
+                    handleRenewalTap(tmp.x, tmp.y)
                 }
                 return true
             }
 
-            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
-                Ui.toWorld(viewport, screenX, screenY, tmp)
-                if (modalPlayer == null) scroll.touchDragged(tmp.y)
-                if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) touchMoved = true
+            override fun touchDragged(sx: Int, sy: Int, ptr: Int): Boolean {
+                Ui.toWorld(viewport, sx, sy, tmp)
+                scroll.touchDragged(tmp.y)
+                if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) {
+                    touchMoved = true
+                    pressedKey = null
+                }
                 return true
             }
 
-            override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+            override fun touchUp(sx: Int, sy: Int, ptr: Int, btn: Int): Boolean {
                 scroll.touchUp()
                 if (!touchMoved) downAction?.invoke()
                 downAction = null
+                pressedKey = null
                 return true
             }
         }
     }
 
-    private fun handleBack() {
-        when {
-            tab == 1 -> { tab = 0; scroll.reset() }
-            selectedTeam != null -> { selectedTeam = null; scroll.reset() }
-            else -> {
-                if (game.masterLeague != null) game.setScreen(MasterLeagueScreen(game))
-                else game.setScreen(MenuScreen(game))
+    private fun handleNegotiationTap(x: Float, y: Float) {
+        val offer = activeOffer ?: return
+        val ml = game.masterLeague ?: return
+        val hitting: String? = when {
+            feeMinusBig.contains(x, y) -> "feeMinusBig"
+            feeMinus.contains(x, y) -> "feeMinus"
+            feePlus.contains(x, y) -> "feePlus"
+            feePlusBig.contains(x, y) -> "feePlusBig"
+            bidBtn.contains(x, y) -> "bid"
+            acceptCounterBtn.contains(x, y) -> "acceptCounter"
+            loanToggleBtn.contains(x, y) -> "loanToggle"
+            wageMinus.contains(x, y) -> "wageMinus"
+            wagePlus.contains(x, y) -> "wagePlus"
+            yearsMinus.contains(x, y) -> "yearsMinus"
+            yearsPlus.contains(x, y) -> "yearsPlus"
+            submitContractBtn.contains(x, y) -> "submitContract"
+            finalizeBtn.contains(x, y) -> "finalize"
+            cancelBtn.contains(x, y) -> "cancel"
+            else -> null
+        } ?: return
+        pressedKey = hitting
+        downAction = {
+            val feeStepSmall = 100_000
+            val feeStepBig = 1_000_000
+            val wageStep = 5_000
+            when (hitting) {
+                "feeMinusBig" -> draftFee = (draftFee - feeStepBig).coerceAtLeast(0)
+                "feeMinus" -> draftFee = (draftFee - feeStepSmall).coerceAtLeast(0)
+                "feePlus" -> draftFee = (draftFee + feeStepSmall).coerceAtMost(ml.budget)
+                "feePlusBig" -> draftFee = (draftFee + feeStepBig).coerceAtMost(ml.budget)
+                "bid" -> ml.placeBid(offer, draftFee)
+                "acceptCounter" -> ml.acceptCounter(offer)
+                "loanToggle" -> {
+                    isLoanMode = !isLoanMode
+                    offer.type = if (isLoanMode) TransferType.LOAN else TransferType.PERMANENT
+                    offer.status = NegotiationStatus.PENDING
+                    offer.message = if (isLoanMode) "Loan mode: press REQUEST LOAN" else "Permanent: press MAKE BID"
+                }
+                "wageMinus" -> draftWage = (draftWage - wageStep).coerceAtLeast(0)
+                "wagePlus" -> draftWage = (draftWage + wageStep).coerceAtMost(500_000)
+                "yearsMinus" -> draftYears = (draftYears - 1).coerceAtLeast(1)
+                "yearsPlus" -> draftYears = (draftYears + 1).coerceAtMost(6)
+                "submitContract" -> ml.placeContractOffer(offer, draftWage, draftYears)
+                "finalize" -> ml.finalizeTransfer(offer)
+                "cancel" -> {
+                    if (offer.status != NegotiationStatus.COMPLETED) ml.cancelOffer(offer)
+                    mode = 0
+                    activeOffer = null
+                }
             }
         }
     }
 
-    private fun switchTab(t: Int) {
-        if (tab == t) return
-        tab = t
-        selectedTeam = null
+    private fun handleRenewalTap(x: Float, y: Float) {
+        val player = renewPlayer ?: return
+        val ml = game.masterLeague ?: return
+        val hitting: String? = when {
+            renewWageMinus.contains(x, y) -> "wMinus"
+            renewWagePlus.contains(x, y) -> "wPlus"
+            renewYearsMinus.contains(x, y) -> "yMinus"
+            renewYearsPlus.contains(x, y) -> "yPlus"
+            renewSubmitBtn.contains(x, y) -> "submit"
+            renewCancelBtn.contains(x, y) -> "cancel"
+            else -> null
+        } ?: return
+        pressedKey = hitting
+        downAction = {
+            when (hitting) {
+                "wMinus" -> renewDraftWage = (renewDraftWage - 5_000).coerceAtLeast(0)
+                "wPlus" -> renewDraftWage = (renewDraftWage + 5_000).coerceAtMost(500_000)
+                "yMinus" -> renewDraftYears = (renewDraftYears - 1).coerceAtLeast(1)
+                "yPlus" -> renewDraftYears = (renewDraftYears + 1).coerceAtMost(6)
+                "submit" -> {
+                    if (ml.renewContract(player, renewDraftYears, renewDraftWage)) {
+                        mode = 3
+                        renewPlayer = null
+                    }
+                }
+                "cancel" -> {
+                    mode = 3
+                    renewPlayer = null
+                }
+            }
+        }
+    }
+
+    private fun openNegotiation(player: Player, fromTeam: Team, type: TransferType) {
+        val ml = game.masterLeague ?: return
+        val offer = ml.startNegotiation(player, fromTeam, type) ?: return
+        activeOffer = offer
+        isLoanMode = type == TransferType.LOAN
+        draftFee = if (offer.fee > 0) offer.fee else
+            (ml.playerAskingPrice(player, fromTeam) * 0.85f).toInt()
+        draftWage = if (offer.wage > 0) offer.wage else
+            ml.playerDemandedWage(player, ml.playerTeam, fromTeam)
+        draftYears = if (offer.years > 0) offer.years else 3
+        mode = 1
         scroll.reset()
     }
 
-    private fun openSearch() {
-        Gdx.input.getTextInput(object : Input.TextInputListener {
-            override fun input(text: String) {
-                searchQuery = text ?: ""
-                scroll.reset()
-            }
-            override fun canceled() {}
-        }, "Search teams", searchQuery, "Team, short or league")
+    private fun openRenewal(player: Player) {
+        val ml = game.masterLeague ?: return
+        renewPlayer = player
+        renewDraftWage = ml.playerWage(player)
+        renewDraftYears = (ml.contractYears[player.name] ?: 2).coerceAtLeast(2)
+        mode = 5
+        scroll.reset()
     }
 
-    private fun openModal(team: Team, player: Player) {
-        modalPlayer = player
-        modalFromTeam = team
-    }
-
-    private fun closeModal() {
-        modalPlayer = null
-        modalFromTeam = null
-    }
-
-    private fun confirmBuy() {
-    val p = modalPlayer ?: return
-    val from = modalFromTeam ?: return
-    val ml = game.masterLeague
-    if (ml == null) { toast("MASTER LEAGUE REQUIRED"); closeModal(); return }
-    val buyer = buyerTeam
-    if (buyer == null) { toast("NO TEAM SELECTED"); closeModal(); return }
-    if (buyer == from) { toast("CANNOT BUY FROM YOUR OWN TEAM"); closeModal(); return }
-    if (p.price > ml.budget) { toast("NOT ENOUGH BUDGET"); closeModal(); return }
-    if (!from.players.remove(p)) { toast("PLAYER UNAVAILABLE"); closeModal(); return }
-    buyer.players.add(p)
-    ml.budget -= p.price
-    toast("SIGNED ${p.name.uppercase()} - ${formatPrice(p.price)}")
-    closeModal()
-    }
-
-    private fun sellPlayer(p: Player) {
-        val ml = game.masterLeague ?: run { toast("MASTER LEAGUE REQUIRED"); return }
-        val buyer = buyerTeam ?: return
-        if (buyer.players.size <= 11) { toast("MIN 11 PLAYERS REQUIRED"); return }
-        if (buyer.players.remove(p)) {
-            val refund = (p.price * 0.7f).toInt()
-            ml.budget += refund
-            toast("SOLD ${p.name.uppercase()} - ${formatPrice(refund)}")
+    private fun handleBack() {
+        when (mode) {
+            1 -> { mode = 0; activeOffer = null; scroll.reset() }
+            5 -> { mode = 3; renewPlayer = null; scroll.reset() }
+            else -> game.setScreen(MasterLeagueScreen(game))
         }
     }
 
-    private fun toast(msg: String) {
-        feedback = msg
-        feedbackTimer = 2.6f
+    override fun render(delta: Float) {
+        scroll.update(delta)
+        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+
+        game.camera.update()
+        val proj = game.camera.combined
+        val w = viewport.worldWidth
+        val h = viewport.worldHeight
+
+        val ml = game.masterLeague
+        if (ml == null) {
+            game.setScreen(MasterLeagueScreen(game))
+            return
+        }
+
+        tabRects.clear(); chipRects.clear(); playerRects.clear(); offerRects.clear()
+        incomingRects.clear(); incomingAcceptRects.clear(); incomingRejectRects.clear()
+        contractRects.clear()
+
+        backRect.set(16f, h - headerH + 8f, 56f, 54f)
+        val tabsY = h - headerH - 10f - 44f
+        val tabsH = 44f
+        val tabGap = 6f
+        val tabW = (w - margin * 2f - tabGap * (tabNames.size - 1)) / tabNames.size
+        tabNames.forEachIndexed { i, _ ->
+            val x = margin + i * (tabW + tabGap)
+            tabRects.add(Rectangle(x, tabsY, tabW, tabsH) to i)
+        }
+
+        val infoY = tabsY - 12f - 44f
+        val infoH = 44f
+        val contentTop = infoY - 8f
+        val contentBottom = 20f
+
+        var contentH = 0f
+        var visibleH = 1f
+        var trackTop = contentBottom
+        var trackBottom = contentBottom
+        var showScroll = false
+
+        if (mode == 0) {
+            val listTop = contentTop - 32f - 8f - 32f - 8f
+            contentH = allPlayers().size * 68f
+            visibleH = (listTop - contentBottom).coerceAtLeast(1f)
+            trackTop = listTop
+        } else if (mode == 2) {
+            contentH = ml.pendingIncomingOffers().size * 110f
+            visibleH = (contentTop - contentBottom).coerceAtLeast(1f)
+            trackTop = contentTop
+        } else if (mode == 3) {
+            contentH = ml.playerTeam.players.size * 68f
+            visibleH = (contentTop - contentBottom).coerceAtLeast(1f)
+            trackTop = contentTop
+        } else if (mode == 4) {
+            contentH = ml.transferLog.size * 60f
+            visibleH = (contentTop - contentBottom).coerceAtLeast(1f)
+            trackTop = contentTop
+        }
+        trackBottom = contentBottom
+        scroll.maxOffset = max(0f, contentH - visibleH)
+        scroll.offset = scroll.offset.coerceIn(0f, scroll.maxOffset)
+        showScroll = scroll.maxOffset > 0f
+
+        game.shapes.projectionMatrix = proj
+        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+
+        game.shapes.color = Palette.BG_DARK
+        game.shapes.rect(0f, 0f, w, h)
+
+        Ui.roundedRectBordered(game.shapes, margin, infoY, w - margin * 2f, infoH, 10f,
+            Palette.SURFACE, Palette.BORDER, 2f)
+        Ui.roundedRectFilled(game.shapes, margin + 6f, infoY + 8f, 6f, infoH - 16f, 3f, Palette.ACCENT_GOLD)
+
+        tabRects.forEach { (rect, idx) ->
+            val sel = idx == mode || (mode == 1 && idx == 1) || (mode == 5 && idx == 3)
+            val isPressed = pressedKey == "tab:$idx"
+            val bg = when {
+                sel && isPressed -> Color(0.18f, 0.48f, 0.82f, 1f)
+                sel -> Color(0.24f, 0.60f, 0.98f, 1f)
+                isPressed -> Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f)
+                else -> Palette.SURFACE
+            }
+            val border = if (sel) Color(1f, 1f, 1f, 0.5f) else Palette.BORDER
+            Ui.roundedRectBordered(game.shapes, rect.x, rect.y, rect.width, rect.height, 10f, bg, border, 2f)
+        }
+
+        when (mode) {
+            0 -> drawBrowseShapes(ml, w, contentTop, contentBottom)
+            1 -> drawNegotiationShapes(ml, w, contentTop, contentBottom)
+            2 -> drawIncomingShapes(ml, w, contentTop, contentBottom)
+            3 -> drawContractsShapes(ml, w, contentTop, contentBottom)
+            4 -> drawLogShapes(ml, w, contentTop, contentBottom)
+            5 -> drawRenewalShapes(ml, w, contentTop, contentBottom)
+        }
+
+        if (showScroll) {
+            val trackX = w - 12f; val trackW = 5f
+            val trackH = (trackTop - trackBottom).coerceAtLeast(1f)
+            val ratio = (visibleH / contentH).coerceIn(0.05f, 1f)
+            val thumbH = (trackH * ratio).coerceAtLeast(28f)
+            val travel = (trackH - thumbH).coerceAtLeast(1f)
+            val scrollRatio = if (scroll.maxOffset > 0f) scroll.offset / scroll.maxOffset else 0f
+            val thumbY = trackTop - thumbH - travel * scrollRatio.coerceIn(0f, 1f)
+            Ui.roundedRectFilled(game.shapes, trackX, trackBottom, trackW, trackH, trackW / 2f, Color(1f, 1f, 1f, 0.10f))
+            Ui.roundedRectFilled(game.shapes, trackX, thumbY, trackW, thumbH, trackW / 2f, Color(0.4f, 0.7f, 0.95f, 0.85f))
+        }
+
+        game.shapes.color = Color(0.03f, 0.05f, 0.09f, 0.96f)
+        game.shapes.rect(0f, h - headerH, w, headerH)
+        game.shapes.color = Palette.ACCENT_GOLD
+        game.shapes.rect(0f, h - headerH - 2f, w, 2f)
+        val backBg = if (pressedKey == "back") Palette.SURFACE_HI.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
+        Ui.roundedRectBordered(game.shapes, backRect.x, backRect.y, backRect.width, backRect.height, 10f,
+            backBg, Palette.BORDER, 2f)
+
+        game.shapes.end()
+
+        game.batch.projectionMatrix = proj
+        game.batch.begin()
+
+        drawCentered("TRANSFERS", w / 2f, h - headerH / 2f, 1.7f, Palette.TEXT_PRIMARY)
+        drawCentered("<", backRect.x + backRect.width / 2f, backRect.y + backRect.height / 2f, 1.4f, Palette.TEXT_PRIMARY)
+
+        drawLeft("BUDGET: $${"%,d".format(ml.budget)}", margin + 22f, infoY + infoH / 2f, 0.9f, Palette.TEXT_PRIMARY)
+        drawCentered("WAGES: $${"%,d".format(ml.weeklyWageBill())} / $${"%,d".format(ml.wageBudget)}",
+            w / 2f, infoY + infoH / 2f, 0.85f, Palette.TEXT_PRIMARY)
+        val winLabel = ml.currentWindow.label.uppercase()
+        val winColor = when (ml.currentWindow) {
+            TransferWindow.SUMMER -> Color(0.35f, 0.85f, 0.45f, 1f)
+            TransferWindow.WINTER -> Color(0.28f, 0.62f, 1f, 1f)
+            TransferWindow.CLOSED -> Color(0.9f, 0.35f, 0.35f, 1f)
+        }
+        drawRight(winLabel, w - margin - 20f, infoY + infoH / 2f, 0.9f, winColor)
+
+        tabRects.forEach { (rect, idx) ->
+            val label = tabNames[idx]
+            val count = when (idx) {
+                2 -> ml.pendingIncomingOffers().size
+                3 -> ml.expiringContracts().size
+                else -> 0
+            }
+            val finalLabel = if (count > 0) "$label ($count)" else label
+            drawCentered(fitText(finalLabel, rect.width - 8f, 0.78f),
+                rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.78f, Palette.TEXT_PRIMARY)
+        }
+
+        when (mode) {
+            0 -> drawBrowseText(ml, w, contentTop, contentBottom)
+            1 -> drawNegotiationText(ml, w, contentTop, contentBottom)
+            2 -> drawIncomingText(ml, w, contentTop, contentBottom)
+            3 -> drawContractsText(ml, w, contentTop, contentBottom)
+            4 -> drawLogText(ml, w, contentTop, contentBottom)
+            5 -> drawRenewalText(ml, w, contentTop, contentBottom)
+        }
+
+        game.font.data.setScale(1f)
+        game.font.color.set(Color.WHITE)
+        game.batch.end()
+        Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
-    private fun formatPrice(v: Int): String = "\$" + "%,d".format(v)
+    // ============ BROWSE ============
 
-    private fun ratingTierColor(r: Int): Color = when {
-        r >= 85 -> Color(1f, 0.84f, 0.25f, 1f)
-        r >= 75 -> Color(0.78f, 0.85f, 0.9f, 1f)
-        else -> Color(0.82f, 0.58f, 0.36f, 1f)
+    private fun drawBrowseShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val chipRow1Y = contentTop - 32f
+        val chipRow2Y = chipRow1Y - 8f - 32f
+        val leagues = leagueChips()
+        val pos = posChips()
+
+        val chipGap = 6f
+        val lChipW = (w - margin * 2f - chipGap * (leagues.size - 1)) / leagues.size
+        leagues.forEachIndexed { i, lg ->
+            val x = margin + i * (lChipW + chipGap)
+            val rect = Rectangle(x, chipRow1Y, lChipW, 32f)
+            chipRects.add(rect to "L:$lg")
+            val sel = lg == selectedLeague
+            val bg = if (sel) Color(0.24f, 0.60f, 0.98f, 1f) else Palette.SURFACE
+            val bd = if (sel) Color(1f, 1f, 1f, 0.5f) else Palette.BORDER
+            Ui.roundedRectBordered(game.shapes, x, chipRow1Y, lChipW, 32f, 8f, bg, bd, 1.5f)
+        }
+
+        val pChipW = (w - margin * 2f - chipGap * (pos.size - 1)) / pos.size
+        pos.forEachIndexed { i, pg ->
+            val x = margin + i * (pChipW + chipGap)
+            val rect = Rectangle(x, chipRow2Y, pChipW, 32f)
+            chipRects.add(rect to "P:$pg")
+            val sel = pg == selectedPos
+            val bg = if (sel) Color(0.24f, 0.60f, 0.98f, 1f) else Palette.SURFACE
+            val bd = if (sel) Color(1f, 1f, 1f, 0.5f) else Palette.BORDER
+            Ui.roundedRectBordered(game.shapes, x, chipRow2Y, pChipW, 32f, 8f, bg, bd, 1.5f)
+        }
+
+        val listTop = chipRow2Y - 8f
+        val players = allPlayers()
+        players.forEachIndexed { i, pair ->
+            val y = listTop - 68f - i * 68f + scroll.offset
+            if (y + 64f < contentBottom || y > listTop) return@forEachIndexed
+            val (p, t) = pair
+            val rect = Rectangle(margin, y, w - margin * 2f, 64f)
+            playerRects.add(rect to (p to t))
+            val isPressed = pressedKey == "player:${p.name}"
+            val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
+            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f, bg, Palette.BORDER, 1.5f)
+            Ui.roundedRectFilled(game.shapes, margin + 4f, y + 6f, 6f, 52f, 3f, posColor(p.position))
+        }
+    }
+
+    private fun drawBrowseText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val chipRow1Y = contentTop - 32f
+        val chipRow2Y = chipRow1Y - 8f - 32f
+        chipRects.forEach { (rect, chip) ->
+            val label = chip.removePrefix("L:").removePrefix("P:")
+            drawCentered(fitText(label, rect.width - 6f, 0.78f),
+                rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.78f, Palette.TEXT_PRIMARY)
+        }
+        val listTop = chipRow2Y - 8f
+        val players = allPlayers()
+        players.forEachIndexed { i, pair ->
+            val y = listTop - 68f - i * 68f + scroll.offset
+            if (y + 64f < contentBottom || y > listTop) return@forEachIndexed
+            val (p, t) = pair
+            val cy = y + 32f
+
+            drawLeft(fitText(p.name, w - 520f, 1.05f), margin + 20f, cy + 12f, 1.05f, Palette.TEXT_PRIMARY)
+            drawLeft("${p.position}  ·  Age ${p.age}  ·  ${t.short}  ·  ${t.name}",
+                margin + 20f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
+
+            val asking = ml.playerAskingPrice(p, t)
+            val wage = ml.playerDemandedWage(p, ml.playerTeam, t)
+            drawRight("$${"%,d".format(asking)}", w - margin - 90f, cy + 10f, 0.95f, Palette.ACCENT_GOLD)
+            drawRight("$${"%,d".format(wage)}/wk", w - margin - 90f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
+
+            drawRatingPill(w - margin - 24f - 52f, y + 18f, p.rating)
+            drawCentered("${p.rating}", w - margin - 24f - 26f, cy, 1.0f, Color.WHITE)
+        }
+    }
+
+    // ============ NEGOTIATION ============
+
+    private fun clearNegotiationRects() {
+        feeMinusBig.set(0f, 0f, 0f, 0f); feeMinus.set(0f, 0f, 0f, 0f)
+        feePlus.set(0f, 0f, 0f, 0f); feePlusBig.set(0f, 0f, 0f, 0f)
+        bidBtn.set(0f, 0f, 0f, 0f); acceptCounterBtn.set(0f, 0f, 0f, 0f)
+        loanToggleBtn.set(0f, 0f, 0f, 0f)
+        wageMinus.set(0f, 0f, 0f, 0f); wagePlus.set(0f, 0f, 0f, 0f)
+        yearsMinus.set(0f, 0f, 0f, 0f); yearsPlus.set(0f, 0f, 0f, 0f)
+        submitContractBtn.set(0f, 0f, 0f, 0f); finalizeBtn.set(0f, 0f, 0f, 0f)
+        cancelBtn.set(0f, 0f, 0f, 0f)
+    }
+
+    private fun drawNegotiationShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        clearNegotiationRects()
+        val offer = activeOffer ?: return
+        val pad = 16f
+        val cardH = 120f
+        val cardY = contentTop - cardH
+
+        Ui.shadow(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f, 0.35f)
+        Ui.roundedRectBordered(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f,
+            Palette.SURFACE, Palette.BORDER, 2f)
+        Ui.roundedRectFilled(game.shapes, margin + 6f, cardY + 12f, 8f, cardH - 24f, 4f, offer.fromTeam.primary)
+
+        val status = offer.status
+        val isClubStage = status == NegotiationStatus.PENDING ||
+            status == NegotiationStatus.CLUB_COUNTER ||
+            status == NegotiationStatus.CLUB_REJECTED ||
+            status == NegotiationStatus.WINDOW_CLOSED
+        val isPlayerStage = status == NegotiationStatus.PLAYER_STAGE ||
+            status == NegotiationStatus.PLAYER_COUNTER ||
+            status == NegotiationStatus.PLAYER_REJECTED
+        val isReady = status == NegotiationStatus.READY_TO_SIGN
+
+        var y = cardY - 24f
+        val btnSize = 56f
+
+        // Loan toggle (always available when offer not completed)
+        if (offer.status != NegotiationStatus.COMPLETED && offer.status != NegotiationStatus.CANCELLED) {
+            val ltW = 200f
+            loanToggleBtn.set(w - margin - pad - ltW, y, ltW, 44f)
+            val ltBg = if (isLoanMode) Color(0.28f, 0.62f, 1f, 1f) else Color(0.28f, 0.42f, 0.58f, 1f)
+            Ui.roundedRectBordered(game.shapes, loanToggleBtn.x, loanToggleBtn.y, ltW, 44f, 8f, ltBg,
+                Color(1f, 1f, 1f, 0.3f), 1.5f)
+            y -= 44f + 16f
+        }
+
+        if (isClubStage) {
+            val rowY = y
+            feeMinusBig.set(margin + pad, rowY, btnSize * 1.4f, btnSize)
+            feeMinus.set(margin + pad + btnSize * 1.4f + 8f, rowY, btnSize, btnSize)
+            feePlus.set(w - margin - pad - btnSize * 2.4f - 8f, rowY, btnSize, btnSize)
+            feePlusBig.set(w - margin - pad - btnSize * 1.4f, rowY, btnSize * 1.4f, btnSize)
+            if (!isLoanMode) {
+                drawMiniButton(feeMinusBig, "<<", pressedKey == "feeMinusBig")
+                drawMiniButton(feeMinus, "-", pressedKey == "feeMinus")
+                drawMiniButton(feePlus, "+", pressedKey == "feePlus")
+                drawMiniButton(feePlusBig, ">>", pressedKey == "feePlusBig")
+            } else {
+                feeMinusBig.set(0f, 0f, 0f, 0f); feeMinus.set(0f, 0f, 0f, 0f)
+                feePlus.set(0f, 0f, 0f, 0f); feePlusBig.set(0f, 0f, 0f, 0f)
+            }
+            y -= btnSize + 18f
+
+            bidBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 64f)
+            val bBg = if (pressedKey == "bid") Color(0.16f, 0.56f, 0.24f, 1f) else Color(0.24f, 0.76f, 0.34f, 1f)
+            Ui.roundedRectBordered(game.shapes, bidBtn.x, bidBtn.y, bidBtn.width, bidBtn.height, 12f,
+                bBg, Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
+            y -= 64f + 18f
+
+            if (status == NegotiationStatus.CLUB_COUNTER && !isLoanMode) {
+                acceptCounterBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 56f)
+                val acBg = if (pressedKey == "acceptCounter") Color(0.42f, 0.30f, 0.10f, 1f)
+                else Color(0.55f, 0.42f, 0.14f, 1f)
+                Ui.roundedRectBordered(game.shapes, acceptCounterBtn.x, acceptCounterBtn.y,
+                    acceptCounterBtn.width, acceptCounterBtn.height, 12f, acBg,
+                    Color(0.9f, 0.75f, 0.4f, 0.4f), 2f)
+                y -= 56f + 18f
+            }
+        } else if (isPlayerStage) {
+            val rowY = y
+            wageMinus.set(margin + pad, rowY, btnSize, btnSize)
+            wagePlus.set(w - margin - pad - btnSize, rowY, btnSize, btnSize)
+            drawMiniButton(wageMinus, "-", pressedKey == "wageMinus")
+            drawMiniButton(wagePlus, "+", pressedKey == "wagePlus")
+            y -= btnSize + 18f
+
+            yearsMinus.set(margin + pad, y, btnSize, btnSize)
+            yearsPlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
+            drawMiniButton(yearsMinus, "-", pressedKey == "yearsMinus")
+            drawMiniButton(yearsPlus, "+", pressedKey == "yearsPlus")
+            y -= btnSize + 18f
+
+            submitContractBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 64f)
+            val scBg = if (pressedKey == "submitContract") Color(0.16f, 0.56f, 0.24f, 1f)
+            else Color(0.24f, 0.76f, 0.34f, 1f)
+            Ui.roundedRectBordered(game.shapes, submitContractBtn.x, submitContractBtn.y,
+                submitContractBtn.width, submitContractBtn.height, 12f, scBg,
+                Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
+            y -= 64f + 18f
+        } else if (isReady) {
+            finalizeBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 72f)
+            val fBg = if (pressedKey == "finalize") Color(0.16f, 0.56f, 0.24f, 1f)
+            else Color(0.24f, 0.76f, 0.34f, 1f)
+            Ui.roundedRectBordered(game.shapes, finalizeBtn.x, finalizeBtn.y, finalizeBtn.width,
+                finalizeBtn.height, 12f, fBg, Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
+            y -= 72f + 18f
+        }
+
+        cancelBtn.set(margin + pad, contentBottom + 12f, w - margin * 2f - pad * 2f, 52f)
+        val cBg = if (pressedKey == "cancel") Color(0.42f, 0.14f, 0.14f, 1f)
+        else Color(0.55f, 0.20f, 0.20f, 1f)
+        Ui.roundedRectBordered(game.shapes, cancelBtn.x, cancelBtn.y, cancelBtn.width, cancelBtn.height,
+            12f, cBg, Color(0.85f, 0.4f, 0.4f, 0.4f), 2f)
+    }
+
+    private fun drawMiniButton(rect: Rectangle, label: String, pressed: Boolean) {
+        val bg = if (pressed) Color(0.14f, 0.42f, 0.62f, 1f) else Color(0.20f, 0.55f, 0.82f, 1f)
+        Ui.roundedRectBordered(game.shapes, rect.x, rect.y, rect.width, rect.height, 10f, bg,
+            Color(1f, 1f, 1f, 0.4f), 2f)
+    }
+
+    private fun drawNegotiationText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val offer = activeOffer ?: return
+        val cardH = 120f
+        val cardY = contentTop - cardH
+        val pad = 16f
+
+        drawLeft(fitText(offer.player.name, w - 520f, 1.4f), margin + 26f, cardY + 78f, 1.4f, Palette.TEXT_PRIMARY)
+        drawLeft("${offer.player.position}  ·  Age ${offer.player.age}  ·  ${offer.fromTeam.name}",
+            margin + 26f, cardY + 48f, 0.82f, Palette.TEXT_MUTED)
+        val clause = ml.releaseClauseFor(offer.player, offer.fromTeam)
+        drawLeft("${offer.player.rating} OVR  ·  Ask $${"%,d".format(ml.playerAskingPrice(offer.player, offer.fromTeam))}  ·  Clause $${"%,d".format(clause)}",
+            margin + 26f, cardY + 22f, 0.75f, Palette.ACCENT_GOLD)
+        drawRight(offer.fromTeam.short, w - margin - 20f, cardY + cardH / 2f, 1.4f, contrastText(offer.fromTeam.primary))
+
+        // Loan toggle label
+        if (loanToggleBtn.width > 0f) {
+            drawCentered(if (isLoanMode) "LOAN MODE" else "PERMANENT",
+                loanToggleBtn.x + loanToggleBtn.width / 2f,
+                loanToggleBtn.y + loanToggleBtn.height / 2f, 0.85f, Palette.TEXT_PRIMARY)
+        }
+
+        val status = offer.status
+        val isClubStage = status == NegotiationStatus.PENDING ||
+            status == NegotiationStatus.CLUB_COUNTER ||
+            status == NegotiationStatus.CLUB_REJECTED ||
+            status == NegotiationStatus.WINDOW_CLOSED
+        val isPlayerStage = status == NegotiationStatus.PLAYER_STAGE ||
+            status == NegotiationStatus.PLAYER_COUNTER ||
+            status == NegotiationStatus.PLAYER_REJECTED
+        val isReady = status == NegotiationStatus.READY_TO_SIGN
+
+        var y = cardY - 24f
+        if (loanToggleBtn.width > 0f) y -= 44f + 16f
+        val btnSize = 56f
+
+        if (isClubStage) {
+            if (!isLoanMode) {
+                drawCentered("$${"%,d".format(draftFee)}", w / 2f, y + btnSize / 2f, 1.5f, Palette.ACCENT_GOLD)
+                drawCentered("<<", feeMinusBig.x + feeMinusBig.width / 2f, feeMinusBig.y + feeMinusBig.height / 2f, 0.9f, Palette.TEXT_PRIMARY)
+                drawCentered("-", feeMinus.x + feeMinus.width / 2f, feeMinus.y + feeMinus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+                drawCentered("+", feePlus.x + feePlus.width / 2f, feePlus.y + feePlus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+                drawCentered(">>", feePlusBig.x + feePlusBig.width / 2f, feePlusBig.y + feePlusBig.height / 2f, 0.9f, Palette.TEXT_PRIMARY)
+            } else {
+                drawCentered("LOAN REQUEST (free)", w / 2f, y + btnSize / 2f, 1.2f, Palette.ACCENT_GOLD)
+            }
+            y -= btnSize + 18f
+            drawCentered(if (isLoanMode) "REQUEST LOAN" else "MAKE BID", w / 2f,
+                bidBtn.y + bidBtn.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+            y -= 64f + 18f
+            if (status == NegotiationStatus.CLUB_COUNTER && !isLoanMode) {
+                drawCentered("ACCEPT COUNTER  $${"%,d".format(offer.counterFee)}",
+                    w / 2f, acceptCounterBtn.y + acceptCounterBtn.height / 2f, 1.05f, Palette.TEXT_PRIMARY)
+                y -= 56f + 18f
+            }
+        } else if (isPlayerStage) {
+            drawCentered("WAGE  $${"%,d".format(draftWage)}/wk", w / 2f, y + btnSize / 2f, 1.1f, Palette.TEXT_PRIMARY)
+            drawCentered("-", wageMinus.x + wageMinus.width / 2f, wageMinus.y + wageMinus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+            drawCentered("+", wagePlus.x + wagePlus.width / 2f, wagePlus.y + wagePlus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+            y -= btnSize + 18f
+            drawCentered("CONTRACT  $draftYears YEARS", w / 2f, y + btnSize / 2f, 1.1f, Palette.TEXT_PRIMARY)
+            drawCentered("-", yearsMinus.x + yearsMinus.width / 2f, yearsMinus.y + yearsMinus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+            drawCentered("+", yearsPlus.x + yearsPlus.width / 2f, yearsPlus.y + yearsPlus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+            y -= btnSize + 18f
+            drawCentered("SUBMIT CONTRACT", w / 2f, submitContractBtn.y + submitContractBtn.height / 2f,
+                1.15f, Palette.TEXT_PRIMARY)
+            y -= 64f + 18f
+        } else if (isReady) {
+            drawCentered("FINALIZE  $${"%,d".format(offer.fee)}  ·  $${"%,d".format(offer.wage)}/wk  ·  ${offer.years}yr",
+                w / 2f, finalizeBtn.y + finalizeBtn.height / 2f, 1.05f, Palette.TEXT_PRIMARY)
+            y -= 72f + 18f
+        }
+
+        val msgColor = when (status) {
+            NegotiationStatus.CLUB_COUNTER, NegotiationStatus.PLAYER_COUNTER -> Palette.ACCENT_GOLD
+            NegotiationStatus.CLUB_REJECTED, NegotiationStatus.PLAYER_REJECTED -> Color(0.9f, 0.35f, 0.35f, 1f)
+            NegotiationStatus.READY_TO_SIGN, NegotiationStatus.COMPLETED -> Color(0.35f, 0.85f, 0.45f, 1f)
+            else -> Palette.TEXT_MUTED
+        }
+        if (offer.message.isNotBlank()) {
+            drawCentered(fitText(offer.message, w - margin * 2f - pad * 2f, 0.95f), w / 2f, y, 0.95f, msgColor)
+            y -= 28f
+        }
+        drawCentered(status.label, w / 2f, y, 0.85f, Palette.TEXT_MUTED)
+
+        drawCentered(if (status == NegotiationStatus.COMPLETED) "BACK TO BROWSE" else "CANCEL OFFER",
+            w / 2f, cancelBtn.y + cancelBtn.height / 2f, 1.05f, Palette.TEXT_PRIMARY)
+    }
+
+    // ============ INCOMING OFFERS ============
+
+    private fun drawIncomingShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val offers = ml.pendingIncomingOffers()
+        offers.forEachIndexed { i, offer ->
+            val y = contentTop - 110f - i * 110f + scroll.offset
+            if (y + 100f < contentBottom || y > contentTop) return@forEachIndexed
+            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 100f, 12f,
+                Palette.SURFACE, Palette.BORDER, 1.5f)
+            Ui.roundedRectFilled(game.shapes, margin + 4f, y + 8f, 6f, 84f, 3f, Palette.ACCENT_GOLD)
+
+            // Accept & Reject buttons
+            val btnW = 180f
+            val acceptRect = Rectangle(w - margin - 12f - btnW, y + 12f, btnW, 36f)
+            val rejectRect = Rectangle(w - margin - 12f - btnW, y + 52f, btnW, 36f)
+            incomingAcceptRects.add(acceptRect to offer)
+            incomingRejectRects.add(rejectRect to offer)
+
+            val aBg = if (pressedKey == "inAccept:${offer.id}") Color(0.16f, 0.56f, 0.24f, 1f)
+            else Color(0.24f, 0.76f, 0.34f, 1f)
+            Ui.roundedRectBordered(game.shapes, acceptRect.x, acceptRect.y, acceptRect.width, acceptRect.height, 8f,
+                aBg, Color(0.5f, 0.95f, 0.55f, 0.4f), 1.5f)
+
+            val rBg = if (pressedKey == "inReject:${offer.id}") Color(0.42f, 0.14f, 0.14f, 1f)
+            else Color(0.55f, 0.20f, 0.20f, 1f)
+            Ui.roundedRectBordered(game.shapes, rejectRect.x, rejectRect.y, rejectRect.width, rejectRect.height, 8f,
+                rBg, Color(0.85f, 0.4f, 0.4f, 0.4f), 1.5f)
+        }
+    }
+
+    private fun drawIncomingText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val offers = ml.pendingIncomingOffers()
+        if (offers.isEmpty()) {
+            drawCentered("NO INCOMING OFFERS", w / 2f, contentTop - 100f, 1.1f, Palette.TEXT_MUTED)
+            drawCentered("AI clubs will bid for your best players", w / 2f, contentTop - 130f, 0.82f, Palette.TEXT_MUTED)
+            return
+        }
+        offers.forEachIndexed { i, offer ->
+            val y = contentTop - 110f - i * 110f + scroll.offset
+            if (y + 100f < contentBottom || y > contentTop) return@forEachIndexed
+
+            drawLeft(fitText("${offer.fromTeam.name} want ${offer.player.name}", w - 250f, 1.05f),
+                margin + 22f, y + 72f, 1.05f, Palette.TEXT_PRIMARY)
+            drawLeft("${offer.player.position}  ·  ${offer.player.rating} OVR  ·  Age ${offer.player.age}",
+                margin + 22f, y + 46f, 0.82f, Palette.TEXT_MUTED)
+            drawLeft("Bid: $${"%,d".format(offer.fee)}", margin + 22f, y + 20f, 0.95f, Palette.ACCENT_GOLD)
+        }
+        incomingAcceptRects.forEach { (rect, _) ->
+            drawCentered("ACCEPT", rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.95f, Palette.TEXT_PRIMARY)
+        }
+        incomingRejectRects.forEach { (rect, _) ->
+            drawCentered("REJECT", rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.95f, Palette.TEXT_PRIMARY)
+        }
+    }
+
+    // ============ CONTRACTS ============
+
+    private fun drawContractsShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val players = ml.playerTeam.players.sortedBy { ml.contractYears[it.name] ?: 99 }
+        players.forEachIndexed { i, p ->
+            val y = contentTop - 68f - i * 68f + scroll.offset
+            if (y + 64f < contentBottom || y > contentTop) return@forEachIndexed
+            val rect = Rectangle(margin, y, w - margin * 2f, 64f)
+            contractRects.add(rect to p)
+            val isPressed = pressedKey == "renew:${p.name}"
+            val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
+            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f, bg, Palette.BORDER, 1.5f)
+            val years = ml.contractYears[p.name] ?: 2
+            val col = when {
+                years <= 1 -> Color(0.9f, 0.35f, 0.35f, 1f)
+                years == 2 -> Palette.ACCENT_GOLD
+                else -> Color(0.35f, 0.85f, 0.45f, 1f)
+            }
+            Ui.roundedRectFilled(game.shapes, margin + 4f, y + 6f, 6f, 52f, 3f, col)
+        }
+    }
+
+    private fun drawContractsText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val players = ml.playerTeam.players.sortedBy { ml.contractYears[it.name] ?: 99 }
+        if (players.isEmpty()) {
+            drawCentered("NO PLAYERS", w / 2f, contentTop - 100f, 1.1f, Palette.TEXT_MUTED)
+            return
+        }
+        players.forEachIndexed { i, p ->
+            val y = contentTop - 68f - i * 68f + scroll.offset
+            if (y + 64f < contentBottom || y > contentTop) return@forEachIndexed
+            val cy = y + 32f
+            val years = ml.contractYears[p.name] ?: 2
+            val wage = ml.playerWage(p)
+
+            drawLeft(fitText(p.name, w - 500f, 1.05f), margin + 20f, cy + 12f, 1.05f, Palette.TEXT_PRIMARY)
+            drawLeft("${p.position}  ·  ${p.rating} OVR  ·  Age ${p.age}",
+                margin + 20f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
+
+            val yearsCol = when {
+                years <= 1 -> Color(0.9f, 0.35f, 0.35f, 1f)
+                years == 2 -> Palette.ACCENT_GOLD
+                else -> Color(0.35f, 0.85f, 0.45f, 1f)
+            }
+            drawRight("$years yr", w - margin - 220f, cy + 10f, 1.0f, yearsCol)
+            drawRight("$${"%,d".format(wage)}/wk", w - margin - 220f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
+
+            drawRight("TAP TO RENEW", w - margin - 20f, cy, 0.85f, Palette.ACCENT_GOLD)
+        }
+    }
+
+    // ============ RENEWAL ============
+
+    private fun drawRenewalShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val player = renewPlayer ?: return
+        val pad = 16f
+        val cardH = 110f
+        val cardY = contentTop - cardH
+
+        Ui.shadow(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f, 0.35f)
+        Ui.roundedRectBordered(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f,
+            Palette.SURFACE, Palette.BORDER, 2f)
+        Ui.roundedRectFilled(game.shapes, margin + 6f, cardY + 12f, 8f, cardH - 24f, 4f, ml.playerTeam.primary)
+
+        var y = cardY - 24f
+        val btnSize = 56f
+        renewWageMinus.set(margin + pad, y, btnSize, btnSize)
+        renewWagePlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
+        drawMiniButton(renewWageMinus, "-", pressedKey == "wMinus")
+        drawMiniButton(renewWagePlus, "+", pressedKey == "wPlus")
+        y -= btnSize + 18f
+
+        renewYearsMinus.set(margin + pad, y, btnSize, btnSize)
+        renewYearsPlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
+        drawMiniButton(renewYearsMinus, "-", pressedKey == "yMinus")
+        drawMiniButton(renewYearsPlus, "+", pressedKey == "yPlus")
+        y -= btnSize + 18f
+
+        renewSubmitBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 64f)
+        val scBg = if (pressedKey == "submit") Color(0.16f, 0.56f, 0.24f, 1f)
+        else Color(0.24f, 0.76f, 0.34f, 1f)
+        Ui.roundedRectBordered(game.shapes, renewSubmitBtn.x, renewSubmitBtn.y, renewSubmitBtn.width,
+            renewSubmitBtn.height, 12f, scBg, Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
+
+        renewCancelBtn.set(margin + pad, contentBottom + 12f, w - margin * 2f - pad * 2f, 52f)
+        val cBg = if (pressedKey == "cancel") Color(0.42f, 0.14f, 0.14f, 1f)
+        else Color(0.55f, 0.20f, 0.20f, 1f)
+        Ui.roundedRectBordered(game.shapes, renewCancelBtn.x, renewCancelBtn.y, renewCancelBtn.width,
+            renewCancelBtn.height, 12f, cBg, Color(0.85f, 0.4f, 0.4f, 0.4f), 2f)
+    }
+
+    private fun drawRenewalText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val player = renewPlayer ?: return
+        val cardH = 110f
+        val cardY = contentTop - cardH
+
+        val years = ml.contractYears[player.name] ?: 2
+        val wage = ml.playerWage(player)
+        val demanded = ml.playerDemandedWage(player, ml.playerTeam, ml.playerTeam)
+
+        drawLeft(fitText(player.name, w - 400f, 1.4f), margin + 26f, cardY + 78f, 1.4f, Palette.TEXT_PRIMARY)
+        drawLeft("${player.position}  ·  ${player.rating} OVR  ·  Age ${player.age}  ·  Contract $years yr",
+            margin + 26f, cardY + 48f, 0.82f, Palette.TEXT_MUTED)
+        drawLeft("Current wage: $${"%,d".format(wage)}/wk  ·  Demands $${"%,d".format(demanded)}/wk",
+            margin + 26f, cardY + 22f, 0.82f, Palette.ACCENT_GOLD)
+
+        var y = cardY - 24f
+        val btnSize = 56f
+        drawCentered("WAGE  $${"%,d".format(renewDraftWage)}/wk", w / 2f, y + btnSize / 2f, 1.15f, Palette.TEXT_PRIMARY)
+        drawCentered("-", renewWageMinus.x + renewWageMinus.width / 2f, renewWageMinus.y + renewWageMinus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+        drawCentered("+", renewWagePlus.x + renewWagePlus.width / 2f, renewWagePlus.y + renewWagePlus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+        y -= btnSize + 18f
+
+        drawCentered("YEARS  $renewDraftYears", w / 2f, y + btnSize / 2f, 1.15f, Palette.TEXT_PRIMARY)
+        drawCentered("-", renewYearsMinus.x + renewYearsMinus.width / 2f, renewYearsMinus.y + renewYearsMinus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+        drawCentered("+", renewYearsPlus.x + renewYearsPlus.width / 2f, renewYearsPlus.y + renewYearsPlus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+        y -= btnSize + 18f
+
+        drawCentered("SUBMIT RENEWAL", w / 2f, renewSubmitBtn.y + renewSubmitBtn.height / 2f, 1.15f, Palette.TEXT_PRIMARY)
+        drawCentered("CANCEL", w / 2f, renewCancelBtn.y + renewCancelBtn.height / 2f, 1.05f, Palette.TEXT_PRIMARY)
+    }
+
+    // ============ LOG ============
+
+    private fun drawLogShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val log = ml.transferLog.reversed()
+        log.forEachIndexed { i, _ ->
+            val y = contentTop - 60f - i * 60f + scroll.offset
+            if (y + 56f < contentBottom || y > contentTop) return@forEachIndexed
+            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 56f, 10f,
+                Palette.SURFACE, Palette.BORDER, 1.5f)
+        }
+    }
+
+    private fun drawLogText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        val log = ml.transferLog.reversed()
+        if (log.isEmpty()) {
+            drawCentered("NO TRANSFERS YET", w / 2f, contentTop - 100f, 1.1f, Palette.TEXT_MUTED)
+            return
+        }
+        log.forEachIndexed { i, rec ->
+            val y = contentTop - 60f - i * 60f + scroll.offset
+            if (y + 56f < contentBottom || y > contentTop) return@forEachIndexed
+            drawLeft(fitText(rec.playerName, w - 400f, 1.0f), margin + 16f, y + 38f, 1.0f, Palette.TEXT_PRIMARY)
+            drawLeft("${rec.fromTeam}  →  ${rec.toTeam}", margin + 16f, y + 16f, 0.78f, Palette.TEXT_MUTED)
+            drawRight("$${"%,d".format(rec.fee)}", w - margin - 16f, y + 30f, 1.0f, Palette.ACCENT_GOLD)
+            drawRight("W${rec.week} · S${rec.season}", w - margin - 16f, y + 8f, 0.7f, Palette.TEXT_MUTED)
+        }
+    }
+
+    // ============ HELPERS ============
+
+    private fun drawRatingPill(x: Float, y: Float, rating: Int) {
+        val c = when {
+            rating >= 85 -> Color(1f, 0.84f, 0.25f, 1f)
+            rating >= 75 -> Color(0.78f, 0.85f, 0.9f, 1f)
+            else -> Color(0.82f, 0.58f, 0.36f, 1f)
+        }
+        Ui.roundedRectFilled(game.shapes, x, y, 52f, 28f, 8f, c)
     }
 
     private fun posColor(pos: String): Color = when (pos) {
@@ -262,706 +1007,53 @@ class TransferScreen(private val game: UdlGame) : Screen {
         else -> Color(1f, 0.35f, 0.35f, 1f)
     }
 
-    private fun buyButtonColor(team: Team, p: Player): Color {
-        val ml = game.masterLeague
-        val buyer = buyerTeam
-        return when {
-            ml == null -> Color(0.35f, 0.38f, 0.44f, 1f)
-            buyer == team -> Color(0.55f, 0.2f, 0.2f, 1f)
-            p.price > ml.budget -> Color(0.35f, 0.38f, 0.44f, 1f)
-            else -> Color(0.16f, 0.65f, 0.32f, 1f)
-        }
+    private fun contrastText(bg: Color): Color {
+        val lum = 0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b
+        return if (lum > 0.55f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE
     }
 
-    private fun buyButtonLabel(team: Team, p: Player): String {
-        val ml = game.masterLeague
-        val buyer = buyerTeam
-        return when {
-            ml == null -> "LOCKED"
-            buyer == team -> "OWN"
-            else -> "BUY"
-        }
-    }
-
-    private fun sellButtonColor(): Color {
-        val ml = game.masterLeague ?: return Color(0.35f, 0.38f, 0.44f, 1f)
-        val buyer = buyerTeam ?: return Color(0.35f, 0.38f, 0.44f, 1f)
-        if (buyer.players.size <= 11) return Color(0.35f, 0.38f, 0.44f, 1f)
-        return Color(0.85f, 0.5f, 0.12f, 1f)
-    }
-
-    private fun sellButtonLabel(): String {
-        val ml = game.masterLeague ?: return "LOCKED"
-        val buyer = buyerTeam ?: return "LOCKED"
-        if (buyer.players.size <= 11) return "MIN 11"
-        return "SELL"
-    }
-
-    override fun render(delta: Float) {
-        if (feedbackTimer > 0f) feedbackTimer -= delta
-        scroll.update(delta)
-
-        Gdx.gl.glClearColor(0.05f, 0.08f, 0.12f, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        game.camera.update()
-
-        val proj = game.camera.combined
-        val w = viewport.worldWidth
-        val h = viewport.worldHeight
-        val contentTop = h - headerH - tabsH - 12f
-
-        // ---------- data ----------
-        val teamsFiltered: List<Team> = if (tab == 0 && selectedTeam == null) {
-            val q = searchQuery.trim()
-            Db.allTeams()
-                .filter {
-                    q.isEmpty() ||
-                        it.name.contains(q, true) ||
-                        it.short.contains(q, true) ||
-                        it.league.contains(q, true)
-                }
-                .sortedWith(compareBy<Team> { it.league }.thenBy { it.name })
-        } else emptyList()
-
-        val playersFiltered: List<Player> = if (tab == 0 && selectedTeam != null) {
-            val grp = posGroups[posFilter]
-            val base = selectedTeam!!.players.filter { grp.positions.isEmpty() || it.position in grp.positions }
-            when (sortIndex) {
-                0 -> base.sortedByDescending { it.rating }
-                1 -> base.sortedBy { it.price }
-                2 -> base.sortedByDescending { it.price }
-                else -> base.sortedBy { it.name }
-            }
-        } else emptyList()
-
-        val squadPlayers: List<Player> = if (tab == 1) {
-            (buyerTeam?.players ?: emptyList()).sortedByDescending { it.rating }
-        } else emptyList()
-
-        // ---------- layout rects ----------
-        backRect.set(16f, h - headerH + 10f, 52f, 50f)
-        val tabY = h - headerH - tabsH
-        val tabW = (w - margin * 2f - 8f) / 2f
-        marketTabRect.set(margin, tabY + 4f, tabW, tabsH - 8f)
-        squadTabRect.set(margin + tabW + 8f, tabY + 4f, tabW, tabsH - 8f)
-
-        val budgetPillW = 220f
-        val budgetPillH = 44f
-        val budgetPillX = w - 16f - budgetPillW
-        val budgetPillY = h - headerH + (headerH - budgetPillH) / 2f
-
-        // ---------- clear + rebuild cards + scroll ----------
-        posChipRects.clear()
-        teamCards.clear()
-        playerCards.clear()
-        squadCards.clear()
-
-        var listTop = contentTop
-        var contentH = 0f
-        var visibleH = 1f
-
-        when {
-            tab == 0 && selectedTeam == null -> {
-                searchRect.set(margin, contentTop - searchH, w - margin * 2f, searchH)
-                listTop = contentTop - searchH - 10f
-                visibleH = (listTop - listBottom).coerceAtLeast(1f)
-                contentH = if (teamsFiltered.isEmpty()) 0f
-                else teamsFiltered.size * (teamCardH + cardGap) - cardGap
-                scroll.maxOffset = max(0f, contentH - visibleH)
-                scroll.offset = scroll.offset.coerceIn(0f, scroll.maxOffset)
-
-                val cw = w - margin * 2f
-                teamsFiltered.forEachIndexed { i, t ->
-                    val y = listTop - teamCardH - i * (teamCardH + cardGap) + scroll.offset
-                    if (y + teamCardH < listBottom || y > listTop) return@forEachIndexed
-                    teamCards.add(TeamCard(t, margin, y, cw, teamCardH))
-                }
-            }
-            tab == 0 -> {
-                val team = selectedTeam!!
-                teamBarRect.set(margin, contentTop - teamBarH, w - margin * 2f, teamBarH)
-                val chipsY = contentTop - teamBarH - 8f - chipsH
-                val chipW = 92f
-                val chipGap = 8f
-                posGroups.forEachIndexed { i, _ ->
-                    posChipRects.add(
-                        Rectangle(margin + i * (chipW + chipGap), chipsY, chipW, chipsH) to i
-                    )
-                }
-                sortRect.set(w - margin - 160f, chipsY, 160f, chipsH)
-                listTop = chipsY - 10f
-                visibleH = (listTop - listBottom).coerceAtLeast(1f)
-                contentH = if (playersFiltered.isEmpty()) 0f
-                else playersFiltered.size * (cardH + cardGap) - cardGap
-                scroll.maxOffset = max(0f, contentH - visibleH)
-                scroll.offset = scroll.offset.coerceIn(0f, scroll.maxOffset)
-
-                val cw = w - margin * 2f
-                playersFiltered.forEachIndexed { i, p ->
-                    val y = listTop - cardH - i * (cardH + cardGap) + scroll.offset
-                    if (y + cardH < listBottom || y > listTop) return@forEachIndexed
-                    val actionRect = Rectangle(margin + cw - 12f - 96f, y + (cardH - 46f) / 2f, 96f, 46f)
-                    playerCards.add(PlayerCard(p, team, margin, y, cw, cardH, actionRect))
-                }
-            }
-            else -> {
-                val cw = w - margin * 2f
-                listTop = contentTop - 44f - 10f
-                visibleH = (listTop - listBottom).coerceAtLeast(1f)
-                contentH = if (squadPlayers.isEmpty()) 0f
-                else squadPlayers.size * (cardH + cardGap) - cardGap
-                scroll.maxOffset = max(0f, contentH - visibleH)
-                scroll.offset = scroll.offset.coerceIn(0f, scroll.maxOffset)
-
-                val team = buyerTeam ?: Db.allTeams().first()
-                squadPlayers.forEachIndexed { i, p ->
-                    val y = listTop - cardH - i * (cardH + cardGap) + scroll.offset
-                    if (y + cardH < listBottom || y > listTop) return@forEachIndexed
-                    val actionRect = Rectangle(margin + cw - 12f - 96f, y + (cardH - 46f) / 2f, 96f, 46f)
-                    squadCards.add(PlayerCard(p, team, margin, y, cw, cardH, actionRect))
-                }
-            }
-        }
-
-        // ==================== SHAPES PASS 1 ====================
-        game.shapes.projectionMatrix = proj
-        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-
-        // Background
-        roundedGradient(
-            game.shapes, 0f, 0f, w, h, 0f,
-            Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18
-        )
-
-        // Header
-        game.shapes.setColor(0.03f, 0.05f, 0.09f, 0.96f)
-        game.shapes.rect(0f, h - headerH, w, headerH)
-
-        // Back button
-        roundedRect(game.shapes, backRect.x, backRect.y, backRect.width, backRect.height, 10f,
-            Color(0.16f, 0.22f, 0.32f, 1f))
-
-        // Budget pill
-        val ml = game.masterLeague
-        if (ml != null) {
-            roundedGradient(
-                game.shapes, budgetPillX, budgetPillY, budgetPillW, budgetPillH, 22f,
-                Color(1f, 0.85f, 0.3f, 1f), Color(0.82f, 0.58f, 0.08f, 1f), 12
-            )
-            drawCoin(game.shapes, budgetPillX + 26f, budgetPillY + budgetPillH / 2f, 13f)
-        } else {
-            roundedRect(
-                game.shapes, budgetPillX, budgetPillY, budgetPillW, budgetPillH, 22f,
-                Color(0.22f, 0.26f, 0.34f, 1f)
-            )
-        }
-
-        // Tabs
-        for ((i, rect) in listOf(marketTabRect, squadTabRect).withIndex()) {
-            val active = i == tab
-            if (active) {
-                roundedGradient(
-                    game.shapes, rect.x, rect.y, rect.width, rect.height, 10f,
-                    Color(0.24f, 0.6f, 0.98f, 1f), Color(0.08f, 0.34f, 0.78f, 1f), 10
-                )
-            } else {
-                roundedRect(
-                    game.shapes, rect.x, rect.y, rect.width, rect.height, 10f,
-                    Color(0.11f, 0.15f, 0.23f, 1f)
-                )
-            }
-        }
-
-        // ---------- Content shapes ----------
-        when {
-            tab == 0 && selectedTeam == null -> {
-                // Search box
-                roundedRect(game.shapes, searchRect.x, searchRect.y, searchRect.width, searchRect.height, 12f,
-                    Color(0.10f, 0.14f, 0.22f, 1f))
-                // magnifier icon
-                val icx = searchRect.x + 26f
-                val icy = searchRect.y + searchRect.height / 2f
-                game.shapes.setColor(0.55f, 0.68f, 0.82f, 1f)
-                game.shapes.circle(icx, icy, 7f, 16)
-                game.shapes.setColor(0.10f, 0.14f, 0.22f, 1f)
-                game.shapes.circle(icx, icy, 4.2f, 12)
-                game.shapes.setColor(0.55f, 0.68f, 0.82f, 1f)
-                game.shapes.rectLine(icx + 5f, icy - 5f, icx + 11f, icy - 11f, 2.6f)
-
-                // Team cards
-                for (c in teamCards) {
-                    roundedRect(game.shapes, c.x, c.y, c.w, c.h, 12f, Color(0.11f, 0.15f, 0.23f, 1f))
-                    // stripe
-                    roundedRect(game.shapes, c.x, c.y, 10f, c.h, 6f, c.team.primary)
-                    // OVR badge
-                    val badgeW = 62f
-                    val badgeH = 42f
-                    val bx = c.x + c.w - 14f - badgeW
-                    val by = c.y + (c.h - badgeH) / 2f
-                    roundedRect(game.shapes, bx, by, badgeW, badgeH, 10f, ratingTierColor(c.team.overall))
-                }
-
-                if (teamsFiltered.isEmpty()) {
-                    // nothing drawn
-                }
-            }
-            tab == 0 -> {
-                val team = selectedTeam!!
-                // Team info bar
-                roundedRect(game.shapes, teamBarRect.x, teamBarRect.y, teamBarRect.width, teamBarRect.height, 12f,
-                    Color(0.11f, 0.15f, 0.23f, 1f))
-                roundedRect(game.shapes, teamBarRect.x, teamBarRect.y, 10f, teamBarRect.height, 6f, team.primary)
-
-                // Chips
-                for ((rect, idx) in posChipRects) {
-                    val active = idx == posFilter
-                    if (active) {
-                        roundedRect(game.shapes, rect.x, rect.y, rect.width, rect.height, rect.height / 2f,
-                            Color(0.24f, 0.6f, 0.98f, 1f))
-                    } else {
-                        roundedRect(game.shapes, rect.x, rect.y, rect.width, rect.height, rect.height / 2f,
-                            Color(0.13f, 0.18f, 0.27f, 1f))
-                    }
-                }
-                // Sort button
-                roundedRect(game.shapes, sortRect.x, sortRect.y, sortRect.width, sortRect.height, sortRect.height / 2f,
-                    Color(0.2f, 0.28f, 0.4f, 1f))
-
-                // Player cards
-                for (c in playerCards) drawPlayerCardShapes(c, isMarket = true)
-            }
-            else -> {
-                // Summary bar
-                val sy = contentTop - 44f
-                roundedRect(game.shapes, margin, sy, w - margin * 2f, 44f, 12f, Color(0.11f, 0.15f, 0.23f, 1f))
-
-                for (c in squadCards) drawPlayerCardShapes(c, isMarket = false)
-            }
-        }
-
-        // ---------- Scrollbar ----------
-        if (scroll.maxOffset > 0f && contentH > 0f) {
-            val trackX = w - 12f
-            val trackW = 6f
-            val trackTop = listTop
-            val trackBottom = listBottom
-            val trackH = (trackTop - trackBottom).coerceAtLeast(1f)
-            val ratio = (visibleH / contentH).coerceIn(0.05f, 1f)
-            val thumbH = (trackH * ratio).coerceAtLeast(30f)
-            val travel = (trackH - thumbH).coerceAtLeast(1f)
-            val scrollRatio = (scroll.offset / scroll.maxOffset).coerceIn(0f, 1f)
-            val thumbY = trackTop - thumbH - travel * scrollRatio
-            game.shapes.setColor(1f, 1f, 1f, 0.10f)
-            game.shapes.rect(trackX, trackBottom, trackW, trackH)
-            game.shapes.setColor(0.4f, 0.7f, 0.95f, 0.85f)
-            game.shapes.rect(trackX, thumbY, trackW, thumbH)
-        }
-
-        // ---------- Toast pill ----------
-        var toastW = 0f
-        if (feedbackTimer > 0f && feedback.isNotEmpty()) {
-            game.font.data.setScale(1f)
-            layout.setText(game.font, feedback)
-            toastW = layout.width + 64f
-            val tx = w / 2f - toastW / 2f
-            val ty = 24f
-            roundedRect(game.shapes, tx, ty, toastW, 44f, 22f, Color(0.08f, 0.16f, 0.12f, 0.95f))
-            game.shapes.setColor(0.35f, 0.9f, 0.55f, 1f)
-            game.shapes.circle(tx + 24f, ty + 22f, 6f, 14)
-        }
-
-        game.shapes.end()
-
-        // ==================== BATCH PASS 1 ====================
-        game.batch.projectionMatrix = proj
-        game.batch.begin()
-
-        // Header text
-        drawCentered("TRANSFERS", w / 2f, h - headerH / 2f, 1.7f, Color.WHITE)
-        drawCentered("<", backRect.x + backRect.width / 2f, backRect.y + backRect.height / 2f, 1.4f, Color.WHITE)
-
-        if (ml != null) {
-            drawRight(formatPrice(ml.budget), budgetPillX + budgetPillW - 18f, budgetPillY + budgetPillH / 2f, 1.05f,
-                Color(0.18f, 0.1f, 0.02f, 1f))
-        } else {
-            drawCentered("NO MASTER LEAGUE", budgetPillX + budgetPillW / 2f, budgetPillY + budgetPillH / 2f,
-                0.85f, Color(0.7f, 0.75f, 0.82f, 1f))
-        }
-
-        // Tabs text
-        drawCentered("MARKET", marketTabRect.x + marketTabRect.width / 2f,
-            marketTabRect.y + marketTabRect.height / 2f, 1.15f,
-            if (tab == 0) Color.WHITE else Color(0.65f, 0.72f, 0.82f, 1f))
-        drawCentered("MY SQUAD", squadTabRect.x + squadTabRect.width / 2f,
-            squadTabRect.y + squadTabRect.height / 2f, 1.15f,
-            if (tab == 1) Color.WHITE else Color(0.65f, 0.72f, 0.82f, 1f))
-
-        // ---------- Content text ----------
-        when {
-            tab == 0 && selectedTeam == null -> {
-                val q = searchQuery.trim()
-                val searchText = if (q.isEmpty()) "Search team or league" else q
-                drawLeft(
-                    fitText(searchText, searchRect.width - 60f, 1f),
-                    searchRect.x + 46f, searchRect.y + searchRect.height / 2f, 1f,
-                    if (q.isEmpty()) Color(0.5f, 0.6f, 0.72f, 1f) else Color.WHITE
-                )
-
-                for (c in teamCards) {
-                    val t = c.team
-                    drawLeft(fitText(t.name, c.w - 220f, 1.15f), c.x + 24f, c.y + c.h - 24f, 1.15f, Color.WHITE)
-                    drawLeft(fitText("${t.league}  |  ${t.country}", c.w - 220f, 0.8f),
-                        c.x + 24f, c.y + 20f, 0.8f, Color(0.62f, 0.72f, 0.85f, 1f))
-                    val badgeW = 62f
-                    val bx = c.x + c.w - 14f - badgeW
-                    drawCentered(t.overall.toString(), bx + badgeW / 2f, c.y + c.h / 2f, 1.2f,
-                        Color(0.08f, 0.1f, 0.14f, 1f))
-                }
-
-                if (teamsFiltered.isEmpty()) {
-                    drawCentered("NO TEAMS FOUND", w / 2f, (listTop + listBottom) / 2f, 1.4f,
-                        Color(0.6f, 0.68f, 0.8f, 1f))
-                }
-            }
-            tab == 0 -> {
-                val team = selectedTeam!!
-                // Team bar text
-                drawLeft(fitText(team.name, teamBarRect.width - 240f, 1.15f),
-                    teamBarRect.x + 22f, teamBarRect.y + 27f, 1.15f, Color.WHITE)
-                drawLeft(fitText("${team.league}  |  OVR ${team.overall}", teamBarRect.width - 240f, 0.75f),
-                    teamBarRect.x + 22f, teamBarRect.y + 10f, 0.75f, Color(0.62f, 0.72f, 0.85f, 1f))
-                drawRight("TAP TO CHANGE", teamBarRect.x + teamBarRect.width - 14f,
-                    teamBarRect.y + teamBarRect.height / 2f, 0.72f, Color(0.55f, 0.66f, 0.8f, 1f))
-
-                // Chips text
-                for ((rect, idx) in posChipRects) {
-                    drawCentered(posGroups[idx].label, rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.85f,
-                        Color.WHITE)
-                }
-                drawCentered("SORT: ${sorts[sortIndex]}", sortRect.x + sortRect.width / 2f,
-                    sortRect.y + sortRect.height / 2f, 0.75f, Color.WHITE)
-
-                // Player card text
-                for (c in playerCards) drawPlayerCardText(c, isMarket = true)
-
-                if (playersFiltered.isEmpty()) {
-                    drawCentered("NO PLAYERS MATCH FILTER", w / 2f, (listTop + listBottom) / 2f, 1.4f,
-                        Color(0.6f, 0.68f, 0.8f, 1f))
-                }
-            }
-            else -> {
-                val buyer = buyerTeam
-                val sy = contentTop - 44f
-                val count = buyer?.players?.size ?: 0
-                val ovr = buyer?.overall ?: 0
-                val totalValue = buyer?.players?.sumOf { it.price } ?: 0
-                drawLeft(
-                    fitText("SQUAD $count  |  OVR $ovr  |  VALUE ${formatPrice(totalValue)}",
-                        w - margin * 2f - 30f, 1f),
-                    margin + 18f, sy + 22f, 1f, Color.WHITE
-                )
-
-                for (c in squadCards) drawPlayerCardText(c, isMarket = false)
-
-                if (squadCards.isEmpty()) {
-                    drawCentered("NO PLAYERS IN SQUAD", w / 2f, (listTop + listBottom) / 2f, 1.4f,
-                        Color(0.6f, 0.68f, 0.8f, 1f))
-                }
-            }
-        }
-
-        // Toast text
-        if (feedbackTimer > 0f && feedback.isNotEmpty()) {
-            drawCentered(feedback, w / 2f + 10f, 24f + 22f, 0.95f, Color(0.85f, 1f, 0.9f, 1f))
-        }
-
-        game.batch.end()
-
-        // ==================== MODAL ====================
-        val mp = modalPlayer
-        val mTeam = modalFromTeam
-        if (mp != null && mTeam != null) {
-            val mw = 600f
-            val mh = 440f
-            val mx = (w - mw) / 2f
-            val my = (h - mh) / 2f
-            modalCardRect.set(mx, my, mw, mh)
-            modalBuyRect.set(mx + 30f, my + 30f, 260f, 60f)
-            modalCloseRect.set(mx + 310f, my + 30f, 260f, 60f)
-
-            // Modal shapes
-            game.shapes.projectionMatrix = proj
-            game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-
-            // dim
-            game.shapes.setColor(0f, 0f, 0f, 0.72f)
-            game.shapes.rect(0f, 0f, w, h)
-
-            // card
-            roundedRect(game.shapes, mx, my, mw, mh, 16f, Color(0.10f, 0.14f, 0.22f, 1f))
-
-            // top band
-            val tier = ratingTierColor(mp.rating)
-            topRoundedBand(game.shapes, mx, my + mh - 150f, mw, 150f, 16f, tier, 10)
-
-            // OVR circle
-            val ocx = mx + 86f
-            val ocy = my + mh - 75f
-            game.shapes.setColor(0.06f, 0.08f, 0.12f, 0.35f)
-            game.shapes.circle(ocx + 2f, ocy - 2f, 48f, 30)
-            game.shapes.setColor(0.08f, 0.1f, 0.14f, 1f)
-            game.shapes.circle(ocx, ocy, 46f, 30)
-            game.shapes.setColor(tier)
-            game.shapes.circle(ocx, ocy, 42f, 30)
-
-            // pos pill
-            val pillX = mx + 150f
-            val pillY = my + mh - 118f
-            roundedRect(game.shapes, pillX, pillY, 64f, 26f, 13f, posColor(mp.position))
-
-            // divider
-            game.shapes.setColor(1f, 1f, 1f, 0.08f)
-            game.shapes.rect(mx + 30f, my + 240f, mw - 60f, 2f)
-
-            // buttons
-            val buyCol = when {
-                game.masterLeague == null -> Color(0.35f, 0.38f, 0.44f, 1f)
-                buyerTeam == mTeam -> Color(0.55f, 0.2f, 0.2f, 1f)
-                mp.price > budget -> Color(0.35f, 0.38f, 0.44f, 1f)
-                else -> Color(0.16f, 0.65f, 0.32f, 1f)
-            }
-            roundedRect(game.shapes, modalBuyRect.x, modalBuyRect.y, modalBuyRect.width, modalBuyRect.height, 14f, buyCol)
-            roundedRect(game.shapes, modalCloseRect.x, modalCloseRect.y, modalCloseRect.width, modalCloseRect.height, 14f,
-                Color(0.24f, 0.28f, 0.36f, 1f))
-
-            // form stars
-            val stars = Forms.stars(mTeam.short, mp.number)
-            val starY = my + 205f
-            for (i in 0 until 5) {
-                game.shapes.setColor(if (i < stars) Color(1f, 0.84f, 0.25f, 1f) else Color(0.3f, 0.34f, 0.42f, 1f))
-                drawStar(game.shapes, mx + 420f + i * 26f, starY, 9f, 4f)
-            }
-
-            game.shapes.end()
-
-            // Modal text
-            game.batch.projectionMatrix = proj
-            game.batch.begin()
-
-            drawCentered(mp.rating.toString(), ocx, ocy, 2.2f, Color(0.07f, 0.09f, 0.13f, 1f))
-
-            drawLeft(fitText("${mp.name}", mw - 190f, 1.6f), mx + 150f, my + mh - 58f, 1.6f, Color.WHITE)
-            drawCentered(mp.position, pillX + 32f, pillY + 13f, 0.85f, Color(0.06f, 0.08f, 0.12f, 1f))
-            drawLeft(fitText("${mTeam.name}  |  #${mp.number}", mw - 190f, 0.9f),
-                mx + 150f, my + mh - 140f, 0.9f, Color(0.15f, 0.2f, 0.3f, 1f))
-
-            drawLeft("PRICE", mx + 30f, my + 268f, 0.9f, Color(0.6f, 0.7f, 0.84f, 1f))
-            drawRight(formatPrice(mp.price), mx + mw - 30f, my + 268f, 1.2f, Color(1f, 0.86f, 0.35f, 1f))
-
-            drawLeft("FORM", mx + 30f, starY, 0.9f, Color(0.6f, 0.7f, 0.84f, 1f))
-
-            val buyLbl = when {
-                game.masterLeague == null -> "LOCKED"
-                buyerTeam == mTeam -> "OWN TEAM"
-                mp.price > budget -> "NOT ENOUGH"
-                else -> "SIGN - ${formatPrice(mp.price)}"
-            }
-            drawCentered(fitText(buyLbl, 240f, 1.05f), modalBuyRect.x + modalBuyRect.width / 2f,
-                modalBuyRect.y + modalBuyRect.height / 2f, 1.05f, Color.WHITE)
-            drawCentered("CANCEL", modalCloseRect.x + modalCloseRect.width / 2f,
-                modalCloseRect.y + modalCloseRect.height / 2f, 1.05f, Color.WHITE)
-
-            game.batch.end()
-        }
-    }
-
-    // ====================== CARD DRAW HELPERS ======================
-
-    private fun drawPlayerCardShapes(c: PlayerCard, isMarket: Boolean) {
-        val p = c.player
-        val shapes = game.shapes
-
-        // card
-        roundedRect(shapes, c.x, c.y, c.w, c.h, 12f, Color(0.11f, 0.15f, 0.23f, 1f))
-
-        // rating badge
-        val badgeS = 54f
-        val bx = c.x + 10f
-        val by = c.y + (c.h - badgeS) / 2f
-        roundedRect(shapes, bx, by, badgeS, badgeS, 12f, ratingTierColor(p.rating))
-
-        // pos pill
-        roundedRect(shapes, c.x + 76f, c.y + 12f, 56f, 22f, 11f, posColor(p.position))
-
-        // form stars
-        val stars = Forms.stars(c.team.short, p.number)
-        val starBaseX = c.x + 142f
-        val starCy = c.y + 23f
-        for (i in 0 until 5) {
-            shapes.setColor(if (i < stars) Color(1f, 0.84f, 0.25f, 1f) else Color(0.28f, 0.32f, 0.4f, 1f))
-            drawStar(shapes, starBaseX + i * 14f, starCy, 5f, 2.2f)
-        }
-
-        // action button
-        val btnCol = if (isMarket) buyButtonColor(c.team, p) else sellButtonColor()
-        roundedRect(shapes, c.actionRect.x, c.actionRect.y, c.actionRect.width, c.actionRect.height, 14f, btnCol)
-
-        // price + coin
-        val priceText = if (isMarket) formatPrice(p.price) else formatPrice((p.price * 0.7f).toInt())
-        game.font.data.setScale(0.95f)
-        layout.setText(game.font, priceText)
-        val priceRight = c.actionRect.x - 14f
-        val coinCx = priceRight - layout.width - 18f
-        val coinCy = c.y + c.h / 2f
-        drawCoin(shapes, coinCx, coinCy, 9f)
-    }
-
-    private fun drawPlayerCardText(c: PlayerCard, isMarket: Boolean) {
-        val p = c.player
-
-        // OVR
-        drawCentered(p.rating.toString(), c.x + 10f + 27f, c.y + c.h / 2f, 1.35f, Color(0.07f, 0.09f, 0.13f, 1f))
-
-        // name
-        drawLeft(fitText(p.name, c.w - 420f, 1.05f), c.x + 76f, c.y + c.h - 22f, 1.05f, Color.WHITE)
-
-        // pos text
-        drawCentered(p.position, c.x + 76f + 28f, c.y + 23f, 0.75f, Color(0.06f, 0.08f, 0.12f, 1f))
-
-        // price text
-        val priceText = if (isMarket) formatPrice(p.price) else formatPrice((p.price * 0.7f).toInt())
-        drawRight(priceText, c.actionRect.x - 14f, c.y + c.h / 2f, 0.95f, Color(1f, 0.9f, 0.55f, 1f))
-
-        // button label
-        val lbl = if (isMarket) buyButtonLabel(c.team, p) else sellButtonLabel()
-        drawCentered(fitText(lbl, c.actionRect.width - 16f, 0.9f),
-            c.actionRect.x + c.actionRect.width / 2f, c.actionRect.y + c.actionRect.height / 2f,
-            0.9f, Color.WHITE)
-    }
-
-    // ====================== TEXT HELPERS ======================
-
-    private fun fitText(text: String, maxW: Float, scale: Float): String {
+    private fun fitText(str: String, maxW: Float, scale: Float): String {
         game.font.data.setScale(scale)
-        layout.setText(game.font, text)
-        if (layout.width <= maxW) return text
-        var s = text
+        layout.setText(game.font, str)
+        if (layout.width <= maxW) {
+            game.font.data.setScale(1f)
+            return str
+        }
+        var s = str
         while (s.length > 3) {
             s = s.dropLast(1)
             layout.setText(game.font, "$s..")
-            if (layout.width <= maxW) return "$s.."
+            if (layout.width <= maxW) {
+                game.font.data.setScale(1f)
+                return "$s.."
+            }
         }
+        game.font.data.setScale(1f)
         return "$s.."
     }
 
     private fun drawCentered(str: String, cx: Float, centerY: Float, scale: Float, color: Color) {
         game.font.data.setScale(scale)
-        game.font.color = color
+        game.font.color.set(color)
         layout.setText(game.font, str)
         game.font.draw(game.batch, layout, cx - layout.width / 2f, centerY + layout.height / 2f)
-    }
-
-    private fun drawRight(str: String, rightX: Float, centerY: Float, scale: Float, color: Color) {
-        game.font.data.setScale(scale)
-        game.font.color = color
-        layout.setText(game.font, str)
-        game.font.draw(game.batch, layout, rightX - layout.width, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
     }
 
     private fun drawLeft(str: String, x: Float, centerY: Float, scale: Float, color: Color) {
         game.font.data.setScale(scale)
-        game.font.color = color
+        game.font.color.set(color)
         layout.setText(game.font, str)
         game.font.draw(game.batch, layout, x, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
     }
 
-    // ====================== SHAPE HELPERS ======================
-
-    private fun roundedRect(
-        shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float, r: Float, color: Color
-    ) {
-        val rr = r.coerceAtMost(min(w, h) / 2f)
-        shapes.setColor(color)
-        shapes.rect(x + rr, y, w - rr * 2f, h)
-        shapes.rect(x, y + rr, rr, h - rr * 2f)
-        shapes.rect(x + w - rr, y + rr, rr, h - rr * 2f)
-        shapes.circle(x + rr, y + rr, rr, 16)
-        shapes.circle(x + w - rr, y + rr, rr, 16)
-        shapes.circle(x + rr, y + h - rr, rr, 16)
-        shapes.circle(x + w - rr, y + h - rr, rr, 16)
-    }
-
-    private fun roundedGradient(
-        shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float,
-        radius: Float, topColor: Color, bottomColor: Color, steps: Int
-    ) {
-        val r = radius.coerceAtMost(min(w, h) / 2f)
-        val sh = h / steps
-        for (i in 0 until steps) {
-            val ys = y + i * sh
-            val sc = ys + sh / 2f
-            val t = ((sc - y) / h).coerceIn(0f, 1f)
-            val cr = bottomColor.r + (topColor.r - bottomColor.r) * t
-            val cg = bottomColor.g + (topColor.g - bottomColor.g) * t
-            val cb = bottomColor.b + (topColor.b - bottomColor.b) * t
-            val ca = bottomColor.a + (topColor.a - bottomColor.a) * t
-            var inset = 0f
-            if (r > 0f) {
-                val distBottom = sc - y
-                val distTop = (y + h) - sc
-                if (distBottom < r) {
-                    val d = r - distBottom
-                    inset = max(inset, r - sqrt(max(0f, r * r - d * d)))
-                }
-                if (distTop < r) {
-                    val d = r - distTop
-                    inset = max(inset, r - sqrt(max(0f, r * r - d * d)))
-                }
-            }
-            shapes.setColor(cr, cg, cb, ca)
-            shapes.rect(x + inset, ys - 0.5f, w - inset * 2f, sh + 1f)
-        }
-    }
-
-    private fun topRoundedBand(
-        shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float,
-        r: Float, color: Color, steps: Int
-    ) {
-        val rr = r.coerceAtMost(min(w, h))
-        val sh = h / steps
-        for (i in 0 until steps) {
-            val ys = y + i * sh
-            val sc = ys + sh / 2f
-            val distTop = (y + h) - sc
-            var inset = 0f
-            if (distTop < rr) {
-                val d = rr - distTop
-                inset = rr - sqrt(max(0f, rr * rr - d * d))
-            }
-            shapes.setColor(color)
-            shapes.rect(x + inset, ys - 0.5f, w - inset * 2f, sh + 1f)
-        }
-    }
-
-    private fun drawCoin(shapes: ShapeRenderer, cx: Float, cy: Float, r: Float) {
-        shapes.setColor(1f, 0.86f, 0.28f, 1f)
-        shapes.circle(cx, cy, r, 16)
-        shapes.setColor(0.85f, 0.62f, 0.1f, 1f)
-        shapes.circle(cx, cy, r * 0.55f, 12)
-    }
-
-    private fun drawStar(shapes: ShapeRenderer, cx: Float, cy: Float, rOuter: Float, rInner: Float) {
-        val pts = FloatArray(20)
-        for (i in 0 until 10) {
-            val rad = if (i % 2 == 0) rOuter else rInner
-            val a = (-90.0 + i * 36.0) * PI / 180.0
-            pts[i * 2] = cx + (rad * cos(a)).toFloat()
-            pts[i * 2 + 1] = cy + (rad * sin(a)).toFloat()
-        }
-        for (i in 0 until 10) {
-            val j = (i + 1) % 10
-            shapes.triangle(cx, cy, pts[i * 2], pts[i * 2 + 1], pts[j * 2], pts[j * 2 + 1])
-        }
+    private fun drawRight(str: String, rightX: Float, centerY: Float, scale: Float, color: Color) {
+        game.font.data.setScale(scale)
+        game.font.color.set(color)
+        layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, rightX - layout.width, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
     }
 
     override fun resize(width: Int, height: Int) { viewport.update(width, height, true) }
