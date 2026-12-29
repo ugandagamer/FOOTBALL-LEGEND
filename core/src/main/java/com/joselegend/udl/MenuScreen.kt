@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
+import com.badlogic.gdx.utils.JsonReader
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import kotlin.math.PI
 import kotlin.math.abs
@@ -29,6 +30,9 @@ class MenuScreen(private val game: UdlGame) : Screen {
     private var downTarget: HitTarget? = null
     private var touchMoved = false
     private var pressedSpec: CardSpec? = null
+
+    // Ticker cache (refreshed in show())
+    private var cachedTransfers: List<TransferRecord> = emptyList()
 
     private data class HitTarget(
         val rect: Rectangle,
@@ -104,6 +108,14 @@ class MenuScreen(private val game: UdlGame) : Screen {
     ) { it.setScreen(MasterLeagueScreen(it)) }
 
     override fun show() {
+        // Refresh ticker cache each time we enter the menu
+        val ml = game.masterLeague
+        cachedTransfers = if (ml != null) {
+            ml.transferLog.takeLast(3).reversed()
+        } else {
+            loadTransfersFromSave()
+        }
+
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
@@ -132,6 +144,41 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 return true
             }
         }
+    }
+
+    // ==================== TICKER HELPERS ====================
+
+    private fun recentTransfers(): List<TransferRecord> {
+        val ml = game.masterLeague
+        if (ml != null) return ml.transferLog.takeLast(3).reversed()
+        return cachedTransfers
+    }
+
+    private fun loadTransfersFromSave(): List<TransferRecord> {
+        return try {
+            val f = Gdx.files.local("ml_save.json")
+            if (!f.exists()) return emptyList()
+            val root = JsonReader().parse(f)
+            val trArr = root.get("transfers") ?: return emptyList()
+            if (!trArr.isArray) return emptyList()
+            val all = mutableListOf<TransferRecord>()
+            for (tr in trArr) {
+                all.add(TransferRecord(
+                    tr.getInt("w", 0), tr.getInt("s", 1),
+                    tr.getString("p", ""), tr.getString("f", ""), tr.getString("t", ""),
+                    tr.getInt("fee", 0)
+                ))
+            }
+            all.takeLast(3).reversed()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun formatFeeShort(fee: Int): String = when {
+        fee >= 1_000_000 -> "$" + (fee / 1_000_000) + "M"
+        fee >= 1_000 -> "$" + (fee / 1_000) + "K"
+        else -> "$" + fee
     }
 
     override fun render(delta: Float) {
@@ -212,6 +259,8 @@ class MenuScreen(private val game: UdlGame) : Screen {
         val ml = game.masterLeague
         val ls = game.leagueState
         val titles = career.leagueTitles + career.cupTitles + career.tournamentTitles
+
+        val tickerTransfers = recentTransfers()
 
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
@@ -329,6 +378,38 @@ class MenuScreen(private val game: UdlGame) : Screen {
             }
         }
 
+        // ==================== TRANSFER TICKER (shapes) ====================
+        if (tickerTransfers.isNotEmpty()) {
+            val tX = margin
+            val tY = 32f
+            val tW = w - margin * 2f
+            val tH = 40f
+
+            Ui.shadow(game.shapes, tX, tY, tW, tH, 10f, 0.32f)
+            Ui.roundedRectBordered(game.shapes, tX, tY, tW, tH, 10f,
+                Palette.SURFACE, Palette.BORDER, 1.5f)
+            Ui.roundedRectFilled(game.shapes, tX + 4f, tY + 6f, 4f, tH - 12f, 2f,
+                Color(1f, 0.55f, 0.15f, 1f))
+
+            val items = tickerTransfers.take(3)
+            val usableW = tW - 20f
+            val gapW = 10f
+            val itemW = (usableW - gapW * (items.size - 1)) / items.size
+
+            items.forEachIndexed { i, tr ->
+                val itemX = tX + 10f + i * (itemW + gapW)
+                val isLoan = tr.playerName.contains("(LOAN)")
+                val dotCol = if (isLoan) Color(0.35f, 0.62f, 1f, 1f) else Color(1f, 0.55f, 0.15f, 1f)
+                game.shapes.color = dotCol
+                game.shapes.circle(itemX + 6f, tY + tH / 2f, 5f, 12)
+
+                if (i < items.size - 1) {
+                    game.shapes.color = Color(1f, 1f, 1f, 0.15f)
+                    game.shapes.rect(itemX + itemW + gapW / 2f - 1f, tY + 8f, 2f, tH - 16f)
+                }
+            }
+        }
+
         roundedRect(game.shapes, margin, 6f, w - margin * 2f, 22f, 6f, Color(0f, 0f, 0f, 0.55f))
 
         game.shapes.end()
@@ -427,6 +508,36 @@ class MenuScreen(private val game: UdlGame) : Screen {
                         drawFitted("PICK YOUR CLUB", c.textLeft, baseY - 48f, 0.85f, Color(1f, 0.96f, 0.8f, 1f), maxW)
                     }
                 }
+            }
+        }
+
+        // ==================== TRANSFER TICKER (text) ====================
+        if (tickerTransfers.isNotEmpty()) {
+            val tX = margin
+            val tY = 32f
+            val tW = w - margin * 2f
+            val tH = 40f
+            val items = tickerTransfers.take(3)
+            val usableW = tW - 20f
+            val gapW = 10f
+            val itemW = (usableW - gapW * (items.size - 1)) / items.size
+
+            items.forEachIndexed { i, tr ->
+                val itemX = tX + 10f + i * (itemW + gapW)
+                val isLoan = tr.playerName.contains("(LOAN)")
+                val dotCol = if (isLoan) Color(0.35f, 0.62f, 1f, 1f) else Color(1f, 0.55f, 0.15f, 1f)
+                val cleanName = if (isLoan) tr.playerName.replace(" (LOAN)", "") else tr.playerName
+
+                val feeStr = if (isLoan) "LOAN" else formatFeeShort(tr.fee)
+                val feeCol = if (isLoan) dotCol else Palette.ACCENT_GOLD
+
+                // Line 1: name + fee
+                val nameW = (itemW - 16f - 70f).coerceAtLeast(60f)
+                drawFitted(cleanName, itemX + 16f, tY + 28f, 0.85f, Palette.TEXT_PRIMARY, nameW)
+                drawTextRight(feeStr, itemX + itemW - 4f, tY + 28f, 0.78f, feeCol)
+
+                // Line 2: from → to
+                drawFitted("${tr.fromTeam} → ${tr.toTeam}", itemX + 16f, tY + 10f, 0.62f, Palette.TEXT_MUTED, itemW - 16f)
             }
         }
 
