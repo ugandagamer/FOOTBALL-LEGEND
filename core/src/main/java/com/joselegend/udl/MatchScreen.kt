@@ -55,7 +55,6 @@ class Entity(
     var shadowInstance: ModelInstance? = null
 }
 
-/** Shared 3D resources built once, reused across matches. */
 object Match3D {
     lateinit var modelBatch: ModelBatch
     lateinit var environment: Environment
@@ -65,9 +64,19 @@ object Match3D {
     lateinit var ballModel: Model
     lateinit var shadowModel: Model
     lateinit var pointerModel: Model
+    lateinit var netModel: Model
+    lateinit var trailModel: Model
+    val crowdInstances = mutableListOf<ModelInstance>()
     var initialized = false
 
     private val ATTRS: Long = Usage.Position.toLong() or Usage.Normal.toLong()
+
+    private val CROWD_COLS = listOf(
+        Color(0.92f, 0.22f, 0.22f, 1f), Color(0.96f, 0.90f, 0.80f, 1f),
+        Color(0.22f, 0.48f, 0.95f, 1f), Color(0.96f, 0.85f, 0.20f, 1f),
+        Color(0.22f, 0.78f, 0.34f, 1f), Color(0.90f, 0.45f, 0.15f, 1f),
+        Color(0.85f, 0.30f, 0.75f, 1f), Color(0.95f, 0.95f, 1f, 1f)
+    )
 
     fun ensureInit() {
         if (initialized) return
@@ -88,6 +97,17 @@ object Match3D {
         ballModel = buildBallModel()
         shadowModel = buildShadowModel()
         pointerModel = buildPointerModel()
+        netModel = buildNetModel()
+        trailModel = buildTrailModel()
+
+        crowdInstances.clear()
+        val sections = 8
+        val totalW = 128f
+        val sw = totalW / sections
+        for (i in 0 until sections) {
+            val m = buildCrowdSectionModel(-64f + i * sw, -64f + (i + 1) * sw, 12345 + i * 777)
+            crowdInstances.add(ModelInstance(m))
+        }
     }
 
     private fun buildPitchModel(): Model {
@@ -95,7 +115,6 @@ object Match3D {
         val matGrassLight = Material("grass_light", ColorAttribute.createDiffuse(Color(0.16f, 0.52f, 0.19f, 1f)))
         val matLine = Material("line", ColorAttribute.createDiffuse(Color(1f, 1f, 1f, 1f)))
         val matGoal = Material("goal", ColorAttribute.createDiffuse(Color.WHITE))
-        val matNet = Material("net", ColorAttribute.createDiffuse(Color.WHITE), BlendingAttribute(0.35f))
 
         val mb = ModelBuilder()
         mb.begin()
@@ -104,7 +123,6 @@ object Match3D {
         basePb.setVertexTransform(Matrix4().translate(0f, -0.10f, 0f))
         basePb.box(105f, 0.20f, 68f)
 
-        // Bold mowing stripes
         val stripes = 14
         val sw = 105f / stripes
         val stripeLightPb = mb.part("stripe_light", GL20.GL_TRIANGLES, ATTRS, matGrassLight)
@@ -114,7 +132,6 @@ object Match3D {
             stripeLightPb.box(sw, 0.03f, 68f)
         }
 
-        // Crisp thick white lines
         val linePb = mb.part("lines", GL20.GL_TRIANGLES, ATTRS, matLine)
         fun lineBox(w: Float, h: Float, d: Float, x: Float, y: Float, z: Float) {
             linePb.setVertexTransform(Matrix4().translate(x, y, z))
@@ -127,7 +144,6 @@ object Match3D {
         lineBox(0.26f, 0.03f, 68f, 52.5f, 0.06f, 0f)
         lineBox(0.26f, 0.03f, 68f, 0f, 0.06f, 0f)
 
-        // Solid center circle (72 overlapping segments)
         val circleR = 9.15f
         val segs = 72
         for (i in 0 until segs) {
@@ -140,7 +156,6 @@ object Match3D {
         }
         lineBox(0.65f, 0.03f, 0.65f, 0f, 0.06f, 0f)
 
-        // Penalty boxes
         val penW = 16.5f
         val penH = 40.3f
         for (side in listOf(-1f, 1f)) {
@@ -153,7 +168,6 @@ object Match3D {
             lineBox(0.55f, 0.03f, 0.55f, side * (52.5f - 11f), 0.06f, 0f)
         }
 
-        // Goal areas
         val gaW = 5.5f
         val gaH = 18.32f
         for (side in listOf(-1f, 1f)) {
@@ -165,7 +179,6 @@ object Match3D {
             lineBox(gaW, 0.03f, 0.26f, midX, 0.06f, gaH / 2f)
         }
 
-        // Goals frame
         val goalPb = mb.part("goal_frames", GL20.GL_TRIANGLES, ATTRS, matGoal)
         val postH = 2.44f
         val goalHalfW = 3.66f
@@ -180,18 +193,37 @@ object Match3D {
             goalPb.setVertexTransform(Matrix4().translate(backX, 0.08f, 0f)); goalPb.box(0.12f, 0.12f, goalHalfW * 2f)
         }
 
-        // Nets
-        val netPb = mb.part("goal_nets", GL20.GL_TRIANGLES, ATTRS, matNet)
-        for (side in listOf(-1f, 1f)) {
-            val gx = side * 52.5f
-            val backX = gx + side * 1.8f
-            val midX = (gx + backX) / 2f
-            netPb.setVertexTransform(Matrix4().translate(backX, postH / 2f, 0f)); netPb.box(0.05f, postH, goalHalfW * 2f)
-            netPb.setVertexTransform(Matrix4().translate(midX, postH, 0f)); netPb.box(1.8f, 0.05f, goalHalfW * 2f)
-            netPb.setVertexTransform(Matrix4().translate(midX, postH / 2f, -goalHalfW)); netPb.box(1.8f, postH, 0.05f)
-            netPb.setVertexTransform(Matrix4().translate(midX, postH / 2f, goalHalfW)); netPb.box(1.8f, postH, 0.05f)
-        }
+        return mb.end()
+    }
 
+    private fun buildNetModel(): Model {
+        val matNet = Material("net", ColorAttribute.createDiffuse(Color.WHITE), BlendingAttribute(0.35f))
+        val mb = ModelBuilder()
+        mb.begin()
+
+        val backPb = mb.part("net_back", GL20.GL_TRIANGLES, ATTRS, matNet)
+        backPb.setVertexTransform(Matrix4().translate(1.8f, 1.22f, 0f))
+        backPb.box(0.05f, 2.44f, 7.32f)
+
+        val topPb = mb.part("net_top", GL20.GL_TRIANGLES, ATTRS, matNet)
+        topPb.setVertexTransform(Matrix4().translate(0.9f, 2.44f, 0f))
+        topPb.box(1.8f, 0.05f, 7.32f)
+
+        val sidePb = mb.part("net_sides", GL20.GL_TRIANGLES, ATTRS, matNet)
+        sidePb.setVertexTransform(Matrix4().translate(0.9f, 1.22f, -3.66f))
+        sidePb.box(1.8f, 2.44f, 0.05f)
+        sidePb.setVertexTransform(Matrix4().translate(0.9f, 1.22f, 3.66f))
+        sidePb.box(1.8f, 2.44f, 0.05f)
+
+        return mb.end()
+    }
+
+    private fun buildTrailModel(): Model {
+        val mat = Material("trail", ColorAttribute.createDiffuse(Color.WHITE), BlendingAttribute(0.40f))
+        val mb = ModelBuilder()
+        mb.begin()
+        val pb = mb.part("trail", GL20.GL_TRIANGLES, ATTRS, mat)
+        pb.sphere(0.55f, 0.55f, 0.55f, 10, 8)
         return mb.end()
     }
 
@@ -199,13 +231,6 @@ object Match3D {
         val matStand = Material("stand", ColorAttribute.createDiffuse(Color(0.14f, 0.16f, 0.22f, 1f)))
         val matRoof = Material("roof", ColorAttribute.createDiffuse(Color(0.06f, 0.08f, 0.12f, 1f)))
         val matTunnel = Material("tunnel", ColorAttribute.createDiffuse(Color(0.03f, 0.03f, 0.05f, 1f)))
-        val crowdCols = listOf(
-            Color(0.92f, 0.22f, 0.22f, 1f), Color(0.96f, 0.90f, 0.80f, 1f),
-            Color(0.22f, 0.48f, 0.95f, 1f), Color(0.96f, 0.85f, 0.20f, 1f),
-            Color(0.22f, 0.78f, 0.34f, 1f), Color(0.90f, 0.45f, 0.15f, 1f),
-            Color(0.85f, 0.30f, 0.75f, 1f), Color(0.95f, 0.95f, 1f, 1f)
-        )
-        val crowdMats = crowdCols.mapIndexed { i, c -> Material("crowd_$i", ColorAttribute.createDiffuse(c)) }
 
         val mb = ModelBuilder()
         mb.begin()
@@ -229,7 +254,6 @@ object Match3D {
         roofPb.setVertexTransform(Matrix4().translate(0f, 16.5f, -48f))
         roofPb.box(145f, 1.0f, 30f)
 
-        // Ad boards along top touchline
         val matAd1 = Material("ad1", ColorAttribute.createDiffuse(Color(0.95f, 0.97f, 1f, 1f)))
         val matAd2 = Material("ad2", ColorAttribute.createDiffuse(Color(0.10f, 0.62f, 0.28f, 1f)))
         val matAd3 = Material("ad3", ColorAttribute.createDiffuse(Color(0.12f, 0.40f, 0.85f, 1f)))
@@ -242,12 +266,22 @@ object Match3D {
         val ad3Pb = mb.part("ad3", GL20.GL_TRIANGLES, ATTRS, matAd3)
         ad3Pb.setVertexTransform(Matrix4().translate(0f, 0.80f, -35.45f)); ad3Pb.box(20f, 1.0f, 0.12f)
 
-        // Colorful dense crowd
-        val crowdBuilders = crowdMats.map { mat ->
+        return mb.end()
+    }
+
+    private fun buildCrowdSectionModel(xStart: Float, xEnd: Float, seed: Int): Model {
+        val crowdMats = CROWD_COLS.mapIndexed { i, c -> Material("crowd_$i", ColorAttribute.createDiffuse(c)) }
+        val mb = ModelBuilder()
+        mb.begin()
+
+        val builders = crowdMats.map { mat ->
             mb.part("crowd_${mat.id}", GL20.GL_TRIANGLES, ATTRS, mat)
         }
 
-        var rnd = 12345
+        val tierZ = listOf(-38f, -43.5f, -49f, -54.5f)
+        val tierY = listOf(2.2f, 5.0f, 7.8f, 10.6f)
+
+        var rnd = seed
         fun nextRand(): Int {
             rnd = (rnd * 1103515245 + 12345) and 0x7fffffff
             return rnd
@@ -257,11 +291,11 @@ object Match3D {
             val baseZ = tierZ[t]
             val baseY = tierY[t] + 0.75f
             for (row in 0 until 2) {
-                var x = -64f
-                while (x <= 64f) {
+                var x = xStart + 0.6f
+                while (x <= xEnd - 0.6f) {
                     val zJitter = ((nextRand() % 100) / 100f - 0.5f) * 1.2f
                     val zPos = baseZ - 1.2f + row * 2.4f + zJitter
-                    val pb = crowdBuilders[nextRand() % crowdBuilders.size]
+                    val pb = builders[nextRand() % builders.size]
                     pb.setVertexTransform(Matrix4().translate(x, baseY, zPos))
                     pb.box(1.3f, 1.3f, 1.3f)
                     x += 2.1f
@@ -273,7 +307,6 @@ object Match3D {
     }
 
     private fun buildPlayerModel(): Model {
-        // Distinct material IDs so ModelInstance can override per-player colors cleanly
         val matJersey = Material("jersey", ColorAttribute.createDiffuse(Color.WHITE))
         val matShorts = Material("shorts", ColorAttribute.createDiffuse(Color.WHITE))
         val matSkin = Material("skin", ColorAttribute.createDiffuse(Color(0.80f, 0.60f, 0.45f, 1f)))
@@ -284,26 +317,26 @@ object Match3D {
         val mb = ModelBuilder()
         mb.begin()
 
-        // Torso (jersey)
         val torsoPb = mb.part("torso", GL20.GL_TRIANGLES, ATTRS, matJersey)
         torsoPb.setVertexTransform(Matrix4().translate(0f, 1.30f, 0f))
         torsoPb.box(0.54f, 0.66f, 0.30f)
 
-        // Shorts
         val shortsPb = mb.part("shorts", GL20.GL_TRIANGLES, ATTRS, matShorts)
         shortsPb.setVertexTransform(Matrix4().translate(0f, 0.86f, 0f))
         shortsPb.box(0.50f, 0.34f, 0.28f)
 
-        // Head & Hair
         val headPb = mb.part("head", GL20.GL_TRIANGLES, ATTRS, matSkin)
         headPb.setVertexTransform(Matrix4().translate(0f, 1.92f, 0f))
         headPb.sphere(0.28f, 0.32f, 0.28f, 14, 14)
+
+        val neckPb = mb.part("neck", GL20.GL_TRIANGLES, ATTRS, matSkin)
+        neckPb.setVertexTransform(Matrix4().translate(0f, 1.695f, 0f))
+        neckPb.box(0.14f, 0.16f, 0.14f)
 
         val hairPb = mb.part("hair", GL20.GL_TRIANGLES, ATTRS, matHair)
         hairPb.setVertexTransform(Matrix4().translate(0f, 2.06f, -0.03f))
         hairPb.sphere(0.29f, 0.16f, 0.29f, 12, 10)
 
-        // Legs (socks + skin) - extend downward from node origin (hip)
         val lLegPb = mb.part("leftLeg", GL20.GL_TRIANGLES, ATTRS, matSocks)
         lLegPb.setVertexTransform(Matrix4().translate(0f, -0.36f, 0f))
         lLegPb.box(0.16f, 0.72f, 0.18f)
@@ -312,8 +345,12 @@ object Match3D {
         rLegPb.setVertexTransform(Matrix4().translate(0f, -0.36f, 0f))
         rLegPb.box(0.16f, 0.72f, 0.18f)
 
-        // Boots (separate parts? keep attached via legs? Make legs boots same node impossible, so make legs slightly longer socks)
-        // Arms (jersey sleeves) - extend downward from shoulder node origin
+        val lBootPb = mb.part("leftBoot", GL20.GL_TRIANGLES, ATTRS, matBoots)
+        lBootPb.box(0.19f, 0.12f, 0.30f)
+
+        val rBootPb = mb.part("rightBoot", GL20.GL_TRIANGLES, ATTRS, matBoots)
+        rBootPb.box(0.19f, 0.12f, 0.30f)
+
         val lArmPb = mb.part("leftArm", GL20.GL_TRIANGLES, ATTRS, matJersey)
         lArmPb.setVertexTransform(Matrix4().translate(0f, -0.18f, 0f))
         lArmPb.box(0.14f, 0.38f, 0.15f)
@@ -373,7 +410,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private val p3 = Vector3()
     private val proj2d = Vector3()
 
-    // DLS-style closer angled camera
     private val cam3d = PerspectiveCamera(
         44f,
         1280f,
@@ -386,7 +422,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         update()
     }
 
-    // 2D physics world (1200 x 640 maps to 105m x 68m pitch -> 1m ≈ 11.43 units)
     private var fieldLeft = 40f
     private var fieldRight = 1240f
     private var fieldBottom = 40f
@@ -407,6 +442,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var ballVZ = 0f
     private val ballR = 14f
 
+    private var ballSpinDeg = 0f
+    private val ballSpinAxis = Vector3(0f, 0f, 1f)
+
     private var possessor: Entity? = null
 
     private var joyPointer = -1
@@ -421,22 +459,39 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var btnAPointer = -1
     private var btnBPointer = -1
     private var btnCPointer = -1
+    private var btnSPointer = -1
+    private var btnTPointer = -1
+    private var btnOPointer = -1
     private var shootCharging = false
     private var shootCharge = 0f
 
     private var btnAX = 1140f; private var btnAY = 130f; private val btnAR = 78f
     private var btnBX = 960f; private var btnBY = 150f; private val btnBR = 62f
     private var btnCX = 1090f; private var btnCY = 300f; private val btnCR = 62f
+    private var btnSX = 910f; private var btnSY = 280f; private val btnSR = 52f
+    private var btnTX = 830f; private var btnTY = 140f; private val btnTR = 58f
+    private var btnOX = 940f; private var btnOY = 420f; private val btnOR = 48f
 
     private val pauseRect = Rectangle()
     private val boostRect = Rectangle()
     private var speedBoost = false
+    private var stamina = 100f
     private var paused = false
     private val pauseResumeRect = Rectangle()
     private val pauseExitRect = Rectangle()
 
     private var manualIndex = -1
     private var manualTimer = 0f
+
+    private var slideTimer = 0f
+    private var slideCooldown = 0f
+    private var slideDirX = 1f
+    private var slideDirY = 0f
+
+    private var oneTwoTimer = 0f
+    private var oneTwoDelay = 0f
+    private var oneTwoRunner: Entity? = null
+    private var oneTwoReceiver: Entity? = null
 
     private var playerScore = 0
     private var opponentScore = 0
@@ -446,8 +501,24 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var gameOver = false
     private var initialized = false
 
+    private var homeFlipped = false
+    private var halftimeDone = false
+    private var halftimeTimer = 0f
+
+    private var aiSpeedMul = 1f
+    private var aiReactMul = 1f
+
     private var camFollowX = 0f
     private var camFollowZ = 0f
+    private var camZoom = 0f
+    private var crowdTime = 0f
+
+    private var netRippleTimer = 0f
+    private var netRippleSideRight = true
+    private var goalSideRight = true
+
+    private val trail = mutableListOf<Vector3>()
+    private val trailInstances = mutableListOf<ModelInstance>()
 
     private val goals = mutableListOf<GoalEvent>()
     private var homeShots = 0
@@ -462,6 +533,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private lateinit var ballInstance: ModelInstance
     private lateinit var ballShadowInstance: ModelInstance
     private lateinit var pointerInstance: ModelInstance
+    private lateinit var leftNetInstance: ModelInstance
+    private lateinit var rightNetInstance: ModelInstance
 
     private val homeTeam: Team get() = game.playerTeam ?: Db.allTeams().first()
     private val awayTeam: Team get() = game.opponentTeam ?: Db.allTeams().last()
@@ -472,15 +545,30 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private val homeSkin = Color(0.80f, 0.60f, 0.45f, 1f)
     private val awaySkin = Color(0.58f, 0.42f, 0.30f, 1f)
 
+    private val directTeam: Int get() = if (!homeFlipped) 0 else 1
+
+    private fun attackDir(team: Int): Float = if (team == directTeam) 1f else -1f
+
     private fun init3DInstances() {
         pitchInstance = ModelInstance(Match3D.pitchModel)
         stadiumInstance = ModelInstance(Match3D.stadiumModel)
         ballInstance = ModelInstance(Match3D.ballModel)
         ballShadowInstance = ModelInstance(Match3D.shadowModel)
         pointerInstance = ModelInstance(Match3D.pointerModel)
+        leftNetInstance = ModelInstance(Match3D.netModel)
+        rightNetInstance = ModelInstance(Match3D.netModel)
 
-        val bMat = Material("ball_white", ColorAttribute.createDiffuse(game.settings.ballColor.cpy()))
-        ballInstance.materials.add(bMat)
+        ballInstance.materials.clear()
+        ballInstance.materials.add(Material("ball_white", ColorAttribute.createDiffuse(game.settings.ballColor.cpy())))
+        ballInstance.materials.add(Material("ball_black", ColorAttribute.createDiffuse(Color(0.07f, 0.07f, 0.09f, 1f))))
+
+        trailInstances.clear()
+        repeat(9) { trailInstances.add(ModelInstance(Match3D.trailModel)) }
+        val trailMat = Material("trail", ColorAttribute.createDiffuse(game.settings.ballColor.cpy()), BlendingAttribute(0.38f))
+        trailInstances.forEach { ti ->
+            ti.materials.clear()
+            ti.materials.add(trailMat)
+        }
     }
 
     private fun recomputeField() {
@@ -491,7 +579,10 @@ class MatchScreen(private val game: UdlGame) : Screen {
         fieldBottom = margin; fieldTop = h - margin
         fieldW = fieldRight - fieldLeft; fieldH = fieldTop - fieldBottom
         centerX = w / 2f; centerY = h / 2f
-        goalTop = centerY + 100f; goalBottom = centerY - 100f
+
+        val goalHalf2D = (3.66f / 68f) * fieldH
+        goalTop = centerY + goalHalf2D
+        goalBottom = centerY - goalHalf2D
 
         cam3d.viewportWidth = w
         cam3d.viewportHeight = h
@@ -503,14 +594,17 @@ class MatchScreen(private val game: UdlGame) : Screen {
         btnAX = w - 125f; btnAY = 130f
         btnBX = w - 295f; btnBY = 148f
         btnCX = w - 165f; btnCY = 295f
+        btnSX = w - 370f; btnSY = 280f
+        btnTX = w - 450f; btnTY = 140f
+        btnOX = w - 340f; btnOY = 420f
 
         pauseRect.set(20f, h - 64f, 48f, 44f)
         boostRect.set(w - 74f, h - 64f, 54f, 44f)
     }
 
     private fun worldTo3D(wx2d: Float, wy2d: Float, out: Vector3) {
-        val nx = ((wx2d - fieldLeft) / fieldW).coerceIn(0f, 1f)
-        val ny = ((wy2d - fieldBottom) / fieldH).coerceIn(0f, 1f)
+        val nx = (wx2d - fieldLeft) / fieldW
+        val ny = (wy2d - fieldBottom) / fieldH
         out.set(-52.5f + nx * 105f, 0f, 34f - ny * 68f)
     }
 
@@ -539,11 +633,22 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private fun setupEntities() {
         Match3D.ensureInit()
         entities.clear()
-        val homeFormation = game.playerFormation ?: Db.formations.first()
-        val awayFormation = Db.formations.first()
 
+        val homeFormation = game.playerFormation ?: Db.formations.first()
         val homeStarters = SquadExtras.starters(homeTeam, game.playerSquad)
         val awayStarters = SquadExtras.starters(awayTeam, null)
+
+        val homeAvg = if (homeStarters.isNotEmpty()) homeStarters.map { it.rating }.average().toFloat() else 75f
+        val awayAvg = if (awayStarters.isNotEmpty()) awayStarters.map { it.rating }.average().toFloat() else 75f
+
+        aiSpeedMul = (0.90f + (awayAvg - homeAvg) * 0.006f).coerceIn(0.86f, 1.12f)
+        aiReactMul = (1.06f - (awayAvg - 75f) * 0.004f).coerceIn(0.72f, 1.25f)
+
+        val formations = Db.formations
+        val awayFormation = if (formations.isNotEmpty()) {
+            val idx = ((awayTeam.short.hashCode() and 0x7fffffff) + awayAvg.toInt()) % formations.size
+            formations[idx]
+        } else formations.first()
 
         val homeOrdered = arrangeForFormation(homeFormation, homeStarters)
         val awayOrdered = arrangeForFormation(awayFormation, awayStarters)
@@ -579,6 +684,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
             mi.getNode("rightLeg")?.translation?.set(0.15f, 0.82f, 0f)
             mi.getNode("leftArm")?.translation?.set(-0.37f, 1.56f, 0f)
             mi.getNode("rightArm")?.translation?.set(0.37f, 1.56f, 0f)
+            mi.getNode("leftBoot")?.translation?.set(-0.15f, 0.06f, 0.06f)
+            mi.getNode("rightBoot")?.translation?.set(0.15f, 0.06f, 0.06f)
             mi.calculateTransforms()
 
             e.modelInstance = mi
@@ -597,12 +704,11 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun baseWorldX(e: Entity): Float =
-        if (e.team == 0) fieldLeft + e.baseX * fieldW else fieldRight - e.baseX * fieldW
+        if (e.team == directTeam) fieldLeft + e.baseX * fieldW else fieldRight - e.baseX * fieldW
 
     private fun baseWorldY(e: Entity): Float =
-        if (e.team == 0) fieldBottom + e.baseY * fieldH else fieldBottom + (1f - e.baseY) * fieldH
+        if (e.team == directTeam) fieldBottom + e.baseY * fieldH else fieldBottom + (1f - e.baseY) * fieldH
 
-    // Realistic speeds in 2D units/sec (1m ≈ 11.43 units -> ~6-8 m/s)
     private fun maxSpeedFor(e: Entity): Float {
         val roleBase = when (e.role) {
             "GK" -> 56f
@@ -611,7 +717,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
             else -> 86f
         }
         val ratingScale = 0.92f + ((e.rating.coerceIn(55, 95) - 55) / 40f) * 0.14f
-        return roleBase * ratingScale
+        val base = roleBase * ratingScale
+        return if (e.team == 1) base * aiSpeedMul else base
     }
 
     private fun accelFor(e: Entity): Float = if (e.isGK) 170f else 220f
@@ -620,7 +727,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         entities.forEach { e ->
             e.x = baseWorldX(e)
             e.y = baseWorldY(e)
-            e.faceX = if (e.team == 0) 1f else -1f
+            e.faceX = if (e.team == directTeam) 1f else -1f
             e.faceY = 0f
             e.vx = 0f
             e.vy = 0f
@@ -632,9 +739,13 @@ class MatchScreen(private val game: UdlGame) : Screen {
         ballX = centerX; ballY = centerY
         ballVX = 0f; ballVY = 0f
         ballZ = 0f; ballVZ = 0f
+        ballSpinDeg = 0f
         possessor = null
         joyActive = false; joyVectorX = 0f; joyVectorY = 0f; joyPointer = -1
         manualIndex = -1; manualTimer = 0f
+        slideTimer = 0f
+        oneTwoTimer = 0f; oneTwoDelay = 0f; oneTwoRunner = null; oneTwoReceiver = null
+        trail.clear()
     }
 
     override fun show() {
@@ -644,6 +755,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         gameOver = false; paused = false; resetTimer = 0f
         shootCharging = false; shootCharge = 0f
         btnAPointer = -1; btnBPointer = -1; btnCPointer = -1
+        btnSPointer = -1; btnTPointer = -1; btnOPointer = -1
         manualIndex = -1; manualTimer = 0f
         joyActive = false; joyVectorX = 0f; joyVectorY = 0f; joyPointer = -1
         goals.clear()
@@ -652,8 +764,19 @@ class MatchScreen(private val game: UdlGame) : Screen {
         lastKickerName = ""; lastKickerTeam = 0
         initialized = false
         speedBoost = false
-        camFollowX = 0f; camFollowZ = 0f
+        stamina = 100f
+        camFollowX = 0f; camFollowZ = 0f; camZoom = 0f
         possessor = null
+        homeFlipped = false
+        halftimeDone = false
+        halftimeTimer = 0f
+        aiSpeedMul = 1f; aiReactMul = 1f
+        slideTimer = 0f; slideCooldown = 0f; slideDirX = 1f; slideDirY = 0f
+        oneTwoTimer = 0f; oneTwoDelay = 0f; oneTwoRunner = null; oneTwoReceiver = null
+        netRippleTimer = 0f; netRippleSideRight = true; goalSideRight = true
+        ballSpinDeg = 0f
+        trail.clear()
+        crowdTime = 0f
 
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
@@ -666,10 +789,18 @@ class MatchScreen(private val game: UdlGame) : Screen {
                     if (pauseExitRect.contains(wx, wy)) { game.setScreen(MenuScreen(game)); return true }
                     return true
                 }
+                if (halftimeTimer > 0f) return true
                 if (gameOver) { endMatch(); return true }
 
                 if (pauseRect.contains(wx, wy)) { paused = true; return true }
-                if (boostRect.contains(wx, wy)) { speedBoost = !speedBoost; return true }
+                if (boostRect.contains(wx, wy)) {
+                    if (!speedBoost) {
+                        if (stamina > 6f) speedBoost = true
+                    } else {
+                        speedBoost = false
+                    }
+                    return true
+                }
                 if (wy > viewport.worldHeight - 80f) return true
 
                 if (inCircle(wx, wy, btnAX, btnAY, btnAR)) {
@@ -681,6 +812,15 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 }
                 if (inCircle(wx, wy, btnCX, btnCY, btnCR)) {
                     btnCPointer = pointer; doLoftedKick(); return true
+                }
+                if (inCircle(wx, wy, btnSX, btnSY, btnSR)) {
+                    btnSPointer = pointer; switchControlled(); return true
+                }
+                if (inCircle(wx, wy, btnTX, btnTY, btnTR)) {
+                    btnTPointer = pointer; doSlide(); return true
+                }
+                if (inCircle(wx, wy, btnOX, btnOY, btnOR)) {
+                    btnOPointer = pointer; doOneTwo(); return true
                 }
 
                 if (wx < viewport.worldWidth * 0.48f) {
@@ -721,6 +861,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 }
                 if (pointer == btnBPointer) btnBPointer = -1
                 if (pointer == btnCPointer) btnCPointer = -1
+                if (pointer == btnSPointer) btnSPointer = -1
+                if (pointer == btnTPointer) btnTPointer = -1
+                if (pointer == btnOPointer) btnOPointer = -1
                 return true
             }
         }
@@ -760,6 +903,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private fun dist2(x1: Float, y1: Float, x2: Float, y2: Float): Float {
         val dx = x1 - x2; val dy = y1 - y2; return dx * dx + dy * dy
     }
+
     private fun dist(x1: Float, y1: Float, x2: Float, y2: Float): Float = sqrt(dist2(x1, y1, x2, y2))
 
     private fun nearestToBall(team: Int): Entity? {
@@ -775,6 +919,23 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private fun controlledEntity(): Entity? {
         if (manualTimer > 0f && manualIndex in entities.indices) return entities[manualIndex]
         return nearestToBall(0)
+    }
+
+    private fun switchControlled() {
+        val cur = controlledEntity()
+        val next = entities
+            .filter { it.team == 0 && !it.isGK && it !== cur }
+            .minByOrNull { dist2(it.x, it.y, ballX, ballY) } ?: return
+        val idx = entities.indexOf(next)
+        if (idx >= 0) {
+            manualIndex = idx
+            manualTimer = 4f
+        }
+    }
+
+    private fun isAttacking(): Boolean {
+        val c = controlledEntity() ?: return true
+        return if (attackDir(0) > 0f) c.x > centerX - 70f else c.x < centerX + 70f
     }
 
     // ================= MOVEMENT =================
@@ -932,7 +1093,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private fun bestPassTarget(from: Entity, ax: Float, ay: Float): Entity? {
         var best: Entity? = null
         var bestScore = -Float.MAX_VALUE
-        val dir = if (from.team == 0) 1f else -1f
+        val dir = attackDir(from.team)
         for (e in entities) {
             if (e === from || e.team != from.team || e.isGK) continue
             val dx = e.x - from.x
@@ -958,7 +1119,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private fun bestLoftedTarget(from: Entity, ax: Float, ay: Float): Entity? {
         var best: Entity? = null
         var bestScore = -Float.MAX_VALUE
-        val dir = if (from.team == 0) 1f else -1f
+        val dir = attackDir(from.team)
         for (e in entities) {
             if (e === from || e.team != from.team || e.isGK) continue
             val dx = e.x - from.x
@@ -976,7 +1137,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun bestAIPassTarget(from: Entity): Entity? {
-        val dir = if (from.team == 0) 1f else -1f
+        val dir = attackDir(from.team)
         var best: Entity? = null
         var bestScore = -Float.MAX_VALUE
         for (e in entities) {
@@ -1000,7 +1161,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun bestGKPassTarget(gk: Entity): Entity? {
-        val dir = if (gk.team == 0) 1f else -1f
+        val dir = attackDir(gk.team)
         var best: Entity? = null
         var bestScore = -Float.MAX_VALUE
         for (e in entities) {
@@ -1028,9 +1189,10 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private fun doHardKick(charge: Float) {
         val c = controlledEntity() ?: return
         if (possessor !== c) return
-        val goalX = fieldRight
-        val aimY = if (joyActive) (centerY + joyVectorY * 85f) else centerY
-        val targetY = aimY.coerceIn(goalBottom + 18f, goalTop - 18f)
+        val dir = attackDir(c.team)
+        val goalX = if (dir > 0f) fieldRight else fieldLeft
+        val aimY = if (joyActive) (centerY + joyVectorY * 70f) else centerY
+        val targetY = aimY.coerceIn(goalBottom + 6f, goalTop - 6f)
         val dx = goalX - c.x
         val dy = targetY - c.y
         val d = max(1f, sqrt(dx * dx + dy * dy))
@@ -1040,10 +1202,45 @@ class MatchScreen(private val game: UdlGame) : Screen {
         manualTimer = 0f
     }
 
+    private fun doThroughBall(from: Entity, dx: Float, dy: Float): Boolean {
+        val dir = attackDir(from.team)
+        var best: Entity? = null
+        var bestScore = -Float.MAX_VALUE
+        for (e in entities) {
+            if (e === from || e.team != from.team || e.isGK) continue
+            val vx = e.x - from.x
+            val vy = e.y - from.y
+            val d = sqrt(vx * vx + vy * vy)
+            if (d < 60f || d > 620f) continue
+            val dot = (vx * dx + vy * dy) / d.coerceAtLeast(0.001f)
+            if (dot < 0.35f) continue
+            val forward = vx * dir
+            if (forward < -20f) continue
+            val score = dot * 300f + forward * 0.5f - d * 0.3f
+            if (score > bestScore) { bestScore = score; best = e }
+        }
+        val rec = best ?: return false
+        val lead = 95f
+        val tx = (rec.x + dir * lead + dx * 30f).coerceIn(fieldLeft + 50f, fieldRight - 50f)
+        val ty = (rec.y + dy * 40f).coerceIn(fieldBottom + 45f, fieldTop - 45f)
+        val vx = tx - from.x
+        val vy = ty - from.y
+        val d = max(1f, sqrt(vx * vx + vy * vy))
+        val speed = (d * 1.05f).coerceIn(190f, 265f)
+        kickBall(from, vx / d * speed, vy / d * speed, 0f, false)
+        switchTo(rec)
+        return true
+    }
+
     private fun doLowPass() {
         val c = controlledEntity() ?: return
         if (possessor !== c) return
         val (ax, ay) = aimVector(c)
+        val joyLen = sqrt(joyVectorX * joyVectorX + joyVectorY * joyVectorY)
+        val dir = attackDir(c.team)
+        if (c.team == 0 && joyActive && joyLen > 0.55f && (joyVectorX / joyLen) * dir > 0.45f) {
+            if (doThroughBall(c, joyVectorX / joyLen, joyVectorY / joyLen)) return
+        }
         val rec = bestPassTarget(c, ax, ay)
         if (rec != null) {
             val dx = rec.x - c.x
@@ -1079,6 +1276,57 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
     }
 
+    private fun doSlide() {
+        if (slideCooldown > 0f) return
+        val c = controlledEntity() ?: return
+        if (c.isGK) return
+        var dx = c.faceX
+        var dy = c.faceY
+        if (joyActive) {
+            val len = sqrt(joyVectorX * joyVectorX + joyVectorY * joyVectorY)
+            if (len > 0.2f) {
+                dx = joyVectorX / len
+                dy = joyVectorY / len
+            }
+        }
+        val len2 = sqrt(dx * dx + dy * dy)
+        if (len2 < 0.001f) {
+            dx = attackDir(c.team); dy = 0f
+        } else {
+            dx /= len2; dy /= len2
+        }
+        slideDirX = dx
+        slideDirY = dy
+        slideTimer = 0.42f
+        slideCooldown = 1.25f
+        val idx = entities.indexOf(c)
+        if (idx >= 0) {
+            manualIndex = idx
+            manualTimer = max(manualTimer, 0.75f)
+        }
+        if (possessor === c) {
+            kickBall(c, dx * 150f, dy * 150f, 0f, false)
+        }
+    }
+
+    private fun doOneTwo() {
+        if (oneTwoTimer > 0f) return
+        val c = controlledEntity() ?: return
+        if (possessor !== c) return
+        val (ax, ay) = aimVector(c)
+        val rec = bestPassTarget(c, ax, ay) ?: return
+        val vx = rec.x - c.x
+        val vy = rec.y - c.y
+        val d = max(1f, sqrt(vx * vx + vy * vy))
+        val speed = (d * 0.95f).coerceIn(165f, 240f)
+        kickBall(c, vx / d * speed, vy / d * speed, 0f, false)
+        switchTo(rec)
+        oneTwoRunner = c
+        oneTwoReceiver = rec
+        oneTwoTimer = 2.2f
+        oneTwoDelay = 0.25f
+    }
+
     // ================= AI =================
 
     private fun updateAIBallCarrier(e: Entity, delta: Float) {
@@ -1092,30 +1340,31 @@ class MatchScreen(private val game: UdlGame) : Screen {
                     val speed = (d * 0.9f).coerceIn(165f, 235f)
                     kickBall(e, dx / d * speed, dy / d * speed, 0f, false)
                 } else {
-                    val dir = if (e.team == 0) 1f else -1f
+                    val dir = attackDir(e.team)
                     val dy = (centerY - e.y).coerceIn(-60f, 60f) * 1.4f
                     kickBall(e, dir * 230f, dy, 170f, false)
                 }
-                e.kickCooldown = 1.1f
+                e.kickCooldown = 1.1f * aiReactMul
             }
             return
         }
 
         if (e.kickCooldown > 0f) return
 
-        val oppGoalX = if (e.team == 0) fieldRight else fieldLeft
+        val dir = attackDir(e.team)
+        val oppGoalX = if (dir > 0f) fieldRight else fieldLeft
         val distGoalX = abs(oppGoalX - e.x)
         val distGoal = dist(e.x, e.y, oppGoalX, centerY)
 
         if (distGoalX < 300f && distGoal < 350f) {
-            val aimY = centerY + ((((e.number * 53) % 101) - 50) / 50f) * 65f
-            val targetY = aimY.coerceIn(goalBottom + 18f, goalTop - 18f)
+            val aimY = centerY + ((((e.number * 53) % 101) - 50) / 50f) * 55f
+            val targetY = aimY.coerceIn(goalBottom + 6f, goalTop - 6f)
             val dx = oppGoalX - e.x
             val dy = targetY - e.y
             val d = max(1f, sqrt(dx * dx + dy * dy))
-            val power = 265f + e.rating * 0.7f
+            val power = (255f + e.rating * 0.7f) * (0.92f + 0.08f * aiSpeedMul)
             kickBall(e, dx / d * power, dy / d * power, 35f, true)
-            e.kickCooldown = 1.4f
+            e.kickCooldown = 1.4f * aiReactMul
             return
         }
 
@@ -1134,14 +1383,14 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 val d = max(1f, sqrt(dx * dx + dy * dy))
                 val speed = (d * 0.95f).coerceIn(165f, 235f)
                 kickBall(e, dx / d * speed, dy / d * speed, 0f, false)
-                e.kickCooldown = 0.9f
+                e.kickCooldown = 0.9f * aiReactMul
             }
         }
     }
 
     private fun aiCarrierMove(e: Entity, delta: Float) {
-        val oppGoalX = if (e.team == 0) fieldRight else fieldLeft
-        val dir = if (e.team == 0) 1f else -1f
+        val dir = attackDir(e.team)
+        val oppGoalX = if (dir > 0f) fieldRight else fieldLeft
         var targetY = centerY
         var nearestOpp: Entity? = null
         var nd = Float.MAX_VALUE
@@ -1161,8 +1410,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun updateGK(e: Entity, delta: Float) {
-        val ownGoalX = if (e.team == 0) fieldLeft else fieldRight
-        val inward = if (e.team == 0) 1f else -1f
+        val dir = attackDir(e.team)
+        val ownGoalX = if (dir > 0f) fieldLeft else fieldRight
+        val inward = dir
         var targetX = ownGoalX + inward * 28f
         var targetY = ballY.coerceIn(goalBottom + 6f, goalTop - 6f)
 
@@ -1173,7 +1423,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
             targetY = ballY.coerceIn(goalBottom - 12f, goalTop + 12f)
         }
 
-        val towardGoal = if (e.team == 0) ballVX < -50f else ballVX > 50f
+        val towardGoal = if (dir > 0f) ballVX < -50f else ballVX > 50f
         if (towardGoal && abs(ballVX) > 1f) {
             val t = (ownGoalX - ballX) / ballVX
             if (t in 0f..2.0f) {
@@ -1195,8 +1445,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun updateOffBallAI(e: Entity, delta: Float, possTeam: Int) {
-        val dir = if (e.team == 0) 1f else -1f
-        val ownGoalX = if (e.team == 0) fieldLeft else fieldRight
+        val dir = attackDir(e.team)
+        val ownGoalX = if (dir > 0f) fieldLeft else fieldRight
         val attacking = possTeam == e.team
         val group = when (e.role) {
             "ST", "CF", "LW", "RW" -> 3
@@ -1211,7 +1461,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
             targetX = baseWorldX(e) + dir * fieldW * push
             val ballProgress = ((ballX - centerX) / fieldW) * dir
             targetX += dir * fieldW * ballProgress * 0.16f
-            targetX = if (dir > 0) targetX.coerceIn(fieldLeft + fieldW * 0.22f, fieldRight - 85f)
+            targetX = if (dir > 0f) targetX.coerceIn(fieldLeft + fieldW * 0.22f, fieldRight - 85f)
                       else targetX.coerceIn(fieldLeft + 85f, fieldRight - fieldW * 0.22f)
             targetY = baseWorldY(e) + (ballY - centerY) * 0.20f
             if (group == 3) targetY += (centerY - targetY) * 0.18f
@@ -1245,19 +1495,90 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
     // ================= UPDATE =================
 
+    private fun updateCelebrationBall(delta: Float) {
+        val decay = exp(-0.85 * delta.toDouble()).toFloat()
+        ballVX *= decay
+        ballVY *= decay
+        if (ballVX * ballVX + ballVY * ballVY < 20f) { ballVX = 0f; ballVY = 0f }
+
+        ballX += ballVX * delta
+        ballY += ballVY * delta
+
+        if (ballZ > 0f || ballVZ > 0f) {
+            ballZ += ballVZ * delta
+            ballVZ -= 820f * delta
+            if (ballZ <= 0f) { ballZ = 0f; ballVZ = 0f }
+        }
+
+        val netDepth = 18f
+        if (ballX + ballR > fieldRight + netDepth) {
+            ballX = fieldRight + netDepth - ballR
+            ballVX = -abs(ballVX) * 0.15f
+        }
+        if (ballX - ballR < fieldLeft - netDepth) {
+            ballX = fieldLeft - netDepth + ballR
+            ballVX = abs(ballVX) * 0.15f
+        }
+        if (ballY - ballR < fieldBottom) { ballY = fieldBottom + ballR; ballVY = -ballVY * 0.4f }
+        if (ballY + ballR > fieldTop) { ballY = fieldTop - ballR; ballVY = -ballVY * 0.4f }
+    }
+
     private fun update(delta: Float) {
         if (paused) return
+        if (netRippleTimer > 0f) netRippleTimer = max(0f, netRippleTimer - delta)
         if (shootCharging) shootCharge = (shootCharge + delta * 1.25f).coerceAtMost(1f)
         if (manualTimer > 0f) manualTimer -= delta
+        if (slideCooldown > 0f) slideCooldown = max(0f, slideCooldown - delta)
 
         if (gameOver) return
+
+        if (halftimeTimer > 0f) {
+            halftimeTimer -= delta
+            if (halftimeTimer <= 0f) {
+                homeFlipped = !homeFlipped
+                resetPositions()
+                stamina = 100f
+                speedBoost = false
+                slideTimer = 0f
+                oneTwoTimer = 0f; oneTwoRunner = null; oneTwoReceiver = null; oneTwoDelay = 0f
+                halftimeTimer = 0f
+            }
+            return
+        }
+
         if (resetTimer > 0f) {
             resetTimer -= delta
+            updateCelebrationBall(delta)
             if (resetTimer <= 0f) resetPositions()
             return
         }
+
         timeLeft -= delta
         if (timeLeft <= 0f) { timeLeft = 0f; gameOver = true; return }
+
+        if (!halftimeDone && totalSeconds >= 30f && timeLeft <= totalSeconds * 0.5f) {
+            halftimeDone = true
+            halftimeTimer = 2.2f
+            return
+        }
+
+        if (slideTimer > 0f) slideTimer = max(0f, slideTimer - delta)
+
+        if (oneTwoTimer > 0f) {
+            oneTwoTimer -= delta
+            if (oneTwoDelay > 0f) oneTwoDelay -= delta
+            if (oneTwoTimer <= 0f) { oneTwoRunner = null; oneTwoReceiver = null }
+        }
+
+        val ctrlSt = controlledEntity()
+        val movingSt = joyActive && (joyVectorX * joyVectorX + joyVectorY * joyVectorY) > 0.02f
+        if (speedBoost && movingSt && ctrlSt != null && !ctrlSt.isGK) {
+            stamina -= 22f * delta
+        } else {
+            stamina += 13f * delta
+        }
+        stamina = stamina.coerceIn(0f, 100f)
+        if (stamina <= 0f) speedBoost = false
 
         for (e in entities) {
             if (e.noControlTimer > 0f) e.noControlTimer = max(0f, e.noControlTimer - delta)
@@ -1267,8 +1588,43 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val controlled = controlledEntity()
         possessor = computePossessor(controlled)
 
+        val pNow = possessor
+        if (oneTwoTimer > 0f && oneTwoDelay <= 0f && pNow != null && pNow === oneTwoReceiver) {
+            val runner = oneTwoRunner
+            if (runner != null) {
+                val dir = attackDir(runner.team)
+                val tx = (runner.x + dir * 70f).coerceIn(fieldLeft + 60f, fieldRight - 60f)
+                val ty = (runner.y + (runner.y - centerY) * 0.15f).coerceIn(fieldBottom + 45f, fieldTop - 45f)
+                val vx = tx - pNow.x
+                val vy = ty - pNow.y
+                val d = max(1f, sqrt(vx * vx + vy * vy))
+                val speed = (d * 0.95f).coerceIn(170f, 245f)
+                kickBall(pNow, vx / d * speed, vy / d * speed, 0f, false)
+                switchTo(runner)
+            }
+            oneTwoTimer = 0f; oneTwoRunner = null; oneTwoReceiver = null; oneTwoDelay = 0f
+        }
+
+        val pSlide = possessor
+        if (slideTimer > 0f && controlled != null && pSlide != null && pSlide.team != controlled.team) {
+            val d = dist(controlled.x, controlled.y, pSlide.x, pSlide.y)
+            if (d < controlled.radius + pSlide.radius + 26f) {
+                pSlide.noControlTimer = 0.55f
+                val adir = attackDir(controlled.team)
+                ballVX = adir * 150f + slideDirX * 90f
+                ballVY = slideDirY * 90f
+                ballZ = 0f; ballVZ = 0f
+                possessor = null
+                lastKickerName = controlled.name
+                lastKickerTeam = controlled.team
+                controlled.noControlTimer = 0f
+            }
+        }
+
         val poss = possessor
         if (poss != null) {
+            lastKickerName = poss.name
+            lastKickerTeam = poss.team
             val userDriving = poss === controlled && joyActive
             if (!userDriving && (poss.team == 1 || poss !== controlled || poss.isGK)) {
                 updateAIBallCarrier(poss, delta)
@@ -1286,12 +1642,19 @@ class MatchScreen(private val game: UdlGame) : Screen {
             if (hd < ad) homePossessionTime += delta else awayPossessionTime += delta
         }
 
-        val boostMul = if (speedBoost) 1.18f else 1f
+        val boostActive = speedBoost && stamina > 0f
+        val boostMul = if (boostActive) 1.18f else 1f
         val possTeam = activePoss?.team ?: -1
 
         for (e in entities) {
             val teamNearest = if (e.team == 0) homeNear else awayNear
             when {
+                e === controlled && slideTimer > 0f -> {
+                    val slideAmt = (slideTimer / 0.42f).coerceIn(0.35f, 1f)
+                    val maxSp = 190f * slideAmt
+                    steerVelocity(e, slideDirX * maxSp, slideDirY * maxSp, 420f, delta)
+                    faceToward(e, slideDirX, slideDirY, delta)
+                }
                 e === controlled && joyActive -> {
                     val jLen = sqrt(joyVectorX * joyVectorX + joyVectorY * joyVectorY)
                     val mag = jLen.coerceAtMost(1f)
@@ -1304,7 +1667,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
                     } else {
                         dvx = 0f; dvy = 0f
                     }
-                    steerVelocity(e, dvx, dvy, accelFor(e) * (if (speedBoost) 1.12f else 1f), delta)
+                    steerVelocity(e, dvx, dvy, accelFor(e) * (if (boostActive) 1.12f else 1f), delta)
                     if (jLen > 0.12f) faceToward(e, joyVectorX, joyVectorY, delta)
                 }
                 e === activePoss && e === controlled -> {
@@ -1318,6 +1681,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
                     }
                 }
                 e.isGK -> updateGK(e, delta)
+                e === oneTwoRunner && oneTwoTimer > 0f && e !== controlled -> {
+                    val dir = attackDir(e.team)
+                    val tx = (e.x + dir * 200f).coerceIn(fieldLeft + 50f, fieldRight - 50f)
+                    val ty = (e.y + (centerY - e.y) * 0.25f).coerceIn(fieldBottom + 40f, fieldTop - 40f)
+                    steerToTarget(e, tx, ty, maxSpeedFor(e) * 1.02f, accelFor(e), delta)
+                }
                 e === controlled -> chaseBall(e, 0.88f, delta)
                 e === teamNearest && possTeam != e.team -> chaseBall(e, 0.98f, delta)
                 else -> updateOffBallAI(e, delta, possTeam)
@@ -1339,8 +1708,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
             ballZ = 0f
             ballVZ = 0f
 
-            if (possAfter.team == 0) ballX = max(ballX, fieldLeft + ballR)
-            if (possAfter.team == 1) ballX = min(ballX, fieldRight - ballR)
+            val dirPoss = attackDir(possAfter.team)
+            if (dirPoss > 0f) ballX = max(ballX, fieldLeft + ballR)
+            else ballX = min(ballX, fieldRight - ballR)
             if (ballY !in goalBottom..goalTop) {
                 ballX = ballX.coerceIn(fieldLeft + ballR, fieldRight - ballR)
             }
@@ -1353,22 +1723,28 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val elapsed = totalSeconds - timeLeft
         val minute = (elapsed * 90f / totalSeconds).toInt().coerceIn(1, 90)
 
-        if (ballX + ballR >= fieldRight && inGoalMouth) {
-            playerScore++
-            goals.add(GoalEvent(lastKickerName.ifEmpty { "Player" }, 0, minute))
-            ballX = fieldRight - ballR
-            ballVX = 0f; ballVY = 0f; ballZ = 0f; ballVZ = 0f
-            resetTimer = 1f
+        if (ballX + ballR >= fieldRight && inGoalMouth && ballZ < 40f) {
+            val scoringTeam = directTeam
+            if (scoringTeam == 0) playerScore++ else opponentScore++
+            goals.add(GoalEvent(lastKickerName.ifEmpty { if (scoringTeam == 0) "Player" else "Opponent" }, scoringTeam, minute))
+            goalSideRight = true
+            netRippleSideRight = true
+            netRippleTimer = 1.2f
+            resetTimer = 1.9f
             possessor = null
+            if (ballVX < 40f) ballVX = 130f
             return
         }
-        if (ballX - ballR <= fieldLeft && inGoalMouth) {
-            opponentScore++
-            goals.add(GoalEvent(lastKickerName.ifEmpty { "Opponent" }, 1, minute))
-            ballX = fieldLeft + ballR
-            ballVX = 0f; ballVY = 0f; ballZ = 0f; ballVZ = 0f
-            resetTimer = 1f
+        if (ballX - ballR <= fieldLeft && inGoalMouth && ballZ < 40f) {
+            val scoringTeam = 1 - directTeam
+            if (scoringTeam == 0) playerScore++ else opponentScore++
+            goals.add(GoalEvent(lastKickerName.ifEmpty { if (scoringTeam == 0) "Player" else "Opponent" }, scoringTeam, minute))
+            goalSideRight = false
+            netRippleSideRight = false
+            netRippleTimer = 1.2f
+            resetTimer = 1.9f
             possessor = null
+            if (ballVX > -40f) ballVX = -130f
             return
         }
     }
@@ -1394,24 +1770,31 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val inMouth = ballY in goalBottom..goalTop
         if (ballY - ballR < fieldBottom) { ballY = fieldBottom + ballR; ballVY = -ballVY * 0.7f }
         if (ballY + ballR > fieldTop) { ballY = fieldTop - ballR; ballVY = -ballVY * 0.7f }
+        val netDepth = 18f
         if (!inMouth) {
             if (ballX - ballR < fieldLeft) { ballX = fieldLeft + ballR; ballVX = -ballVX * 0.7f }
             if (ballX + ballR > fieldRight) { ballX = fieldRight - ballR; ballVX = -ballVX * 0.7f }
         } else {
-            if (ballX - ballR < fieldLeft - 30f) { ballX = fieldLeft - 30f; ballVX = -ballVX * 0.5f }
-            if (ballX + ballR > fieldRight + 30f) { ballX = fieldRight + 30f; ballVX = -ballVX * 0.5f }
+            if (ballX - ballR < fieldLeft - netDepth) {
+                ballX = fieldLeft - netDepth + ballR
+                ballVX = -ballVX * 0.5f
+            }
+            if (ballX + ballR > fieldRight + netDepth) {
+                ballX = fieldRight + netDepth - ballR
+                ballVX = -ballVX * 0.5f
+            }
         }
 
         val ballSpeed = sqrt(ballVX * ballVX + ballVY * ballVY)
         if (ballSpeed > 140f && ballZ < 42f) {
             for (e in entities) {
                 if (!e.isGK) continue
-                val towardOwnGoal = if (e.team == 0) ballVX < -90f else ballVX > 90f
+                val towardOwnGoal = if (attackDir(e.team) > 0f) ballVX < -90f else ballVX > 90f
                 if (!towardOwnGoal) continue
                 val d = dist(e.x, e.y, ballX, ballY)
                 if (d < 62f) {
                     val speedOut = abs(ballVX) * 0.35f + 80f
-                    if (e.team == 0) {
+                    if (attackDir(e.team) > 0f) {
                         ballVX = speedOut
                         ballX = max(ballX, e.x + e.radius + ballR + 4f)
                     } else {
@@ -1461,24 +1844,34 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val barW = 400f
         val barX = w / 2f - barW / 2f
 
-        // Pause
         roundedRect(shapes, pauseRect.x, pauseRect.y, pauseRect.width, pauseRect.height, 8f, Color(0.08f, 0.14f, 0.24f, 0.90f))
         shapes.setColor(1f, 1f, 1f, 0.95f)
         shapes.rect(pauseRect.x + 14f, pauseRect.y + 11f, 6f, 22f)
         shapes.rect(pauseRect.x + 26f, pauseRect.y + 11f, 6f, 22f)
 
-        // Boost
-        val boostCol = if (speedBoost) Color(0.2f, 0.75f, 0.35f, 0.95f) else Color(0.08f, 0.14f, 0.24f, 0.90f)
+        val boostCol = if (speedBoost && stamina > 0f) Color(0.2f, 0.75f, 0.35f, 0.95f) else Color(0.08f, 0.14f, 0.24f, 0.90f)
         roundedRect(shapes, boostRect.x, boostRect.y, boostRect.width, boostRect.height, 8f, boostCol)
 
-        // Top scoreboard bar
+        // Stamina bar under boost button
+        val sbW = boostRect.width
+        val sbH = 7f
+        val sbX = boostRect.x
+        val sbY = boostRect.y - 12f
+        roundedRect(shapes, sbX, sbY, sbW, sbH, 3.5f, Color(0.05f, 0.07f, 0.12f, 0.85f))
+        val frac = (stamina / 100f).coerceIn(0f, 1f)
+        val stCol = when {
+            frac > 0.5f -> Color(0.25f, 0.85f, 0.35f, 1f)
+            frac > 0.25f -> Color(0.95f, 0.80f, 0.20f, 1f)
+            else -> Color(0.95f, 0.25f, 0.20f, 1f)
+        }
+        if (frac > 0.01f) roundedRect(shapes, sbX, sbY, max(4f, sbW * frac), sbH, 3.5f, stCol)
+
         roundedRect(shapes, barX, barY, barW, barH, 8f, Color(0.07f, 0.11f, 0.19f, 0.94f))
         roundedRect(shapes, barX + 6f, barY + 5f, 34f, 32f, 6f, homeColor.cpy())
         roundedRect(shapes, barX + barW - 40f, barY + 5f, 34f, 32f, 6f, awayColor.cpy())
         roundedRect(shapes, barX + 140f, barY + 5f, 120f, 32f, 6f, Color(0.96f, 0.98f, 1f, 1f))
         roundedRect(shapes, barX + barW + 8f, barY, 92f, barH, 8f, Color(0.07f, 0.11f, 0.19f, 0.94f))
 
-        // Joystick (translucent DLS style)
         shapes.setColor(1f, 1f, 1f, 0.16f)
         shapes.circle(joyCenterX, joyCenterY, joyOuterR, 48)
         shapes.setColor(1f, 1f, 1f, 0.06f)
@@ -1488,7 +1881,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(0.18f, 0.24f, 0.34f, 0.45f)
         shapes.circle(joyCenterX, joyCenterY, joyOuterR - 4f, 48)
 
-        // Direction triangles on joystick
         shapes.setColor(1f, 1f, 1f, 0.85f)
         shapes.triangle(joyCenterX - 8f, joyCenterY + joyOuterR * 0.62f, joyCenterX + 8f, joyCenterY + joyOuterR * 0.62f, joyCenterX, joyCenterY + joyOuterR * 0.78f)
         shapes.triangle(joyCenterX - 8f, joyCenterY - joyOuterR * 0.62f, joyCenterX + 8f, joyCenterY - joyOuterR * 0.62f, joyCenterX, joyCenterY - joyOuterR * 0.78f)
@@ -1502,7 +1894,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(0.65f, 0.72f, 0.80f, 0.85f)
         shapes.circle(kx, ky, joyKnobR - 6f, 36)
 
-        // Action buttons (DLS translucent glass circles)
         shapes.setColor(0.92f, 0.95f, 1f, 0.25f); shapes.circle(btnAX, btnAY, btnAR, 40)
         shapes.setColor(0.55f, 0.62f, 0.72f, 0.42f); shapes.circle(btnAX, btnAY, btnAR - 4f, 40)
         shapes.setColor(1f, 1f, 1f, 0.35f); shapes.circle(btnAX, btnAY, btnAR - 8f, 40)
@@ -1512,6 +1903,15 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         shapes.setColor(0.92f, 0.95f, 1f, 0.25f); shapes.circle(btnCX, btnCY, btnCR, 36)
         shapes.setColor(0.55f, 0.62f, 0.72f, 0.42f); shapes.circle(btnCX, btnCY, btnCR - 4f, 36)
+
+        shapes.setColor(0.92f, 0.95f, 1f, 0.25f); shapes.circle(btnSX, btnSY, btnSR, 36)
+        shapes.setColor(0.55f, 0.62f, 0.72f, 0.42f); shapes.circle(btnSX, btnSY, btnSR - 4f, 36)
+
+        shapes.setColor(0.92f, 0.95f, 1f, 0.25f); shapes.circle(btnTX, btnTY, btnTR, 36)
+        shapes.setColor(0.55f, 0.62f, 0.72f, 0.42f); shapes.circle(btnTX, btnTY, btnTR - 4f, 36)
+
+        shapes.setColor(0.92f, 0.95f, 1f, 0.25f); shapes.circle(btnOX, btnOY, btnOR, 36)
+        shapes.setColor(0.55f, 0.62f, 0.72f, 0.42f); shapes.circle(btnOX, btnOY, btnOR - 4f, 36)
 
         if (shootCharging) {
             val barW2 = 130f
@@ -1524,7 +1924,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             roundedRect(shapes, bx, by, barW2 * shootCharge, barH2, 6f, Color(r, g, 0.2f, 1f))
         }
 
-        // Mini radar (dark translucent green like DLS)
         val radarW = 170f
         val radarH = 86f
         val radarX = w / 2f - radarW / 2f
@@ -1547,8 +1946,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(1f, 0.95f, 0.2f, 1f)
         shapes.circle(radarX + 10f + bnx * (radarW - 20f), radarY + 10f + bny * (radarH - 20f), 3.0f, 10)
 
-        // Attacking / Defending banner
-        val attacking = controlledEntity()?.let { it.x > centerX - 70f } ?: true
+        val attacking = isAttacking()
         val bannerW = 160f
         val bannerH = 24f
         val bannerX = w / 2f - bannerW / 2f
@@ -1590,7 +1988,16 @@ class MatchScreen(private val game: UdlGame) : Screen {
         drawCentered("LOFTED KICK", btnCX, btnCY + 18f, 0.48f, Color(0.92f, 0.96f, 1f, 0.95f))
         drawCentered("C", btnCX, btnCY - 9f, 1.40f, Color(0.92f, 0.96f, 1f, 0.95f))
 
-        val attacking = controlledEntity()?.let { it.x > centerX - 70f } ?: true
+        drawCentered("SWITCH", btnSX, btnSY + 14f, 0.36f, Color(0.92f, 0.96f, 1f, 0.95f))
+        drawCentered("S", btnSX, btnSY - 9f, 1.05f, Color(0.92f, 0.96f, 1f, 0.95f))
+
+        drawCentered("TACKLE", btnTX, btnTY + 16f, 0.44f, Color(0.92f, 0.96f, 1f, 0.95f))
+        drawCentered("T", btnTX, btnTY - 10f, 1.25f, Color(0.92f, 0.96f, 1f, 0.95f))
+
+        drawCentered("ONE-TWO", btnOX, btnOY + 14f, 0.32f, Color(0.92f, 0.96f, 1f, 0.95f))
+        drawCentered("1-2", btnOX, btnOY - 8f, 0.72f, Color(0.92f, 0.96f, 1f, 0.95f))
+
+        val attacking = isAttacking()
         val bannerY = 54f - 28f
         drawCentered(if (attacking) "ATTACKING" else "DEFENDING", w / 2f, bannerY + 12f, 0.78f, Color.WHITE)
     }
@@ -1605,25 +2012,37 @@ class MatchScreen(private val game: UdlGame) : Screen {
             val sx = proj2d.x
             val sy = proj2d.y
 
-            // Shirt number above player
             drawCentered("${e.number}", sx, sy + 4f, 0.55f, Color(1f, 1f, 1f, 0.92f))
 
             if (e === ctrl && !gameOver) {
-                // Green DLS triangle pointer
                 drawCentered("▼", sx, sy + 26f, 0.95f, Color(0.15f, 0.95f, 0.38f, 1f))
                 val surname = e.name.trim().split(" ").lastOrNull()?.uppercase() ?: e.name
-                // Name plate
                 game.font.data.setScale(0.60f)
                 layout.setText(game.font, surname)
-                val pw = layout.width + 14f
-                val ph = 16f
-                // Draw dark pill behind name using shapes? We're in batch pass; draw text directly with shadow
                 game.font.color = Color(0f, 0f, 0f, 0.85f)
                 game.font.draw(game.batch, layout, sx - layout.width / 2f + 1f, sy + 42f)
                 game.font.color = Color(1f, 0.96f, 0.75f, 1f)
                 game.font.draw(game.batch, layout, sx - layout.width / 2f, sy + 41f)
             }
         }
+    }
+
+    private fun renderNet(mb: ModelBatch, env: Environment, inst: ModelInstance, goalLineX: Float, rightSide: Boolean) {
+        val rippleActive = netRippleTimer > 0f && netRippleSideRight == rightSide
+        val ripple = if (rippleActive) (netRippleTimer / 1.2f).coerceIn(0f, 1f) else 0f
+        val elapsedRipple = 1.2f - netRippleTimer
+        val osc = if (ripple > 0f) sin(elapsedRipple * 26f) * ripple else 0f
+        val bulge = ripple * 0.16f + osc * 0.09f
+        val sx = 1f + bulge
+        val sy = 1f + osc * 0.03f
+        val sz = 1f + osc * 0.04f
+
+        inst.transform.idt()
+        inst.transform.translate(goalLineX, 0f, 0f)
+        if (!rightSide) inst.transform.rotate(Vector3.Y, 180f)
+        inst.transform.scale(sx, sy, sz)
+        inst.calculateTransforms()
+        mb.render(inst, env)
     }
 
     override fun render(delta: Float) {
@@ -1640,16 +2059,32 @@ class MatchScreen(private val game: UdlGame) : Screen {
         val w = viewport.worldWidth
         val h = viewport.worldHeight
 
-        // DLS closer camera follow
         worldTo3D(ballX, ballY, p3)
-        val targetX = (p3.x * 0.78f).coerceIn(-34f, 34f)
-        val targetZ = (p3.z * 0.22f).coerceIn(-6f, 6f)
+        var followX = (p3.x * 0.78f).coerceIn(-34f, 34f)
+        var followZ = (p3.z * 0.22f).coerceIn(-6f, 6f)
+        var zoomTarget = 0f
+        if (resetTimer > 0f && !gameOver) {
+            zoomTarget = 1f
+            val goalWX = if (goalSideRight) fieldRight else fieldLeft
+            worldTo3D(goalWX, centerY, p3)
+            followX = (p3.x * 0.82f).coerceIn(-38f, 38f)
+            followZ = (p3.z * 0.30f).coerceIn(-5f, 5f)
+        } else if (!gameOver) {
+            val sp = sqrt(ballVX * ballVX + ballVY * ballVY)
+            if (sp > 210f && min(abs(ballX - fieldLeft), abs(ballX - fieldRight)) < 380f) {
+                zoomTarget = 0.32f
+            }
+        }
+        camZoom += (zoomTarget - camZoom) * min(1f, delta * 3.5f)
         val smooth = min(1f, delta * 4.5f)
-        camFollowX += (targetX - camFollowX) * smooth
-        camFollowZ += (targetZ - camFollowZ) * smooth
+        camFollowX += (followX - camFollowX) * smooth
+        camFollowZ += (followZ - camFollowZ) * smooth
 
-        cam3d.position.set(camFollowX, 11.8f, 21.5f + camFollowZ)
-        cam3d.lookAt(camFollowX * 0.92f, 1.4f, 1.5f + camFollowZ * 0.45f)
+        val camY = 11.8f - 2.3f * camZoom
+        val camZ = 21.5f + camFollowZ - 6.5f * camZoom
+        val lookY = 1.4f + 0.55f * camZoom
+        cam3d.position.set(camFollowX, camY, camZ)
+        cam3d.lookAt(camFollowX * 0.92f, lookY, 1.5f + camFollowZ * 0.45f)
         cam3d.update()
 
         Gdx.gl.glClearColor(0.04f, 0.07f, 0.14f, 1f)
@@ -1664,6 +2099,23 @@ class MatchScreen(private val game: UdlGame) : Screen {
         mb.render(pitchInstance, env)
         mb.render(stadiumInstance, env)
 
+        // Animated crowd sections
+        crowdTime += delta
+        val celebratingCrowd = if (resetTimer > 0f && !gameOver) 1f else 0f
+        val bobBase = 0.09f + 0.28f * celebratingCrowd
+        for (i in Match3D.crowdInstances.indices) {
+            val inst = Match3D.crowdInstances[i]
+            val bob = sin(crowdTime * (2.2f + 1.4f * celebratingCrowd) + i * 0.85f) * bobBase +
+                      sin(crowdTime * 1.1f - i * 0.55f) * 0.05f
+            inst.transform.setToTranslation(0f, bob, 0f)
+            inst.calculateTransforms()
+            mb.render(inst, env)
+        }
+
+        // Goal nets (separate instances so they can ripple)
+        renderNet(mb, env, rightNetInstance, 52.5f, true)
+        renderNet(mb, env, leftNetInstance, -52.5f, false)
+
         for (e in entities) {
             val sh = e.shadowInstance ?: continue
             worldTo3D(e.x, e.y, p3)
@@ -1676,30 +2128,84 @@ class MatchScreen(private val game: UdlGame) : Screen {
         ballShadowInstance.calculateTransforms()
         mb.render(ballShadowInstance, env)
 
+        val ctrlRender = controlledEntity()
+
         for (e in entities) {
             val mi = e.modelInstance ?: continue
             worldTo3D(e.x, e.y, p3)
             val angleDeg = MathUtils.atan2(e.faceX, -e.faceY) * MathUtils.radiansToDegrees
-            mi.transform.setToTranslation(p3.x, 0.02f, p3.z)
+            val slideAmt = if (e === ctrlRender && slideTimer > 0f) (slideTimer / 0.42f).coerceIn(0f, 1f) else 0f
+
+            mi.transform.setToTranslation(p3.x, 0.02f - 0.24f * slideAmt, p3.z)
             mi.transform.rotate(Vector3.Y, angleDeg)
+            if (slideAmt > 0f) mi.transform.rotate(Vector3.X, -58f * slideAmt)
+
             val swing = sin(e.animPhase) * 38f * e.moveBlend
-            mi.getNode("leftLeg")?.rotation?.setFromAxis(Vector3.X, swing)
-            mi.getNode("rightLeg")?.rotation?.setFromAxis(Vector3.X, -swing)
-            mi.getNode("leftArm")?.rotation?.setFromAxis(Vector3.X, -swing * 0.85f)
-            mi.getNode("rightArm")?.rotation?.setFromAxis(Vector3.X, swing * 0.85f)
+            val lLegRot = if (slideAmt > 0f) -65f * slideAmt else swing
+            val rLegRot = if (slideAmt > 0f) -65f * slideAmt else -swing
+            val lArmRot = if (slideAmt > 0f) 35f * slideAmt else -swing * 0.85f
+            val rArmRot = if (slideAmt > 0f) 35f * slideAmt else swing * 0.85f
+
+            mi.getNode("leftLeg")?.rotation?.setFromAxis(Vector3.X, lLegRot)
+            mi.getNode("rightLeg")?.rotation?.setFromAxis(Vector3.X, rLegRot)
+            mi.getNode("leftArm")?.rotation?.setFromAxis(Vector3.X, lArmRot)
+            mi.getNode("rightArm")?.rotation?.setFromAxis(Vector3.X, rArmRot)
+
+            // Keep boots attached to the leg swing around the hip
+            val offY = -0.76
+            val offZ = 0.06
+            val angLD = lLegRot * PI / 180.0
+            val angRD = rLegRot * PI / 180.0
+            mi.getNode("leftBoot")?.let { b ->
+                val ry = (offY * cos(angLD) - offZ * sin(angLD)).toFloat()
+                val rz = (offY * sin(angLD) + offZ * cos(angLD)).toFloat()
+                b.translation.set(-0.15f, 0.82f + ry, rz)
+                b.rotation.setFromAxis(Vector3.X, lLegRot)
+            }
+            mi.getNode("rightBoot")?.let { b ->
+                val ry = (offY * cos(angRD) - offZ * sin(angRD)).toFloat()
+                val rz = (offY * sin(angRD) + offZ * cos(angRD)).toFloat()
+                b.translation.set(0.15f, 0.82f + ry, rz)
+                b.rotation.setFromAxis(Vector3.X, rLegRot)
+            }
+
             mi.calculateTransforms()
             mb.render(mi, env)
         }
 
-        // Ball
+        // Ball with rolling spin
         worldTo3D(ballX, ballY, p3)
         val ballHeight3D = 0.62f + ballZ * 0.045f
-        ballInstance.transform.setToTranslation(p3.x, ballHeight3D, p3.z).scale(1.15f, 1.15f, 1.15f)
+        val bSpeed2 = sqrt(ballVX * ballVX + ballVY * ballVY)
+        if (bSpeed2 > 1f) {
+            ballSpinAxis.set(-ballVY, 0f, -ballVX).nor()
+            val mps = bSpeed2 * 0.09f
+            val degPerSec = mps / 0.414f * MathUtils.radiansToDegrees
+            ballSpinDeg = (ballSpinDeg + degPerSec * 0.65f * delta) % 360f
+        }
+        ballInstance.transform.setToTranslation(p3.x, ballHeight3D, p3.z)
+        ballInstance.transform.rotate(ballSpinAxis, ballSpinDeg)
+        ballInstance.transform.scale(1.15f, 1.15f, 1.15f)
         ballInstance.calculateTransforms()
         mb.render(ballInstance, env)
 
-        // 3D green marker above controlled player
-        val ctrl = controlledEntity()
+        // Ball trail
+        if (bSpeed2 > 70f || ballVZ > 20f) {
+            trail.add(Vector3(p3.x, ballHeight3D, p3.z))
+            while (trail.size > trailInstances.size) trail.removeAt(0)
+        } else if (trail.isNotEmpty()) {
+            trail.removeAt(0)
+        }
+        for (i in trail.indices) {
+            val ti = trailInstances[i]
+            val f = (i + 1f) / trail.size.toFloat()
+            val sc = 0.55f + 0.45f * f
+            ti.transform.setToTranslation(trail[i]).scale(sc, sc, sc)
+            ti.calculateTransforms()
+            mb.render(ti, env)
+        }
+
+        val ctrl = ctrlRender
         if (ctrl != null && !gameOver) {
             worldTo3D(ctrl.x, ctrl.y, p3)
             pointerInstance.transform.setToTranslation(p3.x, 2.95f, p3.z).scale(0.8f, 1f, 0.8f)
@@ -1744,6 +2250,19 @@ class MatchScreen(private val game: UdlGame) : Screen {
             drawCentered("PAUSED", w / 2f, h / 2f + 130f, 2.6f, Color.WHITE)
             drawCentered("RESUME", pauseResumeRect.x + pauseResumeRect.width / 2f, pauseResumeRect.y + pauseResumeRect.height / 2f, 1.3f, Color.WHITE)
             drawCentered("EXIT TO MENU", pauseExitRect.x + pauseExitRect.width / 2f, pauseExitRect.y + pauseExitRect.height / 2f, 1.2f, Color.WHITE)
+            game.batch.end()
+        }
+
+        if (halftimeTimer > 0f) {
+            game.shapes.projectionMatrix = proj
+            game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+            game.shapes.setColor(0f, 0f, 0f, 0.62f)
+            game.shapes.rect(0f, 0f, w, h)
+            game.shapes.end()
+
+            game.batch.begin()
+            drawCentered("HALF TIME", w / 2f, h / 2f + 40f, 2.6f, Color.WHITE)
+            drawCentered("SWITCHING SIDES", w / 2f, h / 2f - 20f, 1.3f, Color(0.9f, 0.95f, 1f, 1f))
             game.batch.end()
         }
 
@@ -1800,6 +2319,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         cam3d.update()
         recomputeField()
     }
+
     override fun pause() {}
     override fun resume() {}
     override fun hide() {}
