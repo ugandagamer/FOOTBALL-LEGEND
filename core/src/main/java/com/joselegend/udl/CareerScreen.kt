@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
+import kotlin.math.min
 
 class CareerScreen(private val game: UdlGame) : Screen {
     private val viewport = ExtendViewport(1280f, 720f, game.camera)
@@ -17,112 +18,185 @@ class CareerScreen(private val game: UdlGame) : Screen {
     private val tmp = Vector3()
     private val backRect = Rectangle()
 
-    private data class StatCard(val label: String, val value: String, val col: Int, val row: Int)
+    private var backPressed = false
+    private var downX = 0f
+    private var downY = 0f
+    private var touchMoved = false
+
+    private data class StatCard(
+        val label: String,
+        val value: String,
+        val col: Int,
+        val row: Int,
+        val accent: Color
+    )
 
     override fun show() {
+        backPressed = false
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
-                if (backRect.contains(tmp.x, tmp.y)) game.setScreen(MenuScreen(game))
+                downX = tmp.x
+                downY = tmp.y
+                touchMoved = false
+                backPressed = backRect.contains(tmp.x, tmp.y)
+                return true
+            }
+
+            override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
+                Ui.toWorld(viewport, screenX, screenY, tmp)
+                if (kotlin.math.abs(tmp.x - downX) > 10f || kotlin.math.abs(tmp.y - downY) > 10f) {
+                    touchMoved = true
+                    backPressed = false
+                }
+                return true
+            }
+
+            override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                if (backPressed && !touchMoved) game.setScreen(MenuScreen(game))
+                backPressed = false
                 return true
             }
         }
     }
 
     override fun render(delta: Float) {
-        Gdx.gl.glClearColor(0.04f, 0.06f, 0.10f, 1f)
+        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+
         game.camera.update()
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
         val c = game.career
 
-        val headerH = 70f
+        val headerH = 92f
         val margin = 40f
         val gap = 20f
         val cardW = (w - margin * 2 - gap) / 2f
-        val cardH = 90f
-        val topStart = h - headerH - 30f - cardH
+        val cardH = 92f
+        val topStart = h - headerH - 26f - cardH
+
+        val team = game.playerTeam ?: Db.allTeams().first()
+        val titles = c.leagueTitles + c.cupTitles + c.tournamentTitles
 
         val cards = listOf(
-            StatCard("MATCHES PLAYED", "${c.matches}", 0, 0),
-            StatCard("WINS", "${c.wins}", 1, 0),
-            StatCard("DRAWS", "${c.draws}", 0, 1),
-            StatCard("LOSSES", "${c.losses}", 1, 1),
-            StatCard("GOALS FOR", "${c.goalsFor}", 0, 2),
-            StatCard("GOALS AGAINST", "${c.goalsAgainst}", 1, 2),
-            StatCard("LEAGUE TITLES", "${c.leagueTitles}", 0, 3),
-            StatCard(
-                "TROPHIES",
-                "${c.tournamentTitles + c.cupTitles + c.leagueTitles}",
-                1, 3
-            )
+            StatCard("MATCHES PLAYED", "${c.matches}", 0, 0, Palette.ACCENT_GOLD),
+            StatCard("WINS", "${c.wins}", 1, 0, Palette.ACCENT_GREEN),
+            StatCard("DRAWS", "${c.draws}", 0, 1, Palette.TEXT_MUTED),
+            StatCard("LOSSES", "${c.losses}", 1, 1, Palette.DANGER_RED),
+            StatCard("GOALS FOR", "${c.goalsFor}", 0, 2, Palette.ACCENT_GOLD),
+            StatCard("GOALS AGAINST", "${c.goalsAgainst}", 1, 2, Palette.DANGER_RED),
+            StatCard("LEAGUE TITLES", "${c.leagueTitles}", 0, 3, Palette.ACCENT_GOLD),
+            StatCard("TROPHIES", "$titles", 1, 3, Palette.ACCENT_GOLD)
         )
 
-        // 1) Background, header, back button, and card frames using ShapeRenderer
+        backRect.set(18f, h - headerH + (headerH - 56f) / 2f, 56f, 56f)
+
+        // ====================== FILLED SHAPES ======================
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        game.shapes.setColor(0.04f, 0.06f, 0.10f, 1f)
+        // Background
+        game.shapes.color = Palette.BG_DARK
         game.shapes.rect(0f, 0f, w, h)
 
-        game.shapes.setColor(0.02f, 0.03f, 0.06f, 0.95f)
+        // Subtle stadium glow behind header
+        Ui.roundedRectFilled(
+            game.shapes, 0f, h - headerH - 40f, w, 40f,
+            0f, Color(0.1f, 0.14f, 0.22f, 0.35f)
+        )
+
+        // Header bar
+        game.shapes.color = Color(0.04f, 0.06f, 0.1f, 0.96f)
         game.shapes.rect(0f, h - headerH, w, headerH)
 
-        backRect.set(18f, h - headerH + 7f, 56f, 56f)
-        game.shapes.setColor(0.2f, 0.4f, 0.6f, 1f)
-        game.shapes.rect(backRect.x, backRect.y, backRect.width, backRect.height)
+        // Header bottom accent line
+        game.shapes.color = Palette.ACCENT_GOLD
+        game.shapes.rect(0f, h - headerH - 2f, w, 2f)
 
+        // Back button
+        val backBg = if (backPressed) {
+            Palette.SURFACE_HI.cpy().lerp(Color.BLACK, 0.2f)
+        } else {
+            Palette.SURFACE
+        }
+        val backYOff = if (backPressed) -2f else 0f
+        Ui.roundedRectBordered(
+            game.shapes, backRect.x, backRect.y + backYOff,
+            backRect.width, backRect.height,
+            14f, backBg, Palette.BORDER, 2f
+        )
+
+        // Stat cards
         for (card in cards) {
             val x = margin + card.col * (cardW + gap)
             val y = topStart - card.row * (cardH + gap)
 
-            game.shapes.setColor(0.10f, 0.14f, 0.22f, 1f)
-            game.shapes.rect(x, y, cardW, cardH)
-
-            game.shapes.setColor(0.9f, 0.7f, 0.1f, 1f)
-            game.shapes.rect(x, y, 6f, cardH)
+            Ui.shadow(game.shapes, x, y, cardW, cardH, 16f, 0.35f)
+            Ui.roundedRectBordered(
+                game.shapes, x, y, cardW, cardH,
+                16f, Palette.SURFACE, Palette.BORDER, 2f
+            )
+            // Left accent strip (rounded)
+            Ui.roundedRectFilled(game.shapes, x + 10f, y + 14f, 6f, cardH - 28f, 3f, card.accent)
         }
+
         game.shapes.end()
 
-        // 2) All text using SpriteBatch
+        // ====================== BATCH TEXT ======================
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
-        game.font.color = Color.WHITE
-        game.font.data.setScale(1.8f)
-        layout.setText(game.font, "CAREER")
-        game.font.draw(
-            game.batch, layout,
-            w / 2f - layout.width / 2f,
-            h - headerH / 2f + layout.height / 2f
-        )
+        // Header title
+        drawCentered("CAREER", w / 2f, h - headerH / 2f + 12f, 2.0f, Palette.TEXT_PRIMARY)
 
-        game.font.data.setScale(1.4f)
-        layout.setText(game.font, "<")
-        game.font.draw(
-            game.batch, layout,
-            backRect.x + backRect.width / 2f - layout.width / 2f,
-            backRect.y + backRect.height / 2f + layout.height / 2f
-        )
+        // Header subtitle
+        val subtitle = "${team.name}  ·  ${team.short}"
+        drawCentered(subtitle, w / 2f, h - headerH / 2f - 22f, 0.85f, Palette.TEXT_MUTED)
 
+        // Back chevron
+        drawCentered("<", backRect.x + backRect.width / 2f, backRect.y + backYOff + backRect.height / 2f, 1.5f, Palette.TEXT_PRIMARY)
+
+        // Stat cards
         for (card in cards) {
             val x = margin + card.col * (cardW + gap)
             val y = topStart - card.row * (cardH + gap)
 
-            game.font.color = Color(0.7f, 0.78f, 0.85f, 1f)
-            game.font.data.setScale(1f)
-            layout.setText(game.font, card.label)
-            game.font.draw(game.batch, layout, x + 20f, y + cardH - 24f)
-
-            game.font.color = Color.WHITE
-            game.font.data.setScale(2.2f)
-            layout.setText(game.font, card.value)
-            game.font.draw(game.batch, layout, x + 20f, y + 38f)
+            drawLeft(card.label, x + 30f, y + cardH - 26f, 0.85f, Palette.TEXT_MUTED)
+            drawLeft(card.value, x + 30f, y + 34f, 2.2f, Palette.TEXT_PRIMARY)
         }
 
+        // Footer hint
+        drawCentered("Tap < to return to menu", w / 2f, 28f, 0.72f, Palette.TEXT_MUTED)
+
+        // Reset font state
+        game.font.data.setScale(1f)
+        game.font.color.set(Color.WHITE)
+
         game.batch.end()
+        Gdx.gl.glDisable(GL20.GL_BLEND)
+    }
+
+    // ====================== TEXT HELPERS ======================
+
+    private fun drawCentered(str: String, cx: Float, centerY: Float, scale: Float, color: Color) {
+        game.font.data.setScale(scale)
+        game.font.color.set(color)
+        layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, cx - layout.width / 2f, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
+    }
+
+    private fun drawLeft(str: String, x: Float, centerY: Float, scale: Float, color: Color) {
+        game.font.data.setScale(scale)
+        game.font.color.set(color)
+        layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, x, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
     }
 
     override fun resize(width: Int, height: Int) { viewport.update(width, height, true) }
