@@ -161,7 +161,6 @@ object Db {
     private fun hexToColor(hex: String): Color {
         val h = hex.trim().removePrefix("#")
         val padded = when (h.length) { 6 -> "${h}FF"; 8 -> h; else -> "FFFFFFFF" }
-        // FIX: .cpy() so each team owns its own Color object (Color.valueOf returns shared static tmp)
         return Color.valueOf(padded).cpy()
     }
 
@@ -347,7 +346,47 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                 if (idx >= 0) builtIn[idx] = ov else builtIn.add(ov)
             }
         }
+
+        // 3) NEW: Real Premier League JSON data (highest priority for PL)
+        applyRealPLData(builtIn)
+
         builtIn
+    }
+
+    /**
+     * Replaces Premier League teams with real squads loaded from
+     * android/assets/PREMIER_LEAGUE.json (or PREMIER LEAGUE.json).
+     * Falls back silently if the JSON is missing or malformed.
+     */
+    private fun applyRealPLData(teams: MutableList<Team>) {
+        val realPL = try {
+            PLData.load()
+        } catch (e: Exception) {
+            Gdx.app?.log("Db", "PLData load failed: ${e.message}")
+            emptyList()
+        }
+        if (realPL.isEmpty()) return
+
+        var replaced = 0
+        for (real in realPL) {
+            if (real.players.size < 11) continue
+            val idx = teams.indexOfFirst {
+                it.short.equals(real.short, ignoreCase = true) &&
+                    it.league.equals("Premier League", ignoreCase = true)
+            }
+            if (idx >= 0) {
+                teams[idx] = real
+                replaced++
+            }
+        }
+
+        if (replaced > 0) {
+            Gdx.app?.log("Db", "PL JSON applied: $replaced teams")
+            // Reflect in datasetStatus only if CSV did not already succeed
+            if (!datasetStatus.startsWith("OK")) {
+                datasetStatus = "OK PL=$replaced teams (JSON) | $datasetStatus"
+            }
+        }
     }
 
     private fun applyEmbeddedRealSquads(teams: MutableList<Team>) {
@@ -690,7 +729,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
                     p[6].toInt(), p[7].toInt(), p[8].toInt(), p[9].toInt())
             }
 
-            // Read clubs.csv.gz directly — maps domestic_competition_id GB1/ES1/L1/IT1/FR1
             val clubReader = openGzAsset("clubs.csv.gz", log)
             if (clubReader == null) {
                 datasetStatus = "clubs missing | $log"
