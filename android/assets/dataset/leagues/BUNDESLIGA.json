@@ -1,0 +1,376 @@
+{
+  "type": "league",
+  "league": "Bundesliga",
+  "country": "Germany",
+  "season": "2026/27",
+  "teams": [
+    {
+      "team": "Bayern Munich",
+      "manager": "Vincent Kompany",
+      "stadium": "Allianz Arena",
+      "players": [
+        {"name": "Manuel Neuer", "position": "GK", "rating": 86, "shirt_number": 1},
+        {"name": "Jonas Urbig", "position": "GK", "rating": 76, "shirt_number": 40},
+        {"name": "Sven Ulreich", "position": "GK", "rating": 72, "shirt_number": 26},
+        {"name": "Dayot Upamecano", "position": "CB", "rating": 85, "shirt_number": 2},
+        {"name": "Jonathan Tah", "position": "CB", "rating": 84, "shirt_number": 4},
+        {"name": "Min-jae Kim", "position": "CB", "rating": 83, "shirt_number": 3},
+        {"name": "Hiroki Ito", "position": "CB", "rating": 79, "shirt_number": 21},
+        {"name": "Alphonso Davies", "position": "LB", "rating": 85, "shirt_number": 19},
+        {"name": "Josip Stanisic", "position": "RB", "rating": 79, "shirt_number": 44},
+        {"name": "Sacha Boey", "position": "RB", "rating": 77, "shirt_number": 23},
+        {"name": "Joshua Kimmich", "position": "CDM", "rating": 88, "shirt_number": 6},
+        {"name": "Leon Goretzka", "position": "CM", "rating": 84, "shirt_number": 8},
+        {"name": "Konrad Laimer", "position": "CM", "rating": 82, "shirt_number": 27},
+        {"name": "Jamal Musiala", "position": "CAM", "rating": 89, "shirt_number": 10},
+        {"name": "Michael Olise", "position": "RW", "rating": 88, "shirt_number": 17},
+        {"name": "Luis Diaz", "position": "LW", "rating": 86, "shirt_number": 14},
+        {"name": "Serge Gnabry", "position": "LW", "rating": 83, "shirt_number": 7},
+        {"name": "Harry Kane", "position": "ST", "rating": 91, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "Borussia Dortmund",
+      "manager": "Niko Kovac",
+      "stadium": "Signal Iduna Park",
+      "players": [
+        {"name": "Gregor Kobel", "position": "GK", "rating": 85, "shirt_number": 1},
+        {"name": "Alexander Meyer", "position": "GK", "rating": 73, "shirt_number": 33},
+        {"name": "Waldemar Anton", "position": "CB", "rating": 80, "shirt_number": 2},
+        {"name": "Nico Schlotterbeck", "position": "CB", "rating": 83, "shirt_number": 4},
+        {"name": "Niklas Süle", "position": "CB", "rating": 81, "shirt_number": 25},
+        {"name": "Julian Ryerson", "position": "RB", "rating": 79, "shirt_number": 26},
+        {"name": "Ramy Bensebaini", "position": "LB", "rating": 79, "shirt_number": 5},
+        {"name": "Daniel Svensson", "position": "LB", "rating": 75, "shirt_number": 24},
+        {"name": "Emre Can", "position": "CDM", "rating": 80, "shirt_number": 23},
+        {"name": "Pascal Groß", "position": "CM", "rating": 80, "shirt_number": 13},
+        {"name": "Felix Nmecha", "position": "CM", "rating": 79, "shirt_number": 8},
+        {"name": "Carney Chukwuemeka", "position": "CM", "rating": 78, "shirt_number": 17},
+        {"name": "Ethan Nwaneri", "position": "CAM", "rating": 79, "shirt_number": 18},
+        {"name": "Joey Veerman", "position": "CM", "rating": 79, "shirt_number": 25},
+        {"name": "Karim Adeyemi", "position": "LW", "rating": 81, "shirt_number": 27},
+        {"name": "Maximilian Beier", "position": "ST", "rating": 81, "shirt_number": 14},
+        {"name": "Serhou Guirassy", "position": "ST", "rating": 85, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "RB Leipzig",
+      "manager": "Ole Werner",
+      "stadium": "Red Bull Arena",
+      "players": [
+        {"name": "Péter Gulácsi", "position": "GK", "rating": 82, "shirt_number": 1},
+        {"name": "Maarten Vandevoordt", "position": "GK", "rating": 77, "shirt_number": 25},
+        {"name": "Willi Orbán", "position": "CB", "rating": 82, "shirt_number": 4},
+        {"name": "Castello Lukeba", "position": "CB", "rating": 81, "shirt_number": 5},
+        {"name": "Lukas Klostermann", "position": "RB", "rating": 78, "shirt_number": 16},
+        {"name": "David Raum", "position": "LB", "rating": 82, "shirt_number": 22},
+        {"name": "Ridle Baku", "position": "RB", "rating": 78, "shirt_number": 17},
+        {"name": "Max Finkgräfe", "position": "LB", "rating": 74, "shirt_number": 35},
+        {"name": "Xaver Schlager", "position": "CDM", "rating": 82, "shirt_number": 23},
+        {"name": "Nicolas Seiwald", "position": "CM", "rating": 80, "shirt_number": 13},
+        {"name": "Ezechiel Banzuzi", "position": "CM", "rating": 77, "shirt_number": 6},
+        {"name": "Christoph Baumgartner", "position": "CAM", "rating": 81, "shirt_number": 20},
+        {"name": "Assan Ouédraogo", "position": "CAM", "rating": 77, "shirt_number": 20},
+        {"name": "Antonio Nusa", "position": "LW", "rating": 81, "shirt_number": 7},
+        {"name": "Andrija Maksimović", "position": "RW", "rating": 76, "shirt_number": 30},
+        {"name": "Benjamin Šeško", "position": "ST", "rating": 84, "shirt_number": 30}
+      ]
+    },
+    {
+      "team": "Bayer Leverkusen",
+      "manager": "Erik ten Hag",
+      "stadium": "BayArena",
+      "players": [
+        {"name": "Mark Flekken", "position": "GK", "rating": 80, "shirt_number": 1},
+        {"name": "Janis Blaswich", "position": "GK", "rating": 75, "shirt_number": 12},
+        {"name": "Edmond Tapsoba", "position": "CB", "rating": 82, "shirt_number": 4},
+        {"name": "Loïc Badé", "position": "CB", "rating": 80, "shirt_number": 5},
+        {"name": "Jarell Quansah", "position": "CB", "rating": 78, "shirt_number": 22},
+        {"name": "Arthur", "position": "RB", "rating": 78, "shirt_number": 2},
+        {"name": "Axel Tape", "position": "CB", "rating": 74, "shirt_number": 3},
+        {"name": "Alejandro Grimaldo", "position": "LB", "rating": 84, "shirt_number": 20},
+        {"name": "Exequiel Palacios", "position": "CM", "rating": 82, "shirt_number": 25},
+        {"name": "Aleix García", "position": "CM", "rating": 81, "shirt_number": 6},
+        {"name": "Robert Andrich", "position": "CDM", "rating": 80, "shirt_number": 8},
+        {"name": "Eliesse Ben Seghir", "position": "CAM", "rating": 78, "shirt_number": 10},
+        {"name": "Malik Tillman", "position": "CAM", "rating": 80, "shirt_number": 7},
+        {"name": "Moussa Diaby", "position": "RW", "rating": 82, "shirt_number": 19},
+        {"name": "Nathan Tella", "position": "RW", "rating": 79, "shirt_number": 24},
+        {"name": "Martin Terrier", "position": "LW", "rating": 79, "shirt_number": 11},
+        {"name": "Patrik Schick", "position": "ST", "rating": 84, "shirt_number": 14}
+      ]
+    },
+    {
+      "team": "Eintracht Frankfurt",
+      "manager": "Dino Toppmöller",
+      "stadium": "Deutsche Bank Park",
+      "players": [
+        {"name": "Kevin Trapp", "position": "GK", "rating": 81, "shirt_number": 1},
+        {"name": "Kauã Santos", "position": "GK", "rating": 72, "shirt_number": 40},
+        {"name": "Robin Koch", "position": "CB", "rating": 79, "shirt_number": 4},
+        {"name": "Tuta", "position": "CB", "rating": 79, "shirt_number": 35},
+        {"name": "Arthur Theate", "position": "CB", "rating": 78, "shirt_number": 3},
+        {"name": "Rasmus Kristensen", "position": "RB", "rating": 76, "shirt_number": 13},
+        {"name": "Niels Nkounkou", "position": "LB", "rating": 76, "shirt_number": 29},
+        {"name": "Ellyes Skhiri", "position": "CDM", "rating": 80, "shirt_number": 15},
+        {"name": "Hugo Larsson", "position": "CM", "rating": 79, "shirt_number": 16},
+        {"name": "Mario Götze", "position": "CAM", "rating": 80, "shirt_number": 27},
+        {"name": "Can Uzun", "position": "CAM", "rating": 79, "shirt_number": 10},
+        {"name": "Ansgar Knauff", "position": "RW", "rating": 77, "shirt_number": 36},
+        {"name": "Jean-Mattéo Bahoya", "position": "LW", "rating": 77, "shirt_number": 21},
+        {"name": "Jonathan Burkardt", "position": "ST", "rating": 80, "shirt_number": 9},
+        {"name": "Elye Wahi", "position": "ST", "rating": 79, "shirt_number": 11}
+      ]
+    },
+    {
+      "team": "VfB Stuttgart",
+      "manager": "Sebastian Hoeneß",
+      "stadium": "MHPArena",
+      "players": [
+        {"name": "Alexander Nübel", "position": "GK", "rating": 80, "shirt_number": 1},
+        {"name": "Fabian Bredlow", "position": "GK", "rating": 72, "shirt_number": 33},
+        {"name": "Jeff Chabot", "position": "CB", "rating": 78, "shirt_number": 4},
+        {"name": "Finn Jeltsch", "position": "CB", "rating": 75, "shirt_number": 15},
+        {"name": "Dan-Axel Zagadou", "position": "CB", "rating": 76, "shirt_number": 23},
+        {"name": "Josha Vagnoman", "position": "RB", "rating": 76, "shirt_number": 2},
+        {"name": "Maximilian Mittelstädt", "position": "LB", "rating": 80, "shirt_number": 18},
+        {"name": "Atakan Karazor", "position": "CDM", "rating": 78, "shirt_number": 16},
+        {"name": "Angelo Stiller", "position": "CM", "rating": 81, "shirt_number": 6},
+        {"name": "Enzo Millot", "position": "CAM", "rating": 81, "shirt_number": 8},
+        {"name": "Jamie Leweling", "position": "RW", "rating": 78, "shirt_number": 21},
+        {"name": "Chris Führich", "position": "LW", "rating": 79, "shirt_number": 27},
+        {"name": "Ermedin Demirović", "position": "ST", "rating": 80, "shirt_number": 9},
+        {"name": "Deniz Undav", "position": "ST", "rating": 81, "shirt_number": 26}
+      ]
+    },
+    {
+      "team": "Borussia Mönchengladbach",
+      "manager": "Gerardo Seoane",
+      "stadium": "Borussia-Park",
+      "players": [
+        {"name": "Jonas Omlin", "position": "GK", "rating": 79, "shirt_number": 1},
+        {"name": "Moritz Nicolas", "position": "GK", "rating": 72, "shirt_number": 33},
+        {"name": "Ko Itakura", "position": "CB", "rating": 80, "shirt_number": 3},
+        {"name": "Nico Elvedi", "position": "CB", "rating": 79, "shirt_number": 30},
+        {"name": "Marvin Friedrich", "position": "CB", "rating": 75, "shirt_number": 5},
+        {"name": "Joe Scally", "position": "RB", "rating": 77, "shirt_number": 29},
+        {"name": "Luca Netz", "position": "LB", "rating": 75, "shirt_number": 20},
+        {"name": "Julian Weigl", "position": "CDM", "rating": 78, "shirt_number": 8},
+        {"name": "Rocco Reitz", "position": "CM", "rating": 77, "shirt_number": 27},
+        {"name": "Kevin Stöger", "position": "CAM", "rating": 77, "shirt_number": 10},
+        {"name": "Franck Honorat", "position": "RW", "rating": 79, "shirt_number": 9},
+        {"name": "Alassane Pléa", "position": "ST", "rating": 79, "shirt_number": 14},
+        {"name": "Tim Kleindienst", "position": "ST", "rating": 80, "shirt_number": 11}
+      ]
+    },
+    {
+      "team": "Union Berlin",
+      "manager": "Steffen Baumgart",
+      "stadium": "Stadion An der Alten Försterei",
+      "players": [
+        {"name": "Frederik Rønnow", "position": "GK", "rating": 78, "shirt_number": 1},
+        {"name": "Alexander Schwolow", "position": "GK", "rating": 72, "shirt_number": 37},
+        {"name": "Kevin Vogt", "position": "CB", "rating": 76, "shirt_number": 2},
+        {"name": "Diogo Leite", "position": "CB", "rating": 77, "shirt_number": 4},
+        {"name": "Danilho Doekhi", "position": "CB", "rating": 77, "shirt_number": 5},
+        {"name": "Josip Juranović", "position": "RB", "rating": 76, "shirt_number": 18},
+        {"name": "Christopher Trimmel", "position": "RB", "rating": 73, "shirt_number": 28},
+        {"name": "Robin Gosens", "position": "LB", "rating": 78, "shirt_number": 6},
+        {"name": "András Schäfer", "position": "CM", "rating": 75, "shirt_number": 13},
+        {"name": "Lucas Tousart", "position": "CDM", "rating": 75, "shirt_number": 20},
+        {"name": "Janik Haberer", "position": "CM", "rating": 74, "shirt_number": 19},
+        {"name": "Benedict Hollerbach", "position": "ST", "rating": 76, "shirt_number": 16},
+        {"name": "Andrej Ilić", "position": "ST", "rating": 75, "shirt_number": 9},
+        {"name": "Marin Ljubičić", "position": "ST", "rating": 74, "shirt_number": 27}
+      ]
+    },
+    {
+      "team": "Werder Bremen",
+      "manager": "Daniel Thioune",
+      "stadium": "Weserstadion",
+      "players": [
+        {"name": "Michael Zetterer", "position": "GK", "rating": 77, "shirt_number": 1},
+        {"name": "Karl Hein", "position": "GK", "rating": 72, "shirt_number": 30},
+        {"name": "Marco Friedl", "position": "CB", "rating": 77, "shirt_number": 32},
+        {"name": "Niklas Stark", "position": "CB", "rating": 75, "shirt_number": 4},
+        {"name": "Anthony Jung", "position": "CB", "rating": 74, "shirt_number": 3},
+        {"name": "Mitchell Weiser", "position": "RB", "rating": 77, "shirt_number": 8},
+        {"name": "Felix Agu", "position": "LB", "rating": 75, "shirt_number": 27},
+        {"name": "Jens Stage", "position": "CM", "rating": 76, "shirt_number": 6},
+        {"name": "Senne Lynen", "position": "CDM", "rating": 75, "shirt_number": 14},
+        {"name": "Romano Schmid", "position": "CAM", "rating": 77, "shirt_number": 20},
+        {"name": "Marvin Ducksch", "position": "ST", "rating": 79, "shirt_number": 7},
+        {"name": "Justin Njinmah", "position": "ST", "rating": 75, "shirt_number: 17}
+      ]
+    },
+    {
+      "team": "TSG Hoffenheim",
+      "manager": "Christian Ilzer",
+      "stadium": "PreZero Arena",
+      "players": [
+        {"name": "Oliver Baumann", "position": "GK", "rating": 80, "shirt_number": 1},
+        {"name": "Luca Philipp", "position": "GK", "rating": 70, "shirt_number": 37},
+        {"name": "Kevin Akpoguma", "position": "CB", "rating": 75, "shirt_number": 25},
+        {"name": "Stanley Nsoki", "position": "CB", "rating": 75, "shirt_number": 34},
+        {"name": "Tim Drexler", "position": "CB", "rating": 73, "shirt_number": 4},
+        {"name": "Pavel Kadeřábek", "position": "RB", "rating": 74, "shirt_number": 3},
+        {"name": "Alexander Prass", "position": "LB", "rating": 75, "shirt_number": 22},
+        {"name": "Anton Stach", "position": "CM", "rating": 78, "shirt_number": 6},
+        {"name": "Florian Grillitsch", "position": "CDM", "rating": 76, "shirt_number": 11},
+        {"name": "Andrej Kramarić", "position": "ST", "rating": 80, "shirt_number": 27},
+        {"name": "Ihlas Bebou", "position": "ST", "rating": 77, "shirt_number": 9},
+        {"name": "Marius Bülter", "position": "LW", "rating": 75, "shirt_number": 21}
+      ]
+    },
+    {
+      "team": "Mainz 05",
+      "manager": "Bo Henriksen",
+      "stadium": "Mewa Arena",
+      "players": [
+        {"name": "Robin Zentner", "position": "GK", "rating": 77, "shirt_number": 27},
+        {"name": "Daniel Batz", "position": "GK", "rating": 70, "shirt_number": 33},
+        {"name": "Sepp van den Berg", "position": "CB", "rating": 77, "shirt_number": 3},
+        {"name": "Stefan Bell", "position": "CB", "rating": 74, "shirt_number": 5},
+        {"name": "Danny da Costa", "position": "RB", "rating": 73, "shirt_number": 21},
+        {"name": "Philipp Mwene", "position": "LB", "rating": 75, "shirt_number": 2},
+        {"name": "Nadiem Amiri", "position": "CAM", "rating": 79, "shirt_number": 10},
+        {"name": "Kaishu Sano", "position": "CDM", "rating": 75, "shirt_number": 6},
+        {"name": "Paul Nebel", "position": "CAM", "rating": 76, "shirt_number": 8},
+        {"name": "Jonathan Burkardt", "position": "ST", "rating": 80, "shirt_number": 29},
+        {"name": "Armindo Sieb", "position": "ST", "rating": 76, "shirt_number": 11}
+      ]
+    },
+    {
+      "team": "SC Freiburg",
+      "manager": "Julian Schuster",
+      "stadium": "Europa-Park Stadion",
+      "players": [
+        {"name": "Noah Atubolu", "position": "GK", "rating": 76, "shirt_number": 1},
+        {"name": "Florian Müller", "position": "GK", "rating": 72, "shirt_number": 21},
+        {"name": "Matthias Ginter", "position": "CB", "rating": 78, "shirt_number": 28},
+        {"name": "Philipp Lienhart", "position": "CB", "rating": 77, "shirt_number": 3},
+        {"name": "Christian Günter", "position": "LB", "rating": 78, "shirt_number": 30},
+        {"name": "Kiliann Sildillia", "position": "RB", "rating": 76, "shirt_number": 25},
+        {"name": "Maximilian Eggestein", "position": "CM", "rating": 77, "shirt_number": 8},
+        {"name": "Nicolas Höfler", "position": "CDM", "rating": 75, "shirt_number": 27},
+        {"name": "Vincenzo Grifo", "position": "LW", "rating": 82, "shirt_number": 32},
+        {"name": "Ritsu Doan", "position": "RW", "rating": 80, "shirt_number": 42},
+        {"name": "Michael Gregoritsch", "position": "ST", "rating": 77, "shirt_number": 38},
+        {"name": "Junior Adamu", "position": "ST", "rating": 74, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "FC Augsburg",
+      "manager": "Jess Thorup",
+      "stadium": "WWK Arena",
+      "players": [
+        {"name": "Nediljko Labrović", "position": "GK", "rating": 75, "shirt_number": 1},
+        {"name": "Finn Dahmen", "position": "GK", "rating": 74, "shirt_number": 22},
+        {"name": "Keven Schlotterbeck", "position": "CB", "rating": 75, "shirt_number": 4},
+        {"name": "Maximilian Bauer", "position": "CB", "rating": 73, "shirt_number": 5},
+        {"name": "Jeffrey Gouweleeuw", "position": "CB", "rating": 75, "shirt_number": 6},
+        {"name": "Marius Wolf", "position": "RB", "rating": 75, "shirt_number": 11},
+        {"name": "Dimitrios Giannoulis", "position": "LB", "rating": 75, "shirt_number": 3},
+        {"name": "Elvis Rexhbeçaj", "position": "CM", "rating": 75, "shirt_number": 8},
+        {"name": "Kristijan Jakić", "position": "CDM", "rating": 74, "shirt_number": 17},
+        {"name": "Ermedin Demirović", "position": "ST", "rating": 80, "shirt_number": 9},
+        {"name": "Phillip Tietz", "position": "ST", "rating": 76, "shirt_number": 29}
+      ]
+    },
+    {
+      "team": "VfL Wolfsburg",
+      "manager": "Ralph Hasenhüttl",
+      "stadium": "Volkswagen Arena",
+      "players": [
+        {"name": "Kamil Grabara", "position": "GK", "rating": 78, "shirt_number": 1},
+        {"name": "Pavao Pervan", "position": "GK", "rating": 72, "shirt_number": 12},
+        {"name": "Maxence Lacroix", "position": "CB", "rating": 79, "shirt_number": 4},
+        {"name": "Sebastiaan Bornauw", "position": "CB", "rating": 76, "shirt_number": 3},
+        {"name": "Cédric Zesiger", "position": "CB", "rating": 75, "shirt_number": 5},
+        {"name": "Kilian Fischer", "position": "RB", "rating": 73, "shirt_number": 2},
+        {"name": "Ridle Baku", "position": "RB", "rating": 78, "shirt_number": 17},
+        {"name": "Joakim Mæhle", "position": "LB", "rating": 77, "shirt_number": 21},
+        {"name": "Maximilian Arnold", "position": "CM", "rating": 79, "shirt_number": 27},
+        {"name": "Mattias Svanberg", "position": "CM", "rating": 77, "shirt_number": 32},
+        {"name": "Lovro Majer", "position": "CAM", "rating": 78, "shirt_number": 10},
+        {"name": "Jonas Wind", "position": "ST", "rating": 79, "shirt_number": 23},
+        {"name": "Mohamed Amoura", "position": "ST", "rating": 78, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "Hamburger SV",
+      "manager": "Merlin Polzin",
+      "stadium": "Volksparkstadion",
+      "players": [
+        {"name": "Daniel Heuer Fernandes", "position": "GK", "rating": 73, "shirt_number": 1},
+        {"name": "Matheo Raab", "position": "GK", "rating": 70, "shirt_number": 19},
+        {"name": "Sebastian Schonlau", "position": "CB", "rating": 73, "shirt_number": 4},
+        {"name": "Luka Vušković", "position": "CB", "rating": 76, "shirt_number": 5},
+        {"name": "Dennis Hadžikadunić", "position": "CB", "rating": 73, "shirt_number": 3},
+        {"name": "William Mikelbrencis", "position": "RB", "rating": 71, "shirt_number": 2},
+        {"name": "Miro Muheim", "position": "LB", "rating": 74, "shirt_number": 28},
+        {"name": "Jonas Meffert", "position": "CDM", "rating": 73, "shirt_number": 23},
+        {"name": "Ludovit Reis", "position": "CM", "rating": 75, "shirt_number": 14},
+        {"name": "Jean-Luc Dompé", "position": "LW", "rating": 74, "shirt_number": 17},
+        {"name": "Bakery Jatta", "position": "RW", "rating": 73, "shirt_number": 18},
+        {"name": "Robert Glatzel", "position": "ST", "rating": 75, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "Schalke 04",
+      "manager": "Miron Muslić",
+      "stadium": "Veltins-Arena",
+      "players": [
+        {"name": "Justin Heekeren", "position": "GK", "rating": 71, "shirt_number": 1},
+        {"name": "Loris Karius", "position": "GK", "rating": 72, "shirt_number": 30},
+        {"name": "Tomas Kalas", "position": "CB", "rating": 73, "shirt_number": 26},
+        {"name": "Marcin Kamiński", "position": "CB", "rating": 72, "shirt_number": 4},
+        {"name": "Derry Murkin", "position": "LB", "rating": 72, "shirt_number": 5},
+        {"name": "Taylan Bulut", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Ron Schallenberg", "position": "CDM", "rating": 73, "shirt_number": 6},
+        {"name": "Paul Seguin", "position": "CM", "rating": 74, "shirt_number": 8},
+        {"name": "Kenan Karaman", "position": "ST", "rating": 75, "shirt_number": 19},
+        {"name": "Amin Younes", "position": "LW", "rating": 74, "shirt_number": 10},
+        {"name": "Moussa Sylla", "position": "ST", "rating": 74, "shirt_number": 9}
+      ]
+    },
+    {
+      "team": "SV Elversberg",
+      "manager": "Horst Steffen",
+      "stadium": "URSAPHARM-Arena",
+      "players": [
+        {"name": "Nicolas Kristof", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Tim Boss", "position": "GK", "rating": 66, "shirt_number": 28},
+        {"name": "Maximilian Rohr", "position": "CB", "rating": 70, "shirt_number": 4},
+        {"name": "Lukas Pinckert", "position": "CB", "rating": 69, "shirt_number": 5},
+        {"name": "Florian Le Joncour", "position": "CB", "rating": 69, "shirt_number": 3},
+        {"name": "Frederik Jäkel", "position": "CB", "rating": 69, "shirt_number": 2},
+        {"name": "Robin Fellhauer", "position": "CDM", "rating": 70, "shirt_number": 6},
+        {"name": "Semih Şahin", "position": "CM", "rating": 70, "shirt_number": 8},
+        {"name": "Luca Schnellbacher", "position": "ST", "rating": 71, "shirt_number": 9},
+        {"name": "Fisnik Asllani", "position": "ST", "rating": 72, "shirt_number": 10},
+        {"name": "Maurice Neubauer", "position": "LB", "rating": 70, "shirt_number": 14}
+      ]
+    },
+    {
+      "team": "SC Paderborn",
+      "manager": "Lukas Kwasniok",
+      "stadium": "Home Deluxe Arena",
+      "players": [
+        {"name": "Pelle Boevink", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Arne Schulz", "position": "GK", "rating": 66, "shirt_number": 22},
+        {"name": "Tjark Scheller", "position": "CB", "rating": 70, "shirt_number": 4},
+        {"name": "Laurin Curda", "position": "CB", "rating": 69, "shirt_number": 5},
+        {"name": "Felix Götze", "position": "CB", "rating": 70, "shirt_number": 3},
+        {"name": "Visar Musliu", "position": "CB", "rating": 69, "shirt_number": 2},
+        {"name": "Raphael Obermair", "position": "LB", "rating": 72, "shirt_number": 23},
+        {"name": "Aaron Zehnter", "position": "LB", "rating": 70, "shirt_number": 14},
+        {"name": "Sebastian Klaas", "position": "CM", "rating": 71, "shirt_number": 8},
+        {"name": "Filip Bilbija", "position": "CM", "rating": 71, "shirt_number": 6},
+        {"name": "Marvin Mehlem", "position": "CAM", "rating": 72, "shirt_number": 10},
+        {"name": "Ilyas Ansah", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Adriano Grimaldi", "position": "ST", "rating": 70, "shirt_number": 11}
+      ]
+    }
+  ]
+}
