@@ -89,14 +89,23 @@ object PLData {
     fun competitions(): Map<String, CompetitionInfo> = competitionsMap.toMap()
 
     private fun mapPosition(playerName: String, rawPos: String): String {
-        POSITION_OVERRIDES[playerName]?.let { return it }
-        return when (rawPos.lowercase()) {
-            "goalkeeper" -> "GK"
-            "defender" -> "CB"
-            "midfielder" -> "CM"
-            "forward" -> "ST"
-            else -> "CM"
-        }
+    POSITION_OVERRIDES[playerName]?.let { return it }
+    val p = rawPos.trim().lowercase()
+    return when (p) {
+        "goalkeeper", "goalie", "gk", "keeper" -> "GK"
+        "defender", "centre-back", "center-back", "cb", "cb/lb", "cb/rb" -> "CB"
+        "left-back", "left back", "lb", "lwb", "left wing-back" -> "LB"
+        "right-back", "right back", "rb", "rwb", "right wing-back" -> "RB"
+        "midfielder", "midfield", "cm", "centre mid", "center mid" -> "CM"
+        "defensive mid", "defensive midfielder", "cdm", "dm", "holding mid" -> "CDM"
+        "attacking mid", "attacking midfielder", "cam", "am", "playmaker" -> "CAM"
+        "left mid", "left midfielder", "lm", "left wing" -> "LM"
+        "right mid", "right midfielder", "rm" -> "RM"
+        "winger", "lw", "left winger" -> "LW"
+        "rw", "right winger" -> "RW"
+        "forward", "striker", "st", "cf", "centre forward", "center forward", "fw" -> "ST"
+        else -> "CM"
+    }
     }
 
     private fun avgOrFallback(list: List<Player>, take: Int, fallback: Int): Int {
