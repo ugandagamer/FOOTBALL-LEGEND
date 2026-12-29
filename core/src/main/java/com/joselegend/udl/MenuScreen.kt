@@ -22,12 +22,19 @@ class MenuScreen(private val game: UdlGame) : Screen {
     private val viewport = ExtendViewport(1280f, 720f, game.camera)
     private val layout = GlyphLayout()
     private val tmp = Vector3()
-    private val hitRects = mutableListOf<Pair<Rectangle, () -> Unit>>()
+    private val hitTargets = mutableListOf<HitTarget>()
 
     private var downX = 0f
     private var downY = 0f
-    private var downAction: (() -> Unit)? = null
+    private var downTarget: HitTarget? = null
     private var touchMoved = false
+    private var pressedSpec: CardSpec? = null
+
+    private data class HitTarget(
+        val rect: Rectangle,
+        val action: () -> Unit,
+        val spec: CardSpec? = null
+    )
 
     private enum class Emblem { CAREER, BALL, GEAR, SHIELD, CARD, CUP, JERSEY, CROWN }
 
@@ -98,37 +105,43 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 downX = tmp.x
                 downY = tmp.y
                 touchMoved = false
-                downAction = null
-                hitRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
-                    downAction = it.second
-                    return true
-                }
+                downTarget = hitTargets.firstOrNull { it.rect.contains(tmp.x, tmp.y) }
+                pressedSpec = downTarget?.spec
                 return true
             }
 
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
-                if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) touchMoved = true
+                if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) {
+                    touchMoved = true
+                    pressedSpec = null
+                    downTarget = null
+                }
                 return true
             }
 
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
-                if (!touchMoved) downAction?.invoke()
-                downAction = null
+                if (!touchMoved) downTarget?.action?.invoke()
+                downTarget = null
+                pressedSpec = null
                 return true
             }
         }
     }
 
     override fun render(delta: Float) {
-        Gdx.gl.glClearColor(0.06f, 0.09f, 0.14f, 1f)
+        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+
         game.camera.update()
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
 
-        hitRects.clear()
+        hitTargets.clear()
 
         val margin = 20f
         val gap = 12f
@@ -155,7 +168,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
             val emblemCy = y + (ch - 26f - 34f) / 2f + 26f
             val textLeft = if (big) x + 184f else if (row3) x + 128f else x + 16f
             laid.add(LaidOut(spec, x, y, cw, ch, big, emblemCx, emblemCy, emblemR, textLeft))
-            hitRects.add(Rectangle(x, y, cw, ch) to { spec.action(game) })
+            hitTargets.add(HitTarget(Rectangle(x, y, cw, ch), { spec.action(game) }, spec))
         }
 
         addCard(careerCard, margin, row1Y, bigW, row1H, true)
@@ -213,10 +226,10 @@ class MenuScreen(private val game: UdlGame) : Screen {
         for (x in iconXs) {
             roundedRect(game.shapes, x, iconY, iconSize, iconSize, 8f, Color(0.16f, 0.21f, 0.3f, 1f))
         }
-        hitRects.add(Rectangle(iconXs[1], iconY, iconSize, iconSize) to { game.setScreen(SettingsScreen(game)) })
-        hitRects.add(Rectangle(iconXs[2], iconY, iconSize, iconSize) to { game.setScreen(CareerScreen(game)) })
+        hitTargets.add(HitTarget(Rectangle(iconXs[1], iconY, iconSize, iconSize), { game.setScreen(SettingsScreen(game)) }))
+        hitTargets.add(HitTarget(Rectangle(iconXs[2], iconY, iconSize, iconSize), { game.setScreen(CareerScreen(game)) }))
 
-        // Share icon circles
+        // Share icon
         val shareCx = iconXs[0] + iconSize / 2f
         val shareCy = iconY + iconSize / 2f
         game.shapes.setColor(0.85f, 0.9f, 0.98f, 1f)
@@ -236,7 +249,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.shapes.setColor(0.16f, 0.21f, 0.3f, 1f)
         game.shapes.circle(gearCx, gearCy, 5.5f, 14)
 
-        // Info icon circle
+        // Info circle
         val infoCx = iconXs[2] + iconSize / 2f
         val infoCy = iconY + iconSize / 2f
         game.shapes.setColor(0.85f, 0.92f, 1f, 1f)
@@ -251,7 +264,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.shapes.circle(freeX + 26f, pillY + freeH / 2f, 12f, 18)
         game.shapes.setColor(0.86f, 0.66f, 0.12f, 1f)
         game.shapes.circle(freeX + 26f, pillY + freeH / 2f, 7f, 14)
-        hitRects.add(Rectangle(freeX, pillY, freeW, freeH) to { game.setScreen(CareerScreen(game)) })
+        hitTargets.add(HitTarget(Rectangle(freeX, pillY, freeW, freeH), { game.setScreen(CareerScreen(game)) }))
 
         // Banner 1 — Master League
         roundedGradient(
@@ -261,7 +274,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         val ban1Prog = if (ml != null) (ml.seasonNumber.coerceAtMost(10) / 10f).coerceAtLeast(0.1f) else 0.08f
         roundedRect(game.shapes, ban1X + 8f, pillY + 6f, banW - 16f, 6f, 3f, Color(0f, 0f, 0f, 0.45f))
         roundedRect(game.shapes, ban1X + 8f, pillY + 6f, (banW - 16f) * ban1Prog, 6f, 3f, Color(0.97f, 0.8f, 0.25f, 1f))
-        hitRects.add(Rectangle(ban1X, pillY, banW, banH) to { game.setScreen(MasterLeagueScreen(game)) })
+        hitTargets.add(HitTarget(Rectangle(ban1X, pillY, banW, banH), { game.setScreen(MasterLeagueScreen(game)) }))
 
         // Banner 2 — Tournaments
         roundedGradient(
@@ -271,7 +284,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         val ban2Prog = (titles / 5f).coerceIn(0.08f, 1f)
         roundedRect(game.shapes, ban2X + 8f, pillY + 6f, banW - 16f, 6f, 3f, Color(0f, 0f, 0f, 0.45f))
         roundedRect(game.shapes, ban2X + 8f, pillY + 6f, (banW - 16f) * ban2Prog, 6f, 3f, Color(0.4f, 0.95f, 0.5f, 1f))
-        hitRects.add(Rectangle(ban2X, pillY, banW, banH) to { game.setScreen(TournamentsScreen(game)) })
+        hitTargets.add(HitTarget(Rectangle(ban2X, pillY, banW, banH), { game.setScreen(TournamentsScreen(game)) }))
 
         // Gem pill
         roundedGradient(
@@ -300,12 +313,20 @@ class MenuScreen(private val game: UdlGame) : Screen {
             drawStar(game.shapes, managerX + 56f + i * 15f, h - 59f, 6.5f, 2.9f)
         }
 
-        // Cards
+        // Cards (shadow + gradient + band + emblem)
         for (c in laid) {
+            Ui.shadow(game.shapes, c.x, c.y, c.w, c.h, 12f, 0.38f)
             roundedGradient(game.shapes, c.x, c.y, c.w, c.h, 12f, c.spec.top, c.spec.bottom, 28)
             topRoundedBand(game.shapes, c.x, c.y + c.h - 34f, c.w, 34f, 12f, Color(0f, 0f, 0f, 0.26f), 8)
             bottomRoundedBand(game.shapes, c.x, c.y, c.w, 26f, 12f, Color(0.96f, 0.97f, 0.98f, 1f), 8)
             drawEmblem(game.shapes, c.spec.emblem, c.emblemCx, c.emblemCy, c.emblemR)
+        }
+
+        // Pressed overlay (drawn after cards, before stars)
+        pressedSpec?.let { spec ->
+            laid.firstOrNull { it.spec === spec }?.let { c ->
+                roundedRect(game.shapes, c.x, c.y, c.w, c.h, 12f, Color(0f, 0f, 0f, 0.22f))
+            }
         }
 
         // Career stars under team name
@@ -319,7 +340,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
             }
         }
 
-        // Diagnostic pill background at bottom-left
+        // Diagnostic pill background
         roundedRect(game.shapes, margin, 6f, w - margin * 2f, 22f, 6f, Color(0f, 0f, 0f, 0.55f))
 
         game.shapes.end()
@@ -329,7 +350,8 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.shapes.begin(ShapeRenderer.ShapeType.Line)
 
         for (c in laid) {
-            roundedRectOutline(game.shapes, c.x, c.y, c.w, c.h, 12f, Color(1f, 1f, 1f, 0.85f))
+            val outlineColor = if (c.spec === pressedSpec) Color(1f, 0.95f, 0.7f, 1f) else Color(1f, 1f, 1f, 0.85f)
+            roundedRectOutline(game.shapes, c.x, c.y, c.w, c.h, 12f, outlineColor)
         }
         game.shapes.setColor(0.85f, 0.9f, 0.98f, 1f)
         game.shapes.line(shareCx - 8f, shareCy, shareCx + 8f, shareCy + 9f)
@@ -341,15 +363,12 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
-        // Info "i"
         drawTextCentered("i", infoCx, infoCy, 1.4f, Color(0.06f, 0.1f, 0.16f, 1f))
 
-        // FREE COINS
         val freeTextCx = freeX + 40f + (freeW - 48f) / 2f
         drawTextCentered("FREE", freeTextCx, pillY + freeH - 13f, 0.72f, Color.WHITE)
         drawTextCentered("COINS", freeTextCx, pillY + 15f, 1f, Color.WHITE)
 
-        // Banner titles
         drawTextCentered("MASTER LEAGUE", ban1X + banW / 2f, pillY + banH - 17f, 0.72f, Color.WHITE)
         drawTextCentered(
             if (ml != null) "SEASON ${ml.seasonNumber}" else "START",
@@ -358,18 +377,15 @@ class MenuScreen(private val game: UdlGame) : Screen {
         drawTextCentered("TOURNAMENTS", ban2X + banW / 2f, pillY + banH - 17f, 0.72f, Color.WHITE)
         drawTextCentered("TITLES $titles", ban2X + banW / 2f, pillY + 17f, 0.62f, Color(0.75f, 0.95f, 0.85f, 1f))
 
-        // Currencies
         val gems = 54 + titles * 15
         val coins = 57 + career.goalsFor * 12 + career.wins * 40
         drawTextRight("$gems", gemsX + gemsW - 12f, pillsY + pillsH / 2f, 1.05f, Color.WHITE)
         drawTextRight("$coins", coinsX + coinsW - 12f, pillsY + pillsH / 2f, 1.05f, Color.WHITE)
 
-        // Manager block
         drawFitted("MANAGER", managerX + 56f, h - 24f, 0.72f, Color(0.8f, 0.86f, 0.92f, 1f), managerW - 60f)
         drawFitted(team.name, managerX + 56f, h - 42f, 0.9f, Color.WHITE, managerW - 60f)
         drawTextCentered(team.short, badgeCx, badgeCy, 0.72f, Color.WHITE)
 
-        // Cards
         for (c in laid) {
             val row3 = !c.big && c.h <= 150f
             val titleScale = when {
@@ -448,7 +464,12 @@ class MenuScreen(private val game: UdlGame) : Screen {
         layout.setText(game.font, diag)
         game.font.draw(game.batch, layout, margin + 8f, 12f)
 
+        // Reset font state so other screens don't inherit scale/color
+        game.font.data.setScale(1f)
+        game.font.color.set(Color.WHITE)
+
         game.batch.end()
+        Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
     // ====================== HELPERS ======================
@@ -701,13 +722,20 @@ class MenuScreen(private val game: UdlGame) : Screen {
     private fun fitText(str: String, maxW: Float, scale: Float): String {
         game.font.data.setScale(scale)
         layout.setText(game.font, str)
-        if (layout.width <= maxW) return str
+        if (layout.width <= maxW) {
+            game.font.data.setScale(1f)
+            return str
+        }
         var s = str
         while (s.length > 3) {
             s = s.dropLast(1)
             layout.setText(game.font, "$s..")
-            if (layout.width <= maxW) return "$s.."
+            if (layout.width <= maxW) {
+                game.font.data.setScale(1f)
+                return "$s.."
+            }
         }
+        game.font.data.setScale(1f)
         return "$s.."
     }
 
@@ -716,6 +744,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.font.color = color
         layout.setText(game.font, str)
         game.font.draw(game.batch, layout, cx - layout.width / 2f, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
     }
 
     private fun drawTextRight(str: String, rightX: Float, centerY: Float, scale: Float, color: Color) {
@@ -723,6 +752,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.font.color = color
         layout.setText(game.font, str)
         game.font.draw(game.batch, layout, rightX - layout.width, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
     }
 
     private fun drawFitted(str: String, x: Float, centerY: Float, scale: Float, color: Color, maxW: Float) {
@@ -731,6 +761,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.font.color = color
         layout.setText(game.font, fitted)
         game.font.draw(game.batch, layout, x, centerY + layout.height / 2f)
+        game.font.data.setScale(1f)
     }
 
     override fun resize(width: Int, height: Int) { viewport.update(width, height, true) }
