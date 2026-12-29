@@ -237,6 +237,28 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val mlPlayerRankRaw = if (mlPlayerIdx >= 0) mlSorted.indexOfFirst { it.teamIdx == mlPlayerIdx } else -1
         val mlPlayerRank = if (mlPlayerRankRaw >= 0) mlPlayerRankRaw + 1 else 0
 
+        // Dashboard geometry (computed before scroll metrics so dashTableTop is in scope)
+        val dashInfoY = h - headerH - 30f - 60f
+        val dashPosY = dashInfoY - 18f - 42f
+        val dashTableTop = dashPosY - 20f
+        val dashFixtureY = 125f
+        val dashFixtureH = 56f
+        val dashBtnY = 40f
+        val btnGap = 12f
+        val btnH = 70f
+        val tBtnW = 180f
+        val playBtnW = (w - margin * 2f - tBtnW * 3f - btnGap * 3f).coerceAtLeast(160f)
+        val btn1X = margin
+        val btn2X = btn1X + tBtnW + btnGap
+        val btn3X = btn2X + tBtnW + btnGap
+        val btn4X = btn3X + tBtnW + btnGap
+
+        val budgetCardW = 280f
+        val seasonCardW = 200f
+        val seasonX = margin + budgetCardW + 15f
+        val teamCardX = seasonX + seasonCardW + 15f
+        val teamCardW = w - margin - teamCardX
+
         // Scroll metrics (declared once)
         var contentH = 0f
         var visibleH = 1f
@@ -288,28 +310,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val sqYOff = if (squadPressed) -2f else 0f
         val tmYOff = if (teamPressed) -2f else 0f
         val pYOff = if (playPressed) -2f else 0f
-
-        // Dashboard geometry
-        val dashInfoY = h - headerH - 30f - 60f
-        val dashPosY = dashInfoY - 18f - 42f
-        val dashTableTop = dashPosY - 20f
-        val dashFixtureY = 125f
-        val dashFixtureH = 56f
-        val dashBtnY = 40f
-        val btnGap = 12f
-        val btnH = 70f
-        val tBtnW = 180f
-        val playBtnW = (w - margin * 2f - tBtnW * 3f - btnGap * 3f).coerceAtLeast(160f)
-        val btn1X = margin
-        val btn2X = btn1X + tBtnW + btnGap
-        val btn3X = btn2X + tBtnW + btnGap
-        val btn4X = btn3X + tBtnW + btnGap
-
-        val budgetCardW = 280f
-        val seasonCardW = 200f
-        val seasonX = margin + budgetCardW + 15f
-        val teamCardX = seasonX + seasonCardW + 15f
-        val teamCardW = w - margin - teamCardX
 
         // ============ SHAPES ============
         game.shapes.projectionMatrix = proj
