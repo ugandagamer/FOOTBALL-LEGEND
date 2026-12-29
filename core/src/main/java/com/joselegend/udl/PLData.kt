@@ -7,7 +7,6 @@ import com.badlogic.gdx.utils.JsonValue
 
 object PLData {
 
-    // Real PL kit colors (fallback hashed if a team is missing)
     private val TEAM_COLORS: Map<String, Pair<Color, Color>> = mapOf(
         "Arsenal" to (Color(0.94f, 0.13f, 0.14f, 1f) to Color.WHITE),
         "Chelsea" to (Color(0.03f, 0.20f, 0.55f, 1f) to Color.WHITE),
@@ -31,7 +30,6 @@ object PLData {
         "Burnley" to (Color(0.50f, 0.05f, 0.10f, 1f) to Color(0.50f, 0.75f, 0.95f, 1f))
     )
 
-    // Short codes matching RAW_TEAMS in Data.kt — so applyRealPLData() finds the right slot
     private val TEAM_SHORTS: Map<String, String> = mapOf(
         "Arsenal" to "ARS",
         "Chelsea" to "CHE",
@@ -55,148 +53,54 @@ object PLData {
         "Burnley" to "BUR"
     )
 
-    // Position overrides — only players whose real position differs from the
-    // default category bucket (Defender→CB, Midfielder→CM, Forward→ST).
     private val POSITION_OVERRIDES: Map<String, String> = buildMap {
-        // ----- Wingers -----
-        put("Bukayo Saka", "RW")
-        put("Noni Madueke", "RW")
-        put("Christos Tzolis", "LW")
-        put("Pedro Neto", "LW")
-        put("Estêvão", "RW")
-        put("Jamie Gittens", "LW")
-        put("Geovany Quenda", "RW")
-        put("Cody Gakpo", "LW")
-        put("Federico Chiesa", "RW")
-        put("Bradley Barcola", "LW")
-        put("Marcus Rashford", "LW")
-        put("Bryan Mbeumo", "RW")
-        put("Amad Diallo", "RW")
-        put("Mohammed Kudus", "RW")
-        put("Sávio", "RW")
-        put("Wilson Odobert", "LW")
-        put("Mykhailo Mudryk", "LW")
-        put("Daniel James", "RW")
-        put("Harry Wilson", "RW")
-        put("Noah Okafor", "LW")
-        put("Wilfried Gnonto", "RW")
-        put("Harvey Barnes", "LW")
-        put("Jacob Murphy", "RW")
-        put("Anthony Elanga", "RW")
-        put("Kaoru Mitoma", "LW")
-        put("Yankuba Minteh", "RW")
-        put("Femi Azeez", "RW")
-        put("Ibrahim Osman", "LW")
-        put("David Brooks", "RW")
-        put("Justin Kluivert", "LW")
-        put("Amine Adli", "LW")
-        put("Ben Gannon-Doak", "RW")
-        put("Rayan", "RW")
-        put("Phil Foden", "LW")
-        put("Víctor Muñoz", "LW")
-        put("Rio Ngumoha", "LW")
-        put("Shea Lacey", "LW")
-        put("Bazoumana Touré", "RW")
-        put("Matias Fernandez-Pardo", "LW")
+        put("Bukayo Saka", "RW"); put("Noni Madueke", "RW"); put("Christos Tzolis", "LW")
+        put("Pedro Neto", "LW"); put("Estêvão", "RW"); put("Jamie Gittens", "LW")
+        put("Geovany Quenda", "RW"); put("Cody Gakpo", "LW"); put("Federico Chiesa", "RW")
+        put("Bradley Barcola", "LW"); put("Marcus Rashford", "LW"); put("Bryan Mbeumo", "RW")
+        put("Amad Diallo", "RW"); put("Mohammed Kudus", "RW"); put("Sávio", "RW")
+        put("Wilson Odobert", "LW"); put("Mykhailo Mudryk", "LW"); put("Daniel James", "RW")
+        put("Harry Wilson", "RW"); put("Noah Okafor", "LW"); put("Wilfried Gnonto", "RW")
+        put("Harvey Barnes", "LW"); put("Jacob Murphy", "RW"); put("Anthony Elanga", "RW")
+        put("Kaoru Mitoma", "LW"); put("Yankuba Minteh", "RW"); put("Femi Azeez", "RW")
+        put("Ibrahim Osman", "LW"); put("David Brooks", "RW"); put("Justin Kluivert", "LW")
+        put("Amine Adli", "LW"); put("Ben Gannon-Doak", "RW"); put("Rayan", "RW")
+        put("Phil Foden", "LW"); put("Víctor Muñoz", "LW"); put("Rio Ngumoha", "LW")
+        put("Shea Lacey", "LW"); put("Bazoumana Touré", "RW"); put("Matias Fernandez-Pardo", "LW")
 
-        // ----- Fullbacks -----
-        put("Ben White", "RB")
-        put("Jurriën Timber", "RB")
-        put("Riccardo Calafiori", "LB")
-        put("Myles Lewis-Skelly", "LB")
-        put("Reece James", "RB")
-        put("Malo Gusto", "RB")
-        put("Marc Cucurella", "LB")
-        put("Milos Kerkez", "LB")
-        put("Jeremie Frimpong", "RB")
-        put("Conor Bradley", "RB")
-        put("Kostas Tsimikas", "LB")
-        put("Diogo Dalot", "RB")
-        put("Noussair Mazraoui", "RB")
-        put("Patrick Dorgu", "LB")
-        put("Luke Shaw", "LB")
-        put("Pedro Porro", "RB")
-        put("Destiny Udogie", "LB")
-        put("Andy Robertson", "LB")
-        put("Ben Davies", "LB")
-        put("Jayden Bogle", "RB")
-        put("Gabriel Gudmundsson", "LB")
-        put("Tino Livramento", "RB")
-        put("Lewis Hall", "LB")
-        put("Ferdi Kadıoğlu", "RB")
-        put("Maxim De Cuyper", "LB")
-        put("Adrien Truffert", "LB")
-        put("Julián Araujo", "RB")
-        put("Joško Gvardiol", "LB")
-        put("Rayan Aït-Nouri", "LB")
-        put("Rico Lewis", "RB")
-        put("Matheus Nunes", "RB")
-        put("Valentín Barco", "LB")
-        put("Juanlu Sánchez", "RB")
-        put("Julio Soler", "LB")
-        put("Max Aarons", "RB")
-        put("Adam Smith", "RB")
+        put("Ben White", "RB"); put("Jurriën Timber", "RB"); put("Riccardo Calafiori", "LB")
+        put("Myles Lewis-Skelly", "LB"); put("Reece James", "RB"); put("Malo Gusto", "RB")
+        put("Marc Cucurella", "LB"); put("Milos Kerkez", "LB"); put("Jeremie Frimpong", "RB")
+        put("Conor Bradley", "RB"); put("Kostas Tsimikas", "LB"); put("Diogo Dalot", "RB")
+        put("Noussair Mazraoui", "RB"); put("Patrick Dorgu", "LB"); put("Luke Shaw", "LB")
+        put("Pedro Porro", "RB"); put("Destiny Udogie", "LB"); put("Andy Robertson", "LB")
+        put("Ben Davies", "LB"); put("Jayden Bogle", "RB"); put("Gabriel Gudmundsson", "LB")
+        put("Tino Livramento", "RB"); put("Lewis Hall", "LB"); put("Ferdi Kadıoğlu", "RB")
+        put("Maxim De Cuyper", "LB"); put("Adrien Truffert", "LB"); put("Julián Araujo", "RB")
+        put("Joško Gvardiol", "LB"); put("Rayan Aït-Nouri", "LB"); put("Rico Lewis", "RB")
+        put("Matheus Nunes", "RB"); put("Valentín Barco", "LB"); put("Juanlu Sánchez", "RB")
+        put("Julio Soler", "LB"); put("Max Aarons", "RB"); put("Adam Smith", "RB")
 
-        // ----- CDMs and CAMs -----
-        put("Declan Rice", "CDM")
-        put("Martín Zubimendi", "CDM")
-        put("Martin Ødegaard", "CAM")
-        put("Eberechi Eze", "CAM")
-        put("Moisés Caicedo", "CDM")
-        put("Roméo Lavia", "CDM")
-        put("Cole Palmer", "CAM")
-        put("Morgan Rogers", "CAM")
-        put("Florian Wirtz", "CAM")
-        put("Ryan Gravenberch", "CDM")
-        put("Bruno Fernandes", "CAM")
-        put("Manuel Ugarte", "CDM")
-        put("Carlos Baleba", "CDM")
-        put("Mason Mount", "CAM")
-        put("Xavi Simons", "CAM")
-        put("James Maddison", "CAM")
-        put("Sandro Tonali", "CDM")
-        put("Rodrigo Bentancur", "CDM")
-        put("Ethan Ampadu", "CDM")
-        put("Anton Stach", "CDM")
-        put("Mats Wieffer", "CDM")
-        put("Lewis Cook", "CDM")
-        put("Tyler Adams", "CDM")
-        put("Rayan Cherki", "CAM")
-        put("Mateo Kovačić", "CM")
-        put("Brenden Aaronson", "CAM")
-        put("Matt O'Riley", "CAM")
-        put("Pascal Groß", "CM")
-        put("Ryan Christie", "CM")
-        put("Marcus Tavernier", "CM")
-        put("Alex Scott", "CM")
-        put("Jordan Henderson", "CM")
-        put("Wataru Endo", "CDM")
+        put("Declan Rice", "CDM"); put("Martín Zubimendi", "CDM"); put("Martin Ødegaard", "CAM")
+        put("Eberechi Eze", "CAM"); put("Moisés Caicedo", "CDM"); put("Roméo Lavia", "CDM")
+        put("Cole Palmer", "CAM"); put("Morgan Rogers", "CAM"); put("Florian Wirtz", "CAM")
+        put("Ryan Gravenberch", "CDM"); put("Bruno Fernandes", "CAM"); put("Manuel Ugarte", "CDM")
+        put("Carlos Baleba", "CDM"); put("Mason Mount", "CAM"); put("Xavi Simons", "CAM")
+        put("James Maddison", "CAM"); put("Sandro Tonali", "CDM"); put("Rodrigo Bentancur", "CDM")
+        put("Ethan Ampadu", "CDM"); put("Anton Stach", "CDM"); put("Mats Wieffer", "CDM")
+        put("Lewis Cook", "CDM"); put("Tyler Adams", "CDM"); put("Rayan Cherki", "CAM")
+        put("Mateo Kovačić", "CM"); put("Brenden Aaronson", "CAM"); put("Matt O'Riley", "CAM")
+        put("Pascal Groß", "CM"); put("Ryan Christie", "CM"); put("Marcus Tavernier", "CM")
+        put("Alex Scott", "CM"); put("Jordan Henderson", "CM"); put("Wataru Endo", "CDM")
 
-        // ----- Notable strikers -----
-        put("Viktor Gyökeres", "ST")
-        put("Kai Havertz", "ST")
-        put("João Pedro", "ST")
-        put("Danny Welbeck", "ST")
-        put("Emmanuel Emegha", "ST")
-        put("Alexander Isak", "ST")
-        put("Hugo Ekitiké", "ST")
-        put("Matheus Cunha", "ST")
-        put("Benjamin Šeško", "ST")
-        put("Joshua Zirkzee", "ST")
-        put("Richarlison", "ST")
-        put("Dominic Solanke", "ST")
-        put("Omar Marmoush", "ST")
-        put("Dominic Calvert-Lewin", "ST")
-        put("Yoane Wissa", "ST")
-        put("William Osula", "ST")
-        put("Georginio Rutter", "ST")
-        put("Evan Ferguson", "ST")
-        put("Stefanos Tzimas", "ST")
-        put("Evanilson", "ST")
-        put("Lukas Nmecha", "ST")
-        put("Mathys Tel", "ST")
-        put("Vakhtang Salia", "ST")
-        put("Afner Cá", "ST")
+        put("Viktor Gyökeres", "ST"); put("Kai Havertz", "ST"); put("João Pedro", "ST")
+        put("Danny Welbeck", "ST"); put("Emmanuel Emegha", "ST"); put("Alexander Isak", "ST")
+        put("Hugo Ekitiké", "ST"); put("Matheus Cunha", "ST"); put("Benjamin Šeško", "ST")
+        put("Joshua Zirkzee", "ST"); put("Richarlison", "ST"); put("Dominic Solanke", "ST")
+        put("Omar Marmoush", "ST"); put("Dominic Calvert-Lewin", "ST"); put("Yoane Wissa", "ST")
+        put("William Osula", "ST"); put("Georginio Rutter", "ST"); put("Evan Ferguson", "ST")
+        put("Stefanos Tzimas", "ST"); put("Evanilson", "ST"); put("Lukas Nmecha", "ST")
+        put("Mathys Tel", "ST"); put("Vakhtang Salia", "ST"); put("Afner Cá", "ST")
         put("Michael Mills", "ST")
     }
 
@@ -215,8 +119,23 @@ object PLData {
         }
     }
 
+    private fun fallbackShort(name: String): String {
+        val cleaned = name.replace("FC", "").replace("CF", "").replace("AFC", "").trim()
+        val words = cleaned.split(" ", "-", "_").filter { it.isNotBlank() && it.length > 1 }
+        if (words.size >= 2) {
+            val initials = words.map { it.first().uppercaseChar() }.joinToString("")
+            if (initials.length >= 3) return initials.take(3)
+            if (initials.length == 2) {
+                val last = words.last()
+                val extra = if (last.length > 1) last[1] else last[0]
+                return (initials + extra).uppercase().take(3)
+            }
+        }
+        return cleaned.filter { it.isLetter() }.take(3).uppercase().ifEmpty { name.take(3).uppercase() }
+    }
+
     private fun shortCode(name: String): String =
-        TEAM_SHORTS[name] ?: name.take(3).uppercase()
+        TEAM_SHORTS[name] ?: fallbackShort(name)
 
     private fun colors(name: String): Pair<Color, Color> {
         TEAM_COLORS[name]?.let { return it }
@@ -225,6 +144,16 @@ object PLData {
         val g = (((h shr 8) and 0xFF) / 255f) * 0.5f + 0.3f
         val b = ((h and 0xFF) / 255f) * 0.5f + 0.3f
         return Color(r, g, b, 1f) to Color.WHITE
+    }
+
+    private fun countryFallback(league: String): String = when (league.lowercase()) {
+        "premier league" -> "England"
+        "la liga" -> "Spain"
+        "bundesliga" -> "Germany"
+        "serie a" -> "Italy"
+        "ligue 1" -> "France"
+        "national" -> "International"
+        else -> ""
     }
 
     private fun avgOrFallback(list: List<Player>, take: Int, fallback: Int): Int {
@@ -237,111 +166,136 @@ object PLData {
         if (players.isEmpty()) return Ratings(75, 75, 75, 75)
         val overall = players.sortedByDescending { it.rating }
             .take(11).map { it.rating }.average().toInt().coerceIn(60, 95)
-        val atk = avgOrFallback(
-            players.filter { it.position in setOf("ST", "CF", "LW", "RW") }, 3, overall)
-        val mid = avgOrFallback(
-            players.filter { it.position in setOf("CM", "CDM", "CAM", "LM", "RM") }, 3, overall)
-        val def = avgOrFallback(
-            players.filter { it.position in setOf("CB", "RB", "LB", "LWB", "RWB") }, 4, overall)
+        val atk = avgOrFallback(players.filter { it.position in setOf("ST", "CF", "LW", "RW") }, 3, overall)
+        val mid = avgOrFallback(players.filter { it.position in setOf("CM", "CDM", "CAM", "LM", "RM") }, 3, overall)
+        val def = avgOrFallback(players.filter { it.position in setOf("CB", "RB", "LB", "LWB", "RWB") }, 4, overall)
         return Ratings(overall, atk, mid, def)
     }
 
-    /**
-     * Searches all asset paths where the JSON might have been uploaded.
-     * Handles both "PREMIER_LEAGUE.json" and "PREMIER LEAGUE.json" (with space),
-     * and looks in assets root, dataset/ (where your CSV files live), and data/.
-     */
-    private fun loadRoot(): JsonValue? {
-        val paths = listOf(
-            "PREMIER_LEAGUE.json",
-            "PREMIER LEAGUE.json",
-            "dataset/PREMIER_LEAGUE.json",
-            "dataset/PREMIER LEAGUE.json",
-            "data/PREMIER_LEAGUE.json",
-            "data/PREMIER LEAGUE.json"
+    private fun parseTeam(tv: JsonValue, leagueName: String, countryRoot: String, seasonRoot: String): Team? {
+        val name = tv.getString("team", "")
+        if (name.isEmpty()) return null
+
+        val manager = tv.getString("manager", "")
+        val stadium = tv.getString("stadium", "")
+        val season = tv.getString("season", seasonRoot)
+
+        val players = mutableListOf<Player>()
+        val usedNumbers = mutableSetOf<Int>()
+        var autoNum = 90
+
+        val pArr = tv.get("players")
+        if (pArr != null) {
+            for (p in pArr) {
+                val pname = p.getString("name", "")
+                if (pname.isEmpty()) continue
+                val shirtVal = p.get("shirt_number")
+                val shirtNum: Int = if (shirtVal == null || shirtVal.isNull) {
+                    while (usedNumbers.contains(autoNum)) autoNum++
+                    autoNum++
+                } else {
+                    shirtVal.asInt()
+                }
+                usedNumbers.add(shirtNum)
+                val pos = mapPosition(pname, p.getString("position", "Midfielder"))
+                val rating = p.getInt("random_rating", 75)
+                players.add(Player(pname, pos, rating, shirtNum))
+            }
+        }
+
+        val (pri, sec) = colors(name)
+        val r = computeRatings(players)
+        val country = countryRoot.ifEmpty { countryFallback(leagueName) }
+
+        return Team(
+            league = leagueName,
+            country = country,
+            name = name,
+            short = shortCode(name),
+            primary = pri,
+            secondary = sec,
+            overall = r.overall,
+            attack = r.attack,
+            midfield = r.midfield,
+            defense = r.defense,
+            players = players,
+            manager = manager,
+            stadium = stadium,
+            season = season
         )
+    }
+
+    /**
+     * Loads every *.json file found in assets root, assets/dataset, assets/data.
+     * Groups teams by the root "league" value. Last JSON wins per team short code.
+     */
+    fun loadAll(): Map<String, List<Team>> {
+        val leagueMap = LinkedHashMap<String, LinkedHashMap<String, Team>>()
+        val paths = LinkedHashSet<String>()
+
+        for (d in listOf("dataset", "data")) {
+            val dirHandle = try { Gdx.files.internal(d) } catch (e: Exception) { continue }
+            if (dirHandle.exists() && dirHandle.isDirectory) {
+                try {
+                    dirHandle.list().forEach { fh ->
+                        if (fh.name().endsWith(".json", ignoreCase = true)) {
+                            paths.add("$d/${fh.name()}")
+                        }
+                    }
+                } catch (_: Exception) { }
+            }
+        }
+
+        val knownNames = listOf(
+            "PREMIER_LEAGUE.json", "PREMIER LEAGUE.json",
+            "LA_LIGA.json", "LA LIGA.json",
+            "BUNDESLIGA.json",
+            "SERIE_A.json", "SERIE A.json",
+            "LIGUE_1.json", "LIGUE 1.json", "LIGUE1.json"
+        )
+        for (n in knownNames) {
+            paths.add(n)
+            paths.add("dataset/$n")
+            paths.add("data/$n")
+        }
+
         for (p in paths) {
             val f = try { Gdx.files.internal(p) } catch (e: Exception) { continue }
             val exists = try { f.exists() } catch (e: Exception) { false }
-            if (exists) {
-                try {
-                    Gdx.app?.log("PLData", "Found JSON at $p")
-                    return JsonReader().parse(f)
-                } catch (e: Exception) {
-                    Gdx.app?.log("PLData", "Parse error in $p: ${e.message}")
+            if (!exists) continue
+            try {
+                val root = JsonReader().parse(f)
+                val leagueName = root.getString("league", "Unknown League")
+                val countryRoot = root.getString("country", "")
+                val seasonRoot = root.getString("season", "")
+                val teamsArr = root.get("teams") ?: continue
+                val leagueTeams = leagueMap.getOrPut(leagueName) { LinkedHashMap() }
+                for (tv in teamsArr) {
+                    val team = parseTeam(tv, leagueName, countryRoot, seasonRoot) ?: continue
+                    leagueTeams[team.short] = team
                 }
+                Gdx.app?.log("PLData", "Parsed $p -> $leagueName (${leagueTeams.size} teams)")
+            } catch (e: Exception) {
+                Gdx.app?.log("PLData", "Parse error in $p: ${e.message}")
             }
         }
-        Gdx.app?.log("PLData", "No PL JSON found in assets")
-        return null
-    }
 
-    fun load(): List<Team> {
-        val root = loadRoot() ?: return emptyList()
-        val teamsArr = root.get("teams") ?: return emptyList()
-        val result = mutableListOf<Team>()
-
-        for (t in teamsArr) {
-            val name = t.getString("team", "")
-            if (name.isEmpty()) continue
-
-            val players = mutableListOf<Player>()
-            val usedNumbers = mutableSetOf<Int>()
-            var autoNum = 90
-
-            val pArr = t.get("players")
-            if (pArr != null) {
-                for (p in pArr) {
-                    val pname = p.getString("name", "")
-                    if (pname.isEmpty()) continue
-
-                    val shirtVal = p.get("shirt_number")
-                    val shirtNum: Int = if (shirtVal == null || shirtVal.isNull) {
-                        while (usedNumbers.contains(autoNum)) autoNum++
-                        autoNum++
-                    } else {
-                        shirtVal.asInt()
-                    }
-                    usedNumbers.add(shirtNum)
-
-                    val pos = mapPosition(pname, p.getString("position", "Midfielder"))
-                    val rating = p.getInt("random_rating", 75)
-
-                    players.add(Player(pname, pos, rating, shirtNum))
-                }
-            }
-
-            val (pri, sec) = colors(name)
-            val r = computeRatings(players)
-
-            result.add(
-                Team(
-                    league = "Premier League",
-                    country = "England",
-                    name = name,
-                    short = shortCode(name),
-                    primary = pri,
-                    secondary = sec,
-                    overall = r.overall,
-                    attack = r.attack,
-                    midfield = r.midfield,
-                    defense = r.defense,
-                    players = players
-                )
-            )
+        val result = LinkedHashMap<String, List<Team>>()
+        for ((league, mapTeams) in leagueMap) {
+            if (mapTeams.isNotEmpty()) result[league] = mapTeams.values.toList()
         }
-
-        Gdx.app?.log("PLData",
-            "Loaded ${result.size} teams, ${result.sumOf { it.players.size }} players")
+        Gdx.app?.log("PLData", "Loaded leagues: ${result.entries.joinToString { "${it.key}=${it.value.size}" }}")
         return result
     }
 
-    /** Diagnostic string — shown in MenuScreen CSV bar and logs */
+    /** Convenience — flat list of all JSON-loaded teams */
+    fun load(): List<Team> = loadAll().values.flatten()
+
     fun diagnostic(): String = try {
-        val teams = load()
-        if (teams.isEmpty()) "PL: not loaded (using synthetic)"
-        else "PL: OK — ${teams.size} teams, ${teams.sumOf { it.players.size }} players"
+        val all = loadAll()
+        if (all.isEmpty()) "JSON: none loaded"
+        else "JSON: " + all.entries.joinToString { "${it.key}=${it.value.size}" }
     } catch (e: Exception) {
-        "PL: ERR ${e.message}"
+        "JSON ERR: ${e.message}"
     }
 }
