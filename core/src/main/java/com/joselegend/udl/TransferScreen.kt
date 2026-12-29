@@ -85,9 +85,19 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun allPlayers(): List<Pair<Player, Team>> {
-        val ml = game.masterLeague ?: return emptyList()
-        val myName = ml.playerTeam.name
-        val out = mutableListOf<Pair<Player, Team>>()
+    val ml = game.masterLeague ?: return emptyList()
+    val myName = ml.playerTeam.name
+    val out = mutableListOf<Pair<Player, Team>>()
+
+    if (selectedLeague == "National") {
+        for (t in Db.teamsInLeague("National")) {
+            if (t.name == myName) continue
+            for (p in t.players) {
+                if (selectedPos != "All" && !posMatches(p.position)) continue
+                out.add(p to t)
+            }
+        }
+    } else {
         for ((_, ls) in ml.allLeagues) {
             for (t in ls.teams) {
                 if (t.name == myName) continue
@@ -98,7 +108,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 }
             }
         }
-        return out.sortedByDescending { it.first.rating }
+    }
+    return out.sortedByDescending { it.first.rating }
     }
 
     private fun posMatches(pos: String): Boolean = when (selectedPos) {
@@ -110,9 +121,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun leagueChips(): List<String> {
-        val set = linkedSetOf("All")
-        game.masterLeague?.allLeagues?.keys?.forEach { set.add(it) }
-        return set.toList()
+    val set = linkedSetOf("All")
+    game.masterLeague?.allLeagues?.keys?.forEach { set.add(it) }
+    set.add("National")
+    return set.toList()
     }
 
     private fun posChips(): List<String> = listOf("All", "GK", "DEF", "MID", "ATT")
@@ -363,12 +375,15 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun handleBack() {
-        when (mode) {
-            1 -> { mode = negotiationReturnMode; activeOffer = null; scroll.reset() }
-            5 -> { mode = 3; renewPlayer = null; scroll.reset() }
-            6 -> { mode = 0; scroll.reset() }
-            else -> game.setScreen(MasterLeagueScreen(game))
+    when (mode) {
+        1 -> { mode = negotiationReturnMode; activeOffer = null; scroll.reset() }
+        5 -> { mode = 3; renewPlayer = null; scroll.reset() }
+        6 -> { mode = 0; scroll.reset() }
+        else -> {
+            game.masterLeague?.saveToFile()
+            game.setScreen(MasterLeagueScreen(game))
         }
+    }
     }
 
     override fun render(delta: Float) {
