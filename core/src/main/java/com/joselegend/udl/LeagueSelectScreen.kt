@@ -11,6 +11,8 @@ import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.sqrt
 
 class LeagueSelectScreen(private val game: UdlGame) : Screen {
     private val viewport = ExtendViewport(1280f, 720f, game.camera)
@@ -30,15 +32,28 @@ class LeagueSelectScreen(private val game: UdlGame) : Screen {
     private var pressedKey: String? = null
     private var touchMoved = false
 
+    private val headerH = 70f
+    private val margin = 30f
+    private val cardH = 96f
+    private val cardGap = 12f
+    private val cardStep = cardH + cardGap
+
     private fun ratingTier(r: Int): Color = when {
         r >= 85 -> Color(1f, 0.84f, 0.25f, 1f)
         r >= 75 -> Color(0.78f, 0.85f, 0.9f, 1f)
         else -> Color(0.82f, 0.58f, 0.36f, 1f)
     }
 
+    private fun contrastText(bg: Color): Color {
+        val lum = 0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b
+        return if (lum > 0.55f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE
+    }
+
     override fun show() {
         scroll.reset()
         pressedKey = null
+        downAction = null
+
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
@@ -55,7 +70,6 @@ class LeagueSelectScreen(private val game: UdlGame) : Screen {
                     return true
                 }
 
-                val headerH = 70f
                 if (tmp.y > viewport.worldHeight - headerH) {
                     return true
                 }
@@ -110,19 +124,18 @@ class LeagueSelectScreen(private val game: UdlGame) : Screen {
 
     private fun refreshScroll() {
         val h = viewport.worldHeight
-        val headerH = 70f
+        val visibleH = (h - headerH - 40f).coerceAtLeast(1f)
         if (step == 0) {
-            val contentH = Db.clubLeagues.size * 90f + 100f
-            scroll.maxOffset = maxOf(0f, contentH - (h - headerH - 40f))
+            val contentH = Db.clubLeagues.size * cardStep
+            scroll.maxOffset = maxOf(0f, contentH - visibleH)
         } else {
             val lg = selectedLeague ?: return
             val teams = Db.leagueTeams(lg, Int.MAX_VALUE)
             val rows = (teams.size + 1) / 2
-            val tileH = 90f
-            val gap = 16f
-            val contentH = rows * (tileH + gap) + 40f
-            scroll.maxOffset = maxOf(0f, contentH - (h - headerH - 40f))
+            val contentH = rows * cardStep
+            scroll.maxOffset = maxOf(0f, contentH - visibleH)
         }
+        scroll.offset = scroll.offset.coerceIn(0f, scroll.maxOffset)
     }
 
     private fun startLeague(team: Team) {
@@ -147,11 +160,11 @@ class LeagueSelectScreen(private val game: UdlGame) : Screen {
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
-        val headerH = 70f
-        val margin = 40f
         val scrollOffset = scroll.offset
         val badgeW = 58f
         val badgeH = 38f
+        val crestR = 22f
+        val crestPad = 46f
 
         leagueRects.clear()
         teamRects.clear()
@@ -160,57 +173,76 @@ class LeagueSelectScreen(private val game: UdlGame) : Screen {
         val backYOff = if (backPressed) -2f else 0f
         backRect.set(16f, h - headerH + 8f, 56f, 54f)
 
-        // ============ CONTENT SHAPES ============
+        // ============ SHAPES (single pass) ============
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        game.shapes.color = Palette.BG_DARK
-        game.shapes.rect(0f, 0f, w, h)
+        // Gradient background
+        roundedGradient(
+            game.shapes, 0f, 0f, w, h, 0f,
+            Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18
+        )
 
         if (step == 0) {
-            var y = h - headerH - 30f - 80f + scrollOffset
+            var y = h - headerH - 20f - cardH + scrollOffset
             Db.clubLeagues.forEach { lg ->
-                val rect = Rectangle(margin, y, w - margin * 2f, 80f)
+                val rect = Rectangle(margin, y, w - margin * 2f, cardH)
                 leagueRects.add(rect to lg)
 
                 val isPressed = pressedKey == "lg:$lg"
                 val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f)
                          else Palette.SURFACE
 
-                Ui.shadow(game.shapes, rect.x, rect.y, rect.width, rect.height, 12f,
+                Ui.shadow(game.shapes, rect.x, rect.y, rect.width, rect.height, 14f,
                     if (isPressed) 0.14f else 0.32f)
                 Ui.roundedRectBordered(game.shapes, rect.x, rect.y, rect.width, rect.height,
-                    12f, bg, Palette.BORDER, 2f)
-                Ui.roundedRectFilled(game.shapes, rect.x + 6f, rect.y + 10f,
-                    8f, rect.height - 20f, 4f, Palette.ACCENT_GREEN)
+                    14f, bg, Palette.BORDER, 2f)
+                Ui.roundedRectFilled(game.shapes, rect.x + 6f, rect.y + 12f,
+                    8f, rect.height - 24f, 4f, Palette.ACCENT_GOLD)
 
-                y -= 90f
+                // League badge circle
+                val badgeCx = rect.x + 62f
+                val badgeCy = rect.y + rect.height / 2f
+                game.shapes.color = Color(1f, 1f, 1f, 0.16f)
+                game.shapes.circle(badgeCx, badgeCy, 28f, 26)
+                game.shapes.color = Color(0.24f, 0.60f, 0.98f, 1f)
+                game.shapes.circle(badgeCx, badgeCy, 25f, 26)
+
+                y -= cardStep
             }
         } else {
             val teams = Db.leagueTeams(selectedLeague ?: "", Int.MAX_VALUE)
             val cols = 2
-            val gap = 16f
+            val gap = cardGap
             val tileW = (w - margin * 2f - gap) / cols
-            val tileH = 90f
-            var y = h - headerH - 30f - tileH + scrollOffset
+            var rowY = h - headerH - 20f - cardH + scrollOffset
             teams.forEachIndexed { i, team ->
                 val col = i % cols
-                if (col == 0 && i > 0) y -= tileH + gap
+                if (col == 0 && i > 0) rowY -= cardStep
                 val x = margin + col * (tileW + gap)
-                val rect = Rectangle(x, y, tileW, tileH)
+                val rect = Rectangle(x, rowY, tileW, cardH)
                 teamRects.add(rect to team)
 
                 val isPressed = pressedKey == "team:${team.name}"
                 val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f)
                          else Palette.SURFACE
 
-                Ui.shadow(game.shapes, x, y, tileW, tileH, 12f,
+                Ui.shadow(game.shapes, x, rowY, tileW, cardH, 14f,
                     if (isPressed) 0.14f else 0.30f)
-                Ui.roundedRectBordered(game.shapes, x, y, tileW, tileH, 12f, bg, Palette.BORDER, 2f)
-                Ui.roundedRectFilled(game.shapes, x + 6f, y + 10f, 8f, tileH - 20f, 4f, team.primary)
+                Ui.roundedRectBordered(game.shapes, x, rowY, tileW, cardH, 14f, bg, Palette.BORDER, 2f)
+                Ui.roundedRectFilled(game.shapes, x + 6f, rowY + 12f, 8f, cardH - 24f, 4f, team.primary)
 
+                // Crest circle with short code
+                val crestCx = x + 6f + 8f + 12f + crestR
+                val crestCy = rowY + cardH / 2f
+                game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                game.shapes.circle(crestCx, crestCy, crestR + 3f, 26)
+                game.shapes.color = team.primary
+                game.shapes.circle(crestCx, crestCy, crestR, 26)
+
+                // Rating badge
                 val bx = x + tileW - 14f - badgeW
-                val by = y + (tileH - badgeH) / 2f
+                val by = rowY + (cardH - badgeH) / 2f
                 Ui.roundedRectFilled(game.shapes, bx, by, badgeW, badgeH, 10f, ratingTier(team.overall))
             }
         }
@@ -235,36 +267,7 @@ class LeagueSelectScreen(private val game: UdlGame) : Screen {
                 Color(0.4f, 0.7f, 0.95f, 0.85f))
         }
 
-        game.shapes.end()
-
-        // ============ CONTENT TEXT ============
-        game.batch.projectionMatrix = proj
-        game.batch.begin()
-
-        if (step == 0) {
-            leagueRects.forEach { (rect, lg) ->
-                drawLeft(lg, rect.x + 26f, rect.y + rect.height / 2f, 1.4f, Palette.TEXT_PRIMARY)
-                drawRight(">>", rect.x + rect.width - 20f, rect.y + rect.height / 2f, 1.6f,
-                    Color(1f, 1f, 1f, 0.5f))
-            }
-        } else {
-            teamRects.forEach { (rect, team) ->
-                val bx = rect.x + rect.width - 14f - badgeW
-                drawLeft(fitText(team.name, rect.width - 130f, 1.05f),
-                    rect.x + 26f, rect.y + rect.height - 28f, 1.05f, Palette.TEXT_PRIMARY)
-                drawLeft("ATK ${team.attack}  MID ${team.midfield}  DEF ${team.defense}",
-                    rect.x + 26f, rect.y + 26f, 0.72f, Palette.TEXT_MUTED)
-                drawCentered("${team.overall}", bx + badgeW / 2f, rect.y + rect.height / 2f,
-                    1.05f, Color(0.08f, 0.1f, 0.14f, 1f))
-            }
-        }
-
-        game.batch.end()
-
-        // ============ HEADER SHAPES ============
-        game.shapes.projectionMatrix = proj
-        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-
+        // Header bar (drawn last so it overlays any content that scrolled into the header zone)
         game.shapes.color = Color(0.03f, 0.05f, 0.09f, 0.96f)
         game.shapes.rect(0f, h - headerH, w, headerH)
         game.shapes.color = Palette.ACCENT_GOLD
@@ -277,17 +280,57 @@ class LeagueSelectScreen(private val game: UdlGame) : Screen {
 
         game.shapes.end()
 
-        // ============ HEADER TEXT ============
+        // ============ TEXT (single pass) ============
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
-        val title = if (step == 0) "SELECT LEAGUE" else "SELECT TEAM"
+        if (step == 0) {
+            leagueRects.forEach { (rect, lg) ->
+                val teamCount = Db.teamsInLeague(lg).size
+                // Badge initials
+                drawCentered(leagueInitials(lg), rect.x + 62f, rect.y + rect.height / 2f,
+                    1.0f, Color.WHITE)
+                // League name + sub
+                drawLeft(fitText(lg, rect.width - 220f, 1.35f),
+                    rect.x + 106f, rect.y + rect.height - 34f, 1.35f, Palette.TEXT_PRIMARY)
+                drawLeft("$teamCount clubs  ·  $teamCount-team league",
+                    rect.x + 106f, rect.y + 30f, 0.78f, Palette.TEXT_MUTED)
+                drawRight(">>", rect.x + rect.width - 20f, rect.y + rect.height / 2f, 1.6f,
+                    Color(1f, 1f, 1f, 0.5f))
+            }
+        } else {
+            teamRects.forEach { (rect, team) ->
+                val tileW = rect.width
+                val cx = rect.x + 6f + 8f + 12f + crestR
+                val cy = rect.y + rect.height / 2f
+                val bx = rect.x + tileW - 14f - badgeW
+
+                // Crest short code
+                drawCentered(team.short, cx, cy, 0.62f, contrastText(team.primary))
+
+                // Team name + stats sub
+                val nameStart = cx + crestR + 14f
+                val nameMaxW = (bx - nameStart - 12f).coerceAtLeast(80f)
+                drawLeft(fitText(team.name, nameMaxW, 1.05f),
+                    nameStart, rect.y + rect.height - 32f, 1.05f, Palette.TEXT_PRIMARY)
+                drawLeft("ATK ${team.attack}   MID ${team.midfield}   DEF ${team.defense}",
+                    nameStart, rect.y + 28f, 0.72f, Palette.TEXT_MUTED)
+
+                // Rating
+                drawCentered("${team.overall}", bx + badgeW / 2f, cy,
+                    1.05f, Color(0.08f, 0.10f, 0.14f, 1f))
+            }
+        }
+
+        // Header text
+        val title = if (step == 0) "PLAY LEAGUE" else "SELECT CLUB"
         drawCentered(title, w / 2f, h - headerH / 2f, 1.7f, Palette.TEXT_PRIMARY)
         drawCentered("<", backRect.x + backRect.width / 2f,
             backRect.y + backYOff + backRect.height / 2f, 1.4f, Palette.TEXT_PRIMARY)
 
         if (step == 1 && selectedLeague != null) {
-            drawRight(selectedLeague!!, w - 40f, h - headerH / 2f, 1.0f, Palette.ACCENT_GOLD)
+            drawRight(fitText(selectedLeague!!, 320f, 1.0f),
+                w - 40f, h - headerH / 2f, 1.0f, Palette.ACCENT_GOLD)
         }
 
         game.font.data.setScale(1f)
@@ -297,7 +340,48 @@ class LeagueSelectScreen(private val game: UdlGame) : Screen {
         Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
+    private fun leagueInitials(lg: String): String = when (lg) {
+        "Premier League" -> "PL"
+        "La Liga" -> "LL"
+        "Bundesliga" -> "BL"
+        "Serie A" -> "SA"
+        "Ligue 1" -> "L1"
+        else -> lg.take(2).uppercase()
+    }
+
     // -------- helpers --------
+
+    private fun roundedGradient(
+        shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float,
+        radius: Float, topColor: Color, bottomColor: Color, steps: Int
+    ) {
+        val r = radius.coerceAtMost(min(w, h) / 2f)
+        val sh = h / steps
+        for (i in 0 until steps) {
+            val ys = y + i * sh
+            val sc = ys + sh / 2f
+            val t = ((sc - y) / h).coerceIn(0f, 1f)
+            val cr = bottomColor.r + (topColor.r - bottomColor.r) * t
+            val cg = bottomColor.g + (topColor.g - bottomColor.g) * t
+            val cb = bottomColor.b + (topColor.b - bottomColor.b) * t
+            val ca = bottomColor.a + (topColor.a - bottomColor.a) * t
+            var inset = 0f
+            if (r > 0f) {
+                val distBottom = sc - y
+                val distTop = (y + h) - sc
+                if (distBottom < r) {
+                    val d = r - distBottom
+                    inset = maxOf(inset, r - sqrt(maxOf(0f, r * r - d * d)))
+                }
+                if (distTop < r) {
+                    val d = r - distTop
+                    inset = maxOf(inset, r - sqrt(maxOf(0f, r * r - d * d)))
+                }
+            }
+            shapes.setColor(cr, cg, cb, ca)
+            shapes.rect(x + inset, ys - 0.5f, w - inset * 2f, sh + 1f)
+        }
+    }
 
     private fun fitText(str: String, maxW: Float, scale: Float): String {
         game.font.data.setScale(scale)
