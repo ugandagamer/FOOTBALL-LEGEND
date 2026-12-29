@@ -85,31 +85,31 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun allPlayers(): List<Pair<Player, Team>> {
-    val ml = game.masterLeague ?: return emptyList()
-    val myName = ml.playerTeam.name
-    val out = mutableListOf<Pair<Player, Team>>()
+        val ml = game.masterLeague ?: return emptyList()
+        val myName = ml.playerTeam.name
+        val out = mutableListOf<Pair<Player, Team>>()
 
-    if (selectedLeague == "National") {
-        for (t in Db.teamsInLeague("National")) {
-            if (t.name == myName) continue
-            for (p in t.players) {
-                if (selectedPos != "All" && !posMatches(p.position)) continue
-                out.add(p to t)
-            }
-        }
-    } else {
-        for ((_, ls) in ml.allLeagues) {
-            for (t in ls.teams) {
+        if (selectedLeague == "National") {
+            for (t in Db.teamsInLeague("National")) {
                 if (t.name == myName) continue
-                if (selectedLeague != "All" && t.league != selectedLeague) continue
                 for (p in t.players) {
                     if (selectedPos != "All" && !posMatches(p.position)) continue
                     out.add(p to t)
                 }
             }
+        } else {
+            for ((_, ls) in ml.allLeagues) {
+                for (t in ls.teams) {
+                    if (t.name == myName) continue
+                    if (selectedLeague != "All" && t.league != selectedLeague) continue
+                    for (p in t.players) {
+                        if (selectedPos != "All" && !posMatches(p.position)) continue
+                        out.add(p to t)
+                    }
+                }
+            }
         }
-    }
-    return out.sortedByDescending { it.first.rating }
+        return out.sortedByDescending { it.first.rating }
     }
 
     private fun posMatches(pos: String): Boolean = when (selectedPos) {
@@ -121,10 +121,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun leagueChips(): List<String> {
-    val set = linkedSetOf("All")
-    game.masterLeague?.allLeagues?.keys?.forEach { set.add(it) }
-    set.add("National")
-    return set.toList()
+        val set = linkedSetOf("All")
+        game.masterLeague?.allLeagues?.keys?.forEach { set.add(it) }
+        set.add("National")
+        return set.toList()
     }
 
     private fun posChips(): List<String> = listOf("All", "GK", "DEF", "MID", "ATT")
@@ -196,17 +196,13 @@ class TransferScreen(private val game: UdlGame) : Screen {
                     incomingAcceptRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                         val offer = it.second
                         pressedKey = "inAccept:${offer.id}"
-                        downAction = {
-                            game.masterLeague?.acceptIncomingOffer(offer)
-                        }
+                        downAction = { game.masterLeague?.acceptIncomingOffer(offer) }
                         return true
                     }
                     incomingRejectRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                         val offer = it.second
                         pressedKey = "inReject:${offer.id}"
-                        downAction = {
-                            game.masterLeague?.rejectIncomingOffer(offer)
-                        }
+                        downAction = { game.masterLeague?.rejectIncomingOffer(offer) }
                         return true
                     }
                 } else if (mode == 3) {
@@ -292,7 +288,11 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 "yearsMinus" -> draftYears = (draftYears - 1).coerceAtLeast(1)
                 "yearsPlus" -> draftYears = (draftYears + 1).coerceAtMost(6)
                 "submitContract" -> ml.placeContractOffer(offer, draftWage, draftYears)
-                "finalize" -> ml.finalizeTransfer(offer)
+                "finalize" -> {
+                    // Route LOAN offers to loan logic, everything else to permanent
+                    if (offer.type == TransferType.LOAN) ml.finalizeLoan(offer)
+                    else ml.finalizeTransfer(offer)
+                }
                 "cancel" -> {
                     if (offer.status != NegotiationStatus.COMPLETED) ml.cancelOffer(offer)
                     mode = negotiationReturnMode
@@ -375,15 +375,15 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun handleBack() {
-    when (mode) {
-        1 -> { mode = negotiationReturnMode; activeOffer = null; scroll.reset() }
-        5 -> { mode = 3; renewPlayer = null; scroll.reset() }
-        6 -> { mode = 0; scroll.reset() }
-        else -> {
-            game.masterLeague?.saveToFile()
-            game.setScreen(MasterLeagueScreen(game))
+        when (mode) {
+            1 -> { mode = negotiationReturnMode; activeOffer = null; scroll.reset() }
+            5 -> { mode = 3; renewPlayer = null; scroll.reset() }
+            6 -> { mode = 0; scroll.reset() }
+            else -> {
+                game.masterLeague?.saveToFile()
+                game.setScreen(MasterLeagueScreen(game))
+            }
         }
-    }
     }
 
     override fun render(delta: Float) {
@@ -600,7 +600,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
             val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
             Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f, bg, Palette.BORDER, 1.5f)
             Ui.roundedRectFilled(game.shapes, margin + 4f, y + 6f, 6f, 52f, 3f, posColor(p.position))
-            // Rating pill drawn here (inside shapes pass) — fixes the crash
             drawRatingPill(w - margin - 24f - 52f, y + 18f, p.rating)
         }
     }
@@ -634,7 +633,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    // ============ OFFERS LIST (Option A) ============
+    // ============ OFFERS LIST ============
 
     private fun drawOffersShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         val offers = ml.activeOffers()
