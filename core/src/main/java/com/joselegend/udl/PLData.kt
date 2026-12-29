@@ -192,7 +192,9 @@ object PLData {
         }
 
         for (tv in entries) {
-            val name = tv.getString("team", forcedCountry ?: "").ifBlank { continue }
+            val name = tv.getString("team", forcedCountry ?: "")
+            if (name.isBlank()) continue
+
             val players = mutableListOf<Player>()
             val usedNumbers = mutableSetOf<Int>()
             var autoNum = 90
