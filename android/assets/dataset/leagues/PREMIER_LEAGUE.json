@@ -66,12 +66,7 @@
         {"name": "Emiliano Buendia", "position": "CAM", "rating": 78, "shirt_number": 10},
         {"name": "Alejandro Garnacho", "position": "LW", "rating": 80, "shirt_number": 17},
         {"name": "Ibrahim Mbaye", "position": "RW", "rating": 73, "shirt_number": 19},
-        {"name": "Nicolas Jackson", "position": "ST", "rating": 80, "shirt_number": 11},
-        {"name": "Tammy Abraham", "position": "ST", "rating": 78, "shirt_number": 18},
-        {"name": "Brian Madjo", "position": "ST", "rating": 70, "shirt_number": 39},
-        {"name": "Modou Keba Cisse", "position": "ST", "rating": 70, "shirt_number": 48},
-        {"name": "Bradley Burrowes", "position": "ST", "rating": 68, "shirt_number": 49},
-        {"name": "Luka Lynch", "position": "CAM", "rating": 66, "shirt_number": 74}
+        {"name": "Nicolas Jackson", "position": "ST", "rating": 80, "shirt_number": 11}
       ]
     },
     {
@@ -104,10 +99,7 @@
         {"name": "Ben Gannon-Doak", "position": "RW", "rating": 75, "shirt_number": 11},
         {"name": "Rayan", "position": "RW", "rating": 78, "shirt_number": 37},
         {"name": "Amine Adli", "position": "LW", "rating": 77, "shirt_number": 21},
-        {"name": "Evanilson", "position": "ST", "rating": 78, "shirt_number": 9},
-        {"name": "Junior Kroupi", "position": "ST", "rating": 76, "shirt_number": 22},
-        {"name": "Daniel Jebbison", "position": "ST", "rating": 72, "shirt_number": 29},
-        {"name": "Alvaro Rodriguez", "position": "ST", "rating": 74, "shirt_number": 30}
+        {"name": "Evanilson", "position": "ST", "rating": 78, "shirt_number": 9}
       ]
     },
     {
@@ -139,11 +131,7 @@
         {"name": "Mikkel Damsgaard", "position": "CAM", "rating": 78, "shirt_number": 24},
         {"name": "Fabio Carvalho", "position": "CAM", "rating": 76, "shirt_number": 14},
         {"name": "Kevin Schade", "position": "LW", "rating": 77, "shirt_number": 7},
-        {"name": "Dango Ouattara", "position": "LW", "rating": 77, "shirt_number": 11},
-        {"name": "Jaidon Anthony", "position": "LW", "rating": 75, "shirt_number": 19},
-        {"name": "Gustavo Nunes", "position": "RW", "rating": 74, "shirt_number": 39},
-        {"name": "Igor Thiago", "position": "ST", "rating": 78, "shirt_number": 9},
-        {"name": "Callum Wilson", "position": "ST", "rating": 76, "shirt_number": 13}
+        {"name": "Dango Ouattara", "position": "LW", "rating": 77, "shirt_number": 11}
       ]
     },
     {
@@ -175,19 +163,12 @@
         {"name": "Malick Yalcouye", "position": "CM", "rating": 74, "shirt_number": 35},
         {"name": "Georginio Rutter", "position": "CAM", "rating": 79, "shirt_number": 10},
         {"name": "Kaoru Mitoma", "position": "LW", "rating": 82, "shirt_number": 7},
-        {"name": "Yankuba Minteh", "position": "RW", "rating": 78, "shirt_number": 11},
-        {"name": "Ibrahim Osman", "position": "RW", "rating": 74, "shirt_number": 15},
-        {"name": "Amario Cozier-Duberry", "position": "RW", "rating": 73, "shirt_number": 22},
-        {"name": "Femi Azeez", "position": "RW", "rating": 73, "shirt_number": 39},
-        {"name": "Stefanos Tzimas", "position": "ST", "rating": 75, "shirt_number": 9},
-        {"name": "Promise David", "position": "ST", "rating": 77, "shirt_number": 12},
-        {"name": "Charalampos Kostoulas", "position": "ST", "rating": 76, "shirt_number": 19},
-        {"name": "Evan Ferguson", "position": "ST", "rating": 76, "shirt_number": 28}
+        {"name": "Yankuba Minteh", "position": "RW", "rating": 78, "shirt_number": 11}
       ]
     },
     {
       "team": "Chelsea",
-      "manager": "Enzo Maresca",
+      "manager": "Xiavi Alonso",
       "stadium": "Stamford Bridge",
       "players": [
         {"name": "Emiliano Martinez", "position": "GK", "rating": 83, "shirt_number": 1},
@@ -214,11 +195,7 @@
         {"name": "Morgan Rogers", "position": "CAM", "rating": 83, "shirt_number": 17},
         {"name": "Pedro Neto", "position": "RW", "rating": 81, "shirt_number": 7},
         {"name": "Geovany Quenda", "position": "RW", "rating": 79, "shirt_number": 23},
-        {"name": "Estevao", "position": "RW", "rating": 82, "shirt_number": 41},
-        {"name": "Jamie Gittens", "position": "LW", "rating": 79, "shirt_number": 11},
-        {"name": "Joao Pedro", "position": "ST", "rating": 81, "shirt_number": 9},
-        {"name": "Danny Welbeck", "position": "ST", "rating": 77, "shirt_number": 18},
-        {"name": "Emmanuel Emegha", "position": "ST", "rating": 77, "shirt_number": 22}
+        {"name": "Estevao", "position": "RW", "rating": 82, "shirt_number": 41}
       ]
     },
     {
@@ -250,11 +227,7 @@
         {"name": "Loum Tchaouna", "position": "RW", "rating": 74, "shirt_number": 18},
         {"name": "Ephron Mason-Clark", "position": "LW", "rating": 74, "shirt_number": 10},
         {"name": "Yann Gboho", "position": "LW", "rating": 75, "shirt_number": 34},
-        {"name": "Ellis Simms", "position": "ST", "rating": 74, "shirt_number": 9},
-        {"name": "Haji Wright", "position": "ST", "rating": 74, "shirt_number": 11},
-        {"name": "Taiwo Awoniyi", "position": "ST", "rating": 75, "shirt_number": 14},
-        {"name": "Brandon Thomas-Asante", "position": "ST", "rating": 73, "shirt_number": 23},
-        {"name": "Sidiki Cherif", "position": "ST", "rating": 70, "shirt_number": 49}
+        {"name": "Ellis Simms", "position": "ST", "rating": 74, "shirt_number": 9}
       ]
     },
     {
@@ -286,11 +259,7 @@
         {"name": "Yeremy Pino", "position": "RW", "rating": 78, "shirt_number": 10},
         {"name": "Dario Osorio", "position": "RW", "rating": 74, "shirt_number": 24},
         {"name": "Zavier Gozo", "position": "RW", "rating": 70, "shirt_number": 12},
-        {"name": "Dwight McNeil", "position": "LW", "rating": 77, "shirt_number": 11},
-        {"name": "Eddie Nketiah", "position": "ST", "rating": 77, "shirt_number": 9},
-        {"name": "Jean-Philippe Mateta", "position": "ST", "rating": 81, "shirt_number": 14},
-        {"name": "Jorgen Strand Larsen", "position": "ST", "rating": 78, "shirt_number": 22},
-        {"name": "Evann Guessand", "position": "ST", "rating": 77, "shirt_number": 29}
+        {"name": "Dwight McNeil", "position": "LW", "rating": 77, "shirt_number": 11}
       ]
     },
     {
@@ -319,7 +288,10 @@
         {"name": "Jack Grealish", "position": "LW", "rating": 80, "shirt_number": 10},
         {"name": "Tyrique George", "position": "LW", "rating": 74, "shirt_number": 19},
         {"name": "Brennan Johnson", "position": "RW", "rating": 78, "shirt_number": 22},
-        {"name": "Thierno Barry", "position": "ST", "rating": 76, "shirt_number": 11}
+        {"name": "Thierno Barry", "position": "ST", "rating": 76, "shirt_number": 11},
+        {"name": "Iliman Ndiaye", "position": "LW", "rating": 78, "shirt_number": 10},
+        {"name": "Dominic Calvert-Lewin", "position": "ST", "rating": 77, "shirt_number": 9},
+        {"name": "Jarrad Branthwaite", "position": "CB", "rating": 82, "shirt_number": 4}
       ]
     },
     {
@@ -351,10 +323,7 @@
         {"name": "Emile Smith Rowe", "position": "CAM", "rating": 77, "shirt_number": 32},
         {"name": "Oscar Bobb", "position": "RW", "rating": 77, "shirt_number": 14},
         {"name": "Kevin", "position": "LW", "rating": 77, "shirt_number": 11},
-        {"name": "Gonzalo Garcia", "position": "ST", "rating": 75, "shirt_number": 7},
-        {"name": "Rodrigo Muniz", "position": "ST", "rating": 77, "shirt_number": 9},
-        {"name": "Jonah Kusi-Asare", "position": "ST", "rating": 73, "shirt_number": 18},
-        {"name": "Michael Allen", "position": "ST", "rating": 65, "shirt_number": 39}
+        {"name": "Gonzalo Garcia", "position": "ST", "rating": 75, "shirt_number": 7}
       ]
     },
     {
@@ -386,10 +355,7 @@
         {"name": "Abdulkadir Omur", "position": "CAM", "rating": 76, "shirt_number": 33},
         {"name": "Sorba Thomas", "position": "RW", "rating": 74, "shirt_number": 7},
         {"name": "Mohamed Belloumi", "position": "RW", "rating": 74, "shirt_number": 10},
-        {"name": "Joe Gelhardt", "position": "ST", "rating": 74, "shirt_number": 11},
-        {"name": "Oliver McBurnie", "position": "ST", "rating": 75, "shirt_number": 9},
-        {"name": "Ilyas Ansah", "position": "ST", "rating": 72, "shirt_number": 28},
-        {"name": "Mohamed-Ali Cho", "position": "ST", "rating": 75, "shirt_number": 50}
+        {"name": "Joe Gelhardt", "position": "ST", "rating": 74, "shirt_number": 11}
       ]
     },
     {
@@ -421,10 +387,7 @@
         {"name": "Jack Clarke", "position": "LW", "rating": 74, "shirt_number": 47},
         {"name": "Abdul Fatawu", "position": "RW", "rating": 77, "shirt_number": 7},
         {"name": "Kasey McAteer", "position": "RW", "rating": 73, "shirt_number": 20},
-        {"name": "Abdoul Ouattara", "position": "RW", "rating": 71, "shirt_number": 42},
-        {"name": "Zian Flemming", "position": "ST", "rating": 74, "shirt_number": 9},
-        {"name": "Emersonn", "position": "ST", "rating": 74, "shirt_number": 19},
-        {"name": "Chuba Akpom", "position": "ST", "rating": 74, "shirt_number": 29}
+        {"name": "Zian Flemming", "position": "ST", "rating": 74, "shirt_number": 9}
       ]
     },
     {
@@ -456,9 +419,7 @@
         {"name": "Harry Wilson", "position": "RW", "rating": 77, "shirt_number": 10},
         {"name": "Noah Okafor", "position": "LW", "rating": 76, "shirt_number": 19},
         {"name": "Jean-Matteo Bahoya", "position": "LW", "rating": 77, "shirt_number": 23},
-        {"name": "Dominic Calvert-Lewin", "position": "ST", "rating": 77, "shirt_number": 9},
-        {"name": "Lukas Nmecha", "position": "ST", "rating": 75, "shirt_number": 14},
-        {"name": "Jayden Lienou", "position": "ST", "rating": 68, "shirt_number": 65}
+        {"name": "Dominic Calvert-Lewin", "position": "ST", "rating": 77, "shirt_number": 9}
       ]
     },
     {
@@ -479,25 +440,18 @@
         {"name": "Conor Bradley", "position": "RB", "rating": 78, "shirt_number": 12},
         {"name": "Jeremie Frimpong", "position": "RB", "rating": 80, "shirt_number": 30},
         {"name": "Victor Munoz", "position": "RB", "rating": 76, "shirt_number": 23},
-        {"name": "Isaac Mabaya", "position": "RB", "rating": 68, "shirt_number": 52},
         {"name": "Milos Kerkez", "position": "LB", "rating": 82, "shirt_number": 6},
         {"name": "Kostas Tsimikas", "position": "LB", "rating": 77, "shirt_number": 21},
-        {"name": "Luke Chambers", "position": "LB", "rating": 70, "shirt_number": 44},
         {"name": "Ryan Gravenberch", "position": "CDM", "rating": 85, "shirt_number": 38},
         {"name": "Wataru Endo", "position": "CDM", "rating": 76, "shirt_number": 3},
         {"name": "Alexis Mac Allister", "position": "CM", "rating": 86, "shirt_number": 10},
         {"name": "Dominik Szoboszlai", "position": "CM", "rating": 83, "shirt_number": 8},
-        {"name": "James McConnell", "position": "CM", "rating": 72, "shirt_number": 53},
-        {"name": "Trey Nyoni", "position": "CM", "rating": 73, "shirt_number": 42},
         {"name": "Florian Wirtz", "position": "CAM", "rating": 89, "shirt_number": 7},
         {"name": "Federico Chiesa", "position": "RW", "rating": 78, "shirt_number": 14},
         {"name": "Cody Gakpo", "position": "LW", "rating": 83, "shirt_number": 18},
         {"name": "Bradley Barcola", "position": "LW", "rating": 85, "shirt_number": 29},
-        {"name": "Rio Ngumoha", "position": "LW", "rating": 75, "shirt_number": 73},
         {"name": "Alexander Isak", "position": "ST", "rating": 88, "shirt_number": 9},
-        {"name": "Hugo Ekitike", "position": "ST", "rating": 84, "shirt_number": 22},
-        {"name": "Lewis Koumas", "position": "ST", "rating": 69, "shirt_number": 67},
-        {"name": "Jayden Danns", "position": "ST", "rating": 73, "shirt_number": 76}
+        {"name": "Hugo Ekitike", "position": "ST", "rating": 84, "shirt_number": 22}
       ]
     },
     {
@@ -529,13 +483,12 @@
         {"name": "Jeremy Doku", "position": "LW", "rating": 86, "shirt_number": 11},
         {"name": "Iliman Ndiaye", "position": "LW", "rating": 83, "shirt_number": 7},
         {"name": "Antoine Semenyo", "position": "RW", "rating": 83, "shirt_number": 42},
-        {"name": "Ryan McAidoo", "position": "RW", "rating": 68, "shirt_number": 56},
         {"name": "Erling Haaland", "position": "ST", "rating": 94, "shirt_number": 9}
       ]
     },
     {
       "team": "Manchester United",
-      "manager": "Ruben Amorim",
+      "manager": "Rúben Amorim",
       "stadium": "Old Trafford",
       "players": [
         {"name": "Senne Lammens", "position": "GK", "rating": 78, "shirt_number": 1},
@@ -562,12 +515,7 @@
         {"name": "Bruno Fernandes", "position": "CAM", "rating": 87, "shirt_number": 8},
         {"name": "Mason Mount", "position": "CAM", "rating": 77, "shirt_number": 7},
         {"name": "Amad Diallo", "position": "RW", "rating": 78, "shirt_number": 16},
-        {"name": "Bryan Mbeumo", "position": "RW", "rating": 83, "shirt_number": 19},
-        {"name": "Marcus Rashford", "position": "LW", "rating": 80, "shirt_number": 9},
-        {"name": "Shea Lacey", "position": "LW", "rating": 72, "shirt_number": 31},
-        {"name": "Matheus Cunha", "position": "ST", "rating": 82, "shirt_number": 10},
-        {"name": "Joshua Zirkzee", "position": "ST", "rating": 78, "shirt_number": 11},
-        {"name": "Benjamin Sesko", "position": "ST", "rating": 82, "shirt_number": 30}
+        {"name": "Bryan Mbeumo", "position": "RW", "rating": 83, "shirt_number": 19}
       ]
     },
     {
@@ -599,9 +547,7 @@
         {"name": "Matias Fernandez-Pardo", "position": "LW", "rating": 76, "shirt_number": 20},
         {"name": "Anthony Elanga", "position": "RW", "rating": 80, "shirt_number": 19},
         {"name": "Jacob Murphy", "position": "RW", "rating": 76, "shirt_number": 23},
-        {"name": "Bazoumana Toure", "position": "RW", "rating": 75, "shirt_number": 17},
-        {"name": "Yoane Wissa", "position": "ST", "rating": 80, "shirt_number": 9},
-        {"name": "William Osula", "position": "ST", "rating": 75, "shirt_number": 10}
+        {"name": "Yoane Wissa", "position": "ST", "rating": 80, "shirt_number": 9}
       ]
     },
     {
@@ -633,9 +579,7 @@
         {"name": "Callum Hudson-Odoi", "position": "LW", "rating": 79, "shirt_number": 7},
         {"name": "Dan Ndoye", "position": "RW", "rating": 78, "shirt_number": 14},
         {"name": "Chris Wood", "position": "ST", "rating": 79, "shirt_number": 9},
-        {"name": "Igor Jesus", "position": "ST", "rating": 78, "shirt_number": 11},
-        {"name": "Arnaud Kalimuendo", "position": "ST", "rating": 77, "shirt_number": 15},
-        {"name": "Liam Delap", "position": "ST", "rating": 78, "shirt_number": 19}
+        {"name": "Igor Jesus", "position": "ST", "rating": 78, "shirt_number": 11}
       ]
     },
     {
@@ -667,9 +611,7 @@
         {"name": "Romaine Mundle", "position": "LW", "rating": 75, "shirt_number": 14},
         {"name": "Jocelin Ta Bi", "position": "LW", "rating": 68, "shirt_number": 37},
         {"name": "Malick Fofana", "position": "LW", "rating": 77, "shirt_number": 39},
-        {"name": "Brian Brobbey", "position": "ST", "rating": 78, "shirt_number": 9},
-        {"name": "Wilson Isidor", "position": "ST", "rating": 77, "shirt_number": 18},
-        {"name": "Jules Ahoka", "position": "ST", "rating": 72, "shirt_number": 29}
+        {"name": "Brian Brobbey", "position": "ST", "rating": 78, "shirt_number": 9}
       ]
     },
     {
@@ -700,13 +642,7 @@
         {"name": "Dejan Kulusevski", "position": "CAM", "rating": 82, "shirt_number": 21},
         {"name": "Luca Williams-Barnett", "position": "CAM", "rating": 68, "shirt_number": 68},
         {"name": "Savio", "position": "RW", "rating": 81, "shirt_number": 17},
-        {"name": "Mohammed Kudus", "position": "RW", "rating": 84, "shirt_number": 20},
-        {"name": "Mykhailo Mudryk", "position": "LW", "rating": 78, "shirt_number": 27},
-        {"name": "Wilson Odobert", "position": "LW", "rating": 77, "shirt_number": 28},
-        {"name": "Mikey Moore", "position": "LW", "rating": 74, "shirt_number": 47},
-        {"name": "Dominic Solanke", "position": "ST", "rating": 81, "shirt_number": 19},
-        {"name": "Omar Marmoush", "position": "ST", "rating": 82, "shirt_number": 22},
-        {"name": "Mathys Tel", "position": "ST", "rating": 78, "shirt_number": 11}
+        {"name": "Mohammed Kudus", "position": "RW", "rating": 84, "shirt_number": 20}
       ]
     }
   ]
