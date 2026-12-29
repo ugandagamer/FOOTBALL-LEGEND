@@ -1,0 +1,333 @@
+{
+  "type": "league",
+  "league": "Turkish Super Lig",
+  "country": "Turkey",
+  "teams": [
+    {
+      "team": "Galatasaray",
+      "manager": "Okan Buruk",
+      "stadium": "RAMS Park",
+      "players": [
+        {"name": "Fernando Muslera", "position": "GK", "rating": 82, "shirt_number": 1},
+        {"name": "Günay Güvenç", "position": "GK", "rating": 75, "shirt_number": 19},
+        {"name": "Davinson Sánchez", "position": "CB", "rating": 82, "shirt_number": 6},
+        {"name": "Abdülkerim Bardakcı", "position": "CB", "rating": 79, "shirt_number": 45},
+        {"name": "Kaan Ayhan", "position": "CB", "rating": 77, "shirt_number": 5},
+        {"name": "Ismail Jakobs", "position": "LB", "rating": 78, "shirt_number": 42},
+        {"name": "Roland Sallai", "position": "RW", "rating": 79, "shirt_number": 7},
+        {"name": "Lucas Torreira", "position": "CDM", "rating": 82, "shirt_number": 34},
+        {"name": "Gabriel Sara", "position": "CAM", "rating": 81, "shirt_number": 20},
+        {"name": "Dries Mertens", "position": "CAM", "rating": 80, "shirt_number": 10},
+        {"name": "Yunus Akgün", "position": "RM", "rating": 77, "shirt_number": 8},
+        {"name": "Barış Alper Yılmaz", "position": "LW", "rating": 80, "shirt_number": 53},
+        {"name": "Victor Osimhen", "position": "ST", "rating": 87, "shirt_number": 45},
+        {"name": "Mauro Icardi", "position": "ST", "rating": 84, "shirt_number": 9},
+        {"name": "Sergio Oliveira", "position": "CM", "rating": 76, "shirt_number": 27}
+      ]
+    },
+    {
+      "team": "Fenerbahce",
+      "manager": "Jose Mourinho",
+      "stadium": "Şükrü Saracoğlu Stadium",
+      "players": [
+        {"name": "Dominik Livaković", "position": "GK", "rating": 82, "shirt_number": 1},
+        {"name": "İrfan Can Eğribayat", "position": "GK", "rating": 74, "shirt_number": 77},
+        {"name": "Alexander Djiku", "position": "CB", "rating": 80, "shirt_number": 3},
+        {"name": "Çağlar Söyüncü", "position": "CB", "rating": 78, "shirt_number": 4},
+        {"name": "Bright Osayi-Samuel", "position": "RB", "rating": 78, "shirt_number": 21},
+        {"name": "Levent Mercan", "position": "LB", "rating": 74, "shirt_number": 14},
+        {"name": "Fred", "position": "CDM", "rating": 82, "shirt_number": 35},
+        {"name": "İsmail Yüksek", "position": "CDM", "rating": 77, "shirt_number": 6},
+        {"name": "Sebastian Szymański", "position": "CAM", "rating": 80, "shirt_number": 10},
+        {"name": "Dušan Tadić", "position": "LM", "rating": 80, "shirt_number": 8},
+        {"name": "İrfan Can Kahveci", "position": "RW", "rating": 78, "shirt_number": 7},
+        {"name": "Allan Saint-Maximin", "position": "LW", "rating": 79, "shirt_number": 27},
+        {"name": "Youssef En-Nesyri", "position": "ST", "rating": 82, "shirt_number": 19},
+        {"name": "Edin Džeko", "position": "ST", "rating": 81, "shirt_number": 9},
+        {"name": "Mert Hakan Yandaş", "position": "CM", "rating": 76, "shirt_number": 20}
+      ]
+    },
+    {
+      "team": "Besiktas",
+      "manager": "Ole Gunnar Solskjær",
+      "stadium": "Tüpraş Stadium",
+      "players": [
+        {"name": "Mert Günok", "position": "GK", "rating": 77, "shirt_number": 1},
+        {"name": "Ersin Destanoğlu", "position": "GK", "rating": 73, "shirt_number": 30},
+        {"name": "Gabriel Paulista", "position": "CB", "rating": 76, "shirt_number": 3},
+        {"name": "Tayyip Talha Sanuç", "position": "CB", "rating": 74, "shirt_number": 5},
+        {"name": "Omar Colley", "position": "CB", "rating": 74, "shirt_number": 4},
+        {"name": "Arthur Masuaku", "position": "LB", "rating": 75, "shirt_number": 26},
+        {"name": "Gedson Fernandes", "position": "CM", "rating": 77, "shirt_number": 83},
+        {"name": "Al Musrati", "position": "CDM", "rating": 77, "shirt_number": 6},
+        {"name": "Rafa Silva", "position": "CAM", "rating": 82, "shirt_number": 27},
+        {"name": "Milot Rashica", "position": "RW", "rating": 77, "shirt_number": 10},
+        {"name": "Semih Kılıçsoy", "position": "ST", "rating": 76, "shirt_number": 90},
+        {"name": "Ciro Immobile", "position": "ST", "rating": 80, "shirt_number": 17},
+        {"name": "Ernest Muçi", "position": "LW", "rating": 74, "shirt_number": 23},
+        {"name": "Salih Uçan", "position": "CM", "rating": 74, "shirt_number": 8}
+      ]
+    },
+    {
+      "team": "Trabzonspor",
+      "manager": "Şenol Güneş",
+      "stadium": "Şenol Güneş Sports Complex",
+      "players": [
+        {"name": "Uğurcan Çakır", "position": "GK", "rating": 80, "shirt_number": 1},
+        {"name": "Onurcan Piri", "position": "GK", "rating": 72, "shirt_number": 26},
+        {"name": "Stefan Savić", "position": "CB", "rating": 77, "shirt_number": 4},
+        {"name": "Stefano Denswil", "position": "CB", "rating": 74, "shirt_number": 5},
+        {"name": "Arseniy Batagov", "position": "CB", "rating": 73, "shirt_number": 3},
+        {"name": "Eren Elmalı", "position": "LB", "rating": 74, "shirt_number": 18},
+        {"name": "Enis Bardhi", "position": "CAM", "rating": 76, "shirt_number": 8},
+        {"name": "Anastasios Bakasetas", "position": "CM", "rating": 77, "shirt_number": 7},
+        {"name": "Ozan Tufan", "position": "CM", "rating": 75, "shirt_number": 14},
+        {"name": "Edin Višća", "position": "RW", "rating": 76, "shirt_number": 27},
+        {"name": "Anthony Nwakaeme", "position": "LW", "rating": 76, "shirt_number": 21},
+        {"name": "Paul Onuachu", "position": "ST", "rating": 78, "shirt_number": 9},
+        {"name": "Umut Bozok", "position": "ST", "rating": 74, "shirt_number": 22},
+        {"name": "Muhammed Cham", "position": "CAM", "rating": 74, "shirt_number": 10}
+      ]
+    },
+    {
+      "team": "Basaksehir",
+      "manager": "Çağdaş Atan",
+      "stadium": "Fatih Terim Stadium",
+      "players": [
+        {"name": "Volkan Babacan", "position": "GK", "rating": 74, "shirt_number": 1},
+        {"name": "Muhammed Şengezer", "position": "GK", "rating": 70, "shirt_number": 34},
+        {"name": "Onur Bulut", "position": "CB", "rating": 73, "shirt_number": 3},
+        {"name": "Dušan Crnac", "position": "CB", "rating": 73, "shirt_number": 5},
+        {"name": "Lucas Lima", "position": "LB", "rating": 74, "shirt_number": 6},
+        {"name": "Berke Özer", "position": "RB", "rating": 72, "shirt_number": 2},
+        {"name": "Krzysztof Piątek", "position": "ST", "rating": 76, "shirt_number": 9},
+        {"name": "Deniz Türüç", "position": "RW", "rating": 75, "shirt_number": 7},
+        {"name": "Berkay Özcan", "position": "CM", "rating": 74, "shirt_number": 8},
+        {"name": "Olivier Kemen", "position": "CDM", "rating": 74, "shirt_number": 4},
+        {"name": "Serdar Gürler", "position": "LW", "rating": 74, "shirt_number": 11},
+        {"name": "Kubilay Sönmez", "position": "CB", "rating": 72, "shirt_number": 22},
+        {"name": "Patryk Szysz", "position": "ST", "rating": 73, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "Samsunspor",
+      "manager": "Thomas Reis",
+      "stadium": "Samsun 19 Mayıs Stadium",
+      "players": [
+        {"name": "Okan Kocuk", "position": "GK", "rating": 74, "shirt_number": 1},
+        {"name": "Marius Mouandilmadji", "position": "ST", "rating": 75, "shirt_number": 9},
+        {"name": "Yunus Emre Çift", "position": "CB", "rating": 72, "shirt_number": 5},
+        {"name": "Zeki Yavru", "position": "RB", "rating": 72, "shirt_number": 2},
+        {"name": "Ömer Ali Şahiner", "position": "LB", "rating": 71, "shirt_number": 3},
+        {"name": "Soner Aydoğdu", "position": "CM", "rating": 73, "shirt_number": 8},
+        {"name": "Benasser", "position": "CDM", "rating": 73, "shirt_number": 6},
+        {"name": "Carlo Holse", "position": "RW", "rating": 74, "shirt_number": 7},
+        {"name": "Kingsley Schindler", "position": "RB", "rating": 73, "shirt_number": 22},
+        {"name": "Flavien Tait", "position": "CAM", "rating": 74, "shirt_number": 10},
+        {"name": "Arbnor Muja", "position": "LW", "rating": 74, "shirt_number": 11},
+        {"name": "Landry Dimata", "position": "ST", "rating": 74, "shirt_number": 17},
+        {"name": "Emre Kılınç", "position": "LM", "rating": 73, "shirt_number": 14}
+      ]
+    },
+    {
+      "team": "Goztepe",
+      "manager": "Stanimir Stoilov",
+      "stadium": "Gürsel Aksel Stadium",
+      "players": [
+        {"name": "Mateusz Lis", "position": "GK", "rating": 73, "shirt_number": 1},
+        {"name": "Héliton", "position": "CB", "rating": 71, "shirt_number": 4},
+        {"name": "Bokele", "position": "CB", "rating": 72, "shirt_number": 3},
+        {"name": "Koray Günter", "position": "CB", "rating": 73, "shirt_number": 5},
+        {"name": "Nazım Sangaré", "position": "RB", "rating": 72, "shirt_number": 2},
+        {"name": "Ahmed Ildız", "position": "LB", "rating": 71, "shirt_number": 6},
+        {"name": "Anthony Dennis", "position": "CDM", "rating": 72, "shirt_number": 8},
+        {"name": "Efecan Bekiroğlu", "position": "CM", "rating": 72, "shirt_number": 10},
+        {"name": "Rômulo", "position": "CAM", "rating": 73, "shirt_number": 22},
+        {"name": "Juan", "position": "ST", "rating": 74, "shirt_number": 9},
+        {"name": "David Datro Fofana", "position": "ST", "rating": 74, "shirt_number": 19},
+        {"name": "Emersonn", "position": "LW", "rating": 72, "shirt_number": 11},
+        {"name": "Doğan Erdogan", "position": "ST", "rating": 73, "shirt_number": 17}
+      ]
+    },
+    {
+      "team": "Konyaspor",
+      "manager": "Ali Çamdalı",
+      "stadium": "Konya Metropolitan Municipality Stadium",
+      "players": [
+        {"name": "Deniz Ertaş", "position": "GK", "rating": 71, "shirt_number": 1},
+        {"name": "Adil Demirbağ", "position": "CB", "rating": 71, "shirt_number": 4},
+        {"name": "Uğurcan Yazğılı", "position": "CB", "rating": 72, "shirt_number": 5},
+        {"name": "Guilherme Sityá", "position": "LB", "rating": 72, "shirt_number": 3},
+        {"name": "Nikola Stojiljkovic", "position": "RB", "rating": 71, "shirt_number": 2},
+        {"name": "Boateng", "position": "CM", "rating": 72, "shirt_number": 8},
+        {"name": "Yakup Kağan Kayalı", "position": "CDM", "rating": 70, "shirt_number": 6},
+        {"name": "Marko Jevtović", "position": "CM", "rating": 72, "shirt_number": 22},
+        {"name": "Louka Prip", "position": "RW", "rating": 73, "shirt_number": 11},
+        {"name": "Pedrinho", "position": "CAM", "rating": 74, "shirt_number": 10},
+        {"name": "Alassane Ndao", "position": "LW", "rating": 73, "shirt_number": 7},
+        {"name": "Melih İbrahimoğlu", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Umut Nayir", "position": "ST", "rating": 73, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "Antalyaspor",
+      "manager": "Emre Belözoğlu",
+      "stadium": "Antalya Stadium",
+      "players": [
+        {"name": "Julian Cuesta", "position": "GK", "rating": 71, "shirt_number": 1},
+        {"name": "Bahadır Öztürk", "position": "CB", "rating": 71, "shirt_number": 4},
+        {"name": "Veysel Sarı", "position": "CB", "rating": 73, "shirt_number": 5},
+        {"name": "Güven Yalçın", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Erdoğan Yeşilyurt", "position": "LB", "rating": 71, "shirt_number": 3},
+        {"name": "Sander van de Streek", "position": "CAM", "rating": 73, "shirt_number": 10},
+        {"name": "Andros Townsend", "position": "RW", "rating": 74, "shirt_number": 7},
+        {"name": "Soner Dikmen", "position": "CM", "rating": 72, "shirt_number": 8},
+        {"name": "Ramzi Safouri", "position": "CM", "rating": 71, "shirt_number": 22},
+        {"name": "Mert Yılmaz", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Storm", "position": "ST", "rating": 72, "shirt_number": 17},
+        {"name": "Emrecan Uzunhan", "position": "CB", "rating": 71, "shirt_number": 6},
+        {"name": "Sam Larsson", "position": "LW", "rating": 73, "shirt_number": 11}
+      ]
+    },
+    {
+      "team": "Kasimpasa",
+      "manager": "Sami Uğurlu",
+      "stadium": "Recep Tayyip Erdoğan Stadium",
+      "players": [
+        {"name": "Andreas Gianniotis", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Kamil Ahmet Çörekçi", "position": "RB", "rating": 71, "shirt_number": 2},
+        {"name": "Tobias St. Jago", "position": "CB", "rating": 72, "shirt_number": 4},
+        {"name": "Cláudio Winck", "position": "CB", "rating": 71, "shirt_number": 5},
+        {"name": "Yasin Özcan", "position": "LB", "rating": 71, "shirt_number": 3},
+        {"name": "Cafu", "position": "CM", "rating": 72, "shirt_number": 8},
+        {"name": "Gökhan Gül", "position": "CDM", "rating": 70, "shirt_number": 6},
+        {"name": "Haris Hajradinović", "position": "CAM", "rating": 74, "shirt_number": 10},
+        {"name": "Mamadou Fall", "position": "RW", "rating": 71, "shirt_number": 7},
+        {"name": "Nuno da Costa", "position": "ST", "rating": 73, "shirt_number": 9},
+        {"name": "Kubilay Kanatsızkuş", "position": "ST", "rating": 72, "shirt_number": 17},
+        {"name": "Kevin Rodrigues", "position": "LB", "rating": 71, "shirt_number": 14},
+        {"name": "Sinan Alkaşi", "position": "CB", "rating": 70, "shirt_number": 22}
+      ]
+    },
+    {
+      "team": "Alanyaspor",
+      "manager": "Fatih Tekke",
+      "stadium": "Bahçeşehir Okulları Stadium",
+      "players": [
+        {"name": "Ertuğrul Taşkıran", "position": "GK", "rating": 71, "shirt_number": 1},
+        {"name": "Fatih Aksoy", "position": "CB", "rating": 71, "shirt_number": 4},
+        {"name": "Furkan Bayır", "position": "CB", "rating": 71, "shirt_number": 5},
+        {"name": "Ümit Akdağ", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Florent Hadergjonaj", "position": "LB", "rating": 71, "shirt_number": 3},
+        {"name": "Efkan Bekiroğlu", "position": "CM", "rating": 72, "shirt_number": 10},
+        {"name": "Richard", "position": "CDM", "rating": 71, "shirt_number": 8},
+        {"name": "Kaan Kairinen", "position": "CM", "rating": 72, "shirt_number": 6},
+        {"name": "Nicolas Janvier", "position": "CAM", "rating": 72, "shirt_number": 22},
+        {"name": "Sergio Córdova", "position": "ST", "rating": 73, "shirt_number": 9},
+        {"name": "Yusuf Özdemir", "position": "RW", "rating": 71, "shirt_number": 7},
+        {"name": "Gaius Makouta", "position": "LW", "rating": 71, "shirt_number": 11},
+        {"name": "Jure Balkovec", "position": "LB", "rating": 71, "shirt_number": 17}
+      ]
+    },
+    {
+      "team": "Kayserispor",
+      "manager": "Sinan Kaloğlu",
+      "stadium": "RHG Enertürk Enerji Stadium",
+      "players": [
+        {"name": "Onur Bulut", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Majid Hosseini", "position": "CB", "rating": 71, "shirt_number": 4},
+        {"name": "Joseph Attamah", "position": "CB", "rating": 71, "shirt_number": 5},
+        {"name": "Dimitrios Kolovetsios", "position": "CB", "rating": 70, "shirt_number": 3},
+        {"name": "Anthony Uzodimma", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Aylton Boa Morte", "position": "LB", "rating": 71, "shirt_number": 6},
+        {"name": "Kartal Yılmaz", "position": "CM", "rating": 70, "shirt_number": 8},
+        {"name": "Mehdi Bourabia", "position": "CDM", "rating": 72, "shirt_number": 14},
+        {"name": "Duckens Nazon", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Ramazan Civelek", "position": "RW", "rating": 71, "shirt_number": 7},
+        {"name": "Carlos Mané", "position": "LW", "rating": 72, "shirt_number": 11},
+        {"name": "Stéphane Bahoken", "position": "ST", "rating": 71, "shirt_number": 19},
+        {"name": "Yaw Ackah", "position": "CB", "rating": 70, "shirt_number": 22}
+      ]
+    },
+    {
+      "team": "Sivasspor",
+      "manager": "Ömer Erdoğan",
+      "stadium": "Yeni 4 Eylül Stadium",
+      "players": [
+        {"name": "Ali Vural", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Achilleas Poungouras", "position": "CB", "rating": 71, "shirt_number": 4},
+        {"name": "Radison", "position": "CB", "rating": 70, "shirt_number": 5},
+        {"name": "Uğur Çiftçi", "position": "LB", "rating": 71, "shirt_number": 3},
+        {"name": "Murat Paluli", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Charilaos Charisis", "position": "CM", "rating": 71, "shirt_number": 8},
+        {"name": "İbrahim Akdağ", "position": "CM", "rating": 71, "shirt_number": 10},
+        {"name": "Kingsley", "position": "CDM", "rating": 70, "shirt_number": 6},
+        {"name": "Rey Manaj", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Alex Pritchard", "position": "CAM", "rating": 72, "shirt_number": 7},
+        {"name": "Efkan Bekiroğlu", "position": "RM", "rating": 71, "shirt_number": 22},
+        {"name": "Bekir Böke", "position": "LW", "rating": 69, "shirt_number": 11},
+        {"name": "Ziya Erdal", "position": "CB", "rating": 69, "shirt_number": 17}
+      ]
+    },
+    {
+      "team": "Rizespor",
+      "manager": "İlhan Palut",
+      "stadium": "Çayeli İlçe Stadium",
+      "players": [
+        {"name": "Erdem Canpolat", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Muammer Sarıkaya", "position": "CB", "rating": 71, "shirt_number": 4},
+        {"name": "Husniddin Aliqulov", "position": "CB", "rating": 71, "shirt_number": 5},
+        {"name": "Attila Mocsi", "position": "CB", "rating": 71, "shirt_number": 3},
+        {"name": "Casimir Ninga", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Taha Şahin", "position": "LB", "rating": 71, "shirt_number": 6},
+        {"name": "Emrecan Bulut", "position": "CM", "rating": 71, "shirt_number": 8},
+        {"name": "Ibrahim Olawoyin", "position": "CM", "rating": 72, "shirt_number": 10},
+        {"name": "Václav Jurečka", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Laçi", "position": "CAM", "rating": 72, "shirt_number": 22},
+        {"name": "Altin Zeqiri", "position": "RW", "rating": 71, "shirt_number": 7},
+        {"name": "Pelle Clement", "position": "LW", "rating": 71, "shirt_number": 11},
+        {"name": "Mithat Pala", "position": "CM", "rating": 70, "shirt_number": 17}
+      ]
+    },
+    {
+      "team": "Gaziantep FK",
+      "manager": "Selçuk İnan",
+      "stadium": "Kalyon Stadium",
+      "players": [
+        {"name": "Sokratis", "position": "GK", "rating": 69, "shirt_number": 1},
+        {"name": "Ertuğrul Ersoy", "position": "CB", "rating": 70, "shirt_number": 4},
+        {"name": "Arda Kızıldağ", "position": "CB", "rating": 70, "shirt_number": 5},
+        {"name": "İlker Karakaş", "position": "CB", "rating": 70, "shirt_number": 3},
+        {"name": "Salem M'Bakata", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Emre Taşdemir", "position": "LB", "rating": 70, "shirt_number": 6},
+        {"name": "Ogün Özçiçek", "position": "CM", "rating": 70, "shirt_number": 8},
+        {"name": "Badou Ndiaye", "position": "CDM", "rating": 71, "shirt_number": 10},
+        {"name": "Alexandru Maxim", "position": "CAM", "rating": 72, "shirt_number": 22},
+        {"name": "Denis Drăguș", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Souleymane Diarra", "position": "RW", "rating": 70, "shirt_number": 7},
+        {"name": "Enric Saborit", "position": "LW", "rating": 70, "shirt_number": 11},
+        {"name": "Bryan Acosta", "position": "CM", "rating": 70, "shirt_number": 17}
+      ]
+    },
+    {
+      "team": "Hatayspor",
+      "manager": "Rıza Çalımbay",
+      "stadium": "Mersin Stadium",
+      "players": [
+        {"name": "Erce Kardeşler", "position": "GK", "rating": 69, "shirt_number": 1},
+        {"name": "Kamil Ahmet Çörekçi", "position": "CB", "rating": 69, "shirt_number": 4},
+        {"name": "Reynat Cemali", "position": "CB", "rating": 69, "shirt_number": 5},
+        {"name": "Kaan Kanak", "position": "CB", "rating": 69, "shirt_number": 3},
+        {"name": "Görkem Sağlam", "position": "RB", "rating": 69, "shirt_number": 2},
+        {"name": "Furkan Çil", "position": "LB", "rating": 68, "shirt_number": 6},
+        {"name": "Burak Yılmaz", "position": "CM", "rating": 69, "shirt_number": 8},
+        {"name": "Luka Capan", "position": "CDM", "rating": 69, "shirt_number": 10},
+        {"name": "Carlos Strandberg", "position": "ST", "rating": 71, "shirt_number": 9},
+        {"name": "Rigoberto Rivas", "position": "RW", "rating": 70, "shirt_number": 7},
+        {"name": "Bilal Boutobba", "position": "LW", "rating": 70, "shirt_number": 11},
+        {"name": "Joelson Fernandes", "position": "CAM", "rating": 69, "shirt_number": 22},
+        {"name": "Vincent Aboubakar", "position": "ST", "rating": 72, "shirt_number": 17}
+      ]
+    }
+  ]
+}
