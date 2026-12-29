@@ -210,28 +210,23 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     }
 
     private fun checkSeasonEnd() {
-        val ml = game.masterLeague ?: return
-        if (!ml.isSeasonComplete()) return
+    val ml = game.masterLeague ?: return
+    if (!ml.isSeasonComplete()) return
 
-        val sorted = ml.standingsSorted(ml.league.name)
-        if (sorted.firstOrNull()?.teamIdx == ml.league.playerTeamIdx) {
-            game.career.leagueTitles++
-        }
-
-        val oldSeason = ml.seasonNumber
-        val oldBudget = ml.budget
-        val newWorld = Db.createMasterWorld(ml.playerTeam) ?: return
-        newWorld.seasonNumber = oldSeason + 1
-        newWorld.budget = oldBudget
-
-        game.masterLeague = newWorld
-        game.masterWorld = newWorld
-        game.playerTeam = newWorld.playerTeam
-        viewLeague = newWorld.league.name
-        dashTab = 0
-        scroll.reset()
+    val sorted = ml.standingsSorted(ml.league.name)
+    if (sorted.firstOrNull()?.teamIdx == ml.league.playerTeamIdx) {
+        game.career.leagueTitles++
     }
 
+    val newWorld = ml.rolloverSeason() ?: return
+    game.masterLeague = newWorld
+    game.masterWorld = newWorld
+    game.playerTeam = newWorld.playerTeam
+    viewLeague = newWorld.league.name
+    dashTab = 0
+    scroll.reset()
+    }
+    
     private fun startNextMatch() {
         val ml = game.masterLeague ?: return
         val ls = ml.allLeagues[ml.userLeagueName] ?: ml.league
