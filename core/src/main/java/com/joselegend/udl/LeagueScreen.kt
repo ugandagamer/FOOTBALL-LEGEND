@@ -10,12 +10,9 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
@@ -65,9 +62,10 @@ class LeagueScreen(private val game: UdlGame) : Screen {
             if (sorted.firstOrNull()?.teamIdx == league.playerTeamIdx) {
                 game.career.leagueTitles++
             }
-            val champion = sorted.firstOrNull()?.team?.name ?: "Unknown"
+            val sortedTeams = sorted.map { it.team }
+            val champion = sortedTeams.firstOrNull()?.name ?: "Unknown"
             game.setScreen(
-                SeasonEndScreen(game, sorted.map { it.team.name }, champion, league.name)
+                SeasonEndScreen(game, sortedTeams, champion, league.name)
             )
             return
         }
@@ -187,6 +185,18 @@ class LeagueScreen(private val game: UdlGame) : Screen {
         else -> Color(0.35f, 0.42f, 0.55f, 1f)
     }
 
+    private fun medalColor(rank: Int): Color = when (rank) {
+        1 -> Color(1f, 0.84f, 0.25f, 1f)
+        2 -> Color(0.85f, 0.88f, 0.92f, 1f)
+        3 -> Color(0.82f, 0.58f, 0.36f, 1f)
+        else -> Color(0.35f, 0.42f, 0.55f, 1f)
+    }
+
+    private fun contrastText(bg: Color): Color {
+        val lum = 0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b
+        return if (lum > 0.55f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE
+    }
+
     override fun render(delta: Float) {
         Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
@@ -200,7 +210,17 @@ class LeagueScreen(private val game: UdlGame) : Screen {
         val league = game.leagueState ?: return
 
         val headerBarH = 34f
-        val tableTop = h - headerH - 110f
+        val infoH = 58f
+        val cardGap = 12f
+        val cardW = ((w - margin * 2f - cardGap * 3f) / 4f).coerceAtLeast(100f)
+
+        val infoY = h - headerH - 8f - infoH
+        val card1X = margin
+        val card2X = card1X + cardW + cardGap
+        val card3X = card2X + cardW + cardGap
+        val card4X = card3X + cardW + cardGap
+
+        val tableTop = infoY - 8f
         val rowsTop = tableTop - headerBarH
         val rowH = 40f
 
@@ -214,24 +234,29 @@ class LeagueScreen(private val game: UdlGame) : Screen {
         maxScrollY = (totalH - visibleH).coerceAtLeast(0f)
         scrollY = scrollY.coerceIn(0f, maxScrollY)
 
+        val playerIdx = league.playerTeamIdx
+        val playerTeam = league.teams[playerIdx]
+        val userRank = sorted.indexOfFirst { it.teamIdx == playerIdx } + 1
+        val userRow = sorted.getOrNull((userRank - 1).coerceAtLeast(0))
+
         playRect.set(0f, 0f, 0f, 0f)
         backRect.set(16f, h - headerH + 8f, 56f, 54f)
 
         val fixture = league.playerFixture()
         val hasFixture = fixture != null
 
-        // Column layout
-        val rankCx = margin + 32f       // 52
-        val crestCx = margin + 68f      // 88
-        val teamX = margin + 92f        // 112
+        // Column layout for standings
+        val rankCx = margin + 32f
+        val crestCx = margin + 68f
+        val teamX = margin + 92f
         val statCols = floatArrayOf(780f, 850f, 910f, 970f, 1040f, 1110f, 1180f, 1230f)
         val statLbls = listOf("P", "W", "D", "L", "GF", "GA", "GD", "PTS")
 
         val fixCardH = 54f
         val fixCardY = 100f
-        val fixtureCrestR = 14f
-        val leftCrestX = margin + 30f
-        val rightCrestX = w - margin - 30f
+        val fixtureCrestR = 15f
+        val leftCrestX = margin + 32f
+        val rightCrestX = w - margin - 32f
 
         val backPressed = pressedKey == "back"
         val playPressed = pressedKey == "play"
@@ -247,11 +272,40 @@ class LeagueScreen(private val game: UdlGame) : Screen {
             Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18
         )
 
-        // Column header bar
-        Ui.roundedRectFilled(game.shapes, margin, tableTop, w - margin * 2f, headerBarH, 10f,
+        // 4 info cards
+        // Card 1: LEAGUE
+        Ui.shadow(game.shapes, card1X, infoY, cardW, infoH, 12f, 0.30f)
+        Ui.roundedRectBordered(game.shapes, card1X, infoY, cardW, infoH, 12f,
+            Palette.SURFACE, Palette.BORDER, 2f)
+        Ui.roundedRectFilled(game.shapes, card1X + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
+            Color(0.3f, 0.62f, 1f, 1f))
+
+        // Card 2: ROUND
+        Ui.shadow(game.shapes, card2X, infoY, cardW, infoH, 12f, 0.30f)
+        Ui.roundedRectBordered(game.shapes, card2X, infoY, cardW, infoH, 12f,
+            Palette.SURFACE, Palette.BORDER, 2f)
+        Ui.roundedRectFilled(game.shapes, card2X + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
+            Palette.ACCENT_GOLD)
+
+        // Card 3: POSITION
+        Ui.shadow(game.shapes, card3X, infoY, cardW, infoH, 12f, 0.30f)
+        Ui.roundedRectBordered(game.shapes, card3X, infoY, cardW, infoH, 12f,
+            Palette.SURFACE, Palette.BORDER, 2f)
+        Ui.roundedRectFilled(game.shapes, card3X + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
+            Color(0.3f, 0.85f, 0.55f, 1f))
+
+        // Card 4: POINTS
+        Ui.shadow(game.shapes, card4X, infoY, cardW, infoH, 12f, 0.30f)
+        Ui.roundedRectBordered(game.shapes, card4X, infoY, cardW, infoH, 12f,
+            Palette.SURFACE, Palette.BORDER, 2f)
+        Ui.roundedRectFilled(game.shapes, card4X + 6f, infoY + 10f, 6f, infoH - 20f, 3f,
+            Color(0.85f, 0.5f, 0.95f, 1f))
+
+        // Table column header bar
+        Ui.roundedRectFilled(game.shapes, margin, rowsTop, w - margin * 2f, headerBarH, 10f,
             Color(0.05f, 0.08f, 0.14f, 0.94f))
         game.shapes.color = Palette.ACCENT_GOLD
-        game.shapes.rect(margin + 14f, tableTop, w - margin * 2f - 28f, 2f)
+        game.shapes.rect(margin + 14f, rowsTop, w - margin * 2f - 28f, 2f)
 
         // Rows
         sorted.forEachIndexed { i, row ->
@@ -283,20 +337,19 @@ class LeagueScreen(private val game: UdlGame) : Screen {
             val zoneCol = if (isPlayer) Palette.ACCENT_GOLD else zoneColor(rank, sorted.size)
             Ui.roundedRectFilled(game.shapes, margin + 4f, rowY + 4f, 6f, rowHh - 8f, 3f, zoneCol)
 
-            // Rank badge
+            // Rank badge — medal for top 3, zone color otherwise
             val badgeCy = rowY + rowHh / 2f
-            game.shapes.color = zoneCol
+            val rankCol = if (rank <= 3) medalColor(rank) else zoneCol
+            game.shapes.color = Color(1f, 1f, 1f, 0.22f)
             game.shapes.circle(rankCx, badgeCy, 15f, 24)
-            game.shapes.color = Color(1f, 1f, 1f, 0.14f)
-            game.shapes.circle(rankCx, badgeCy + 5f, 10f, 20)
+            game.shapes.color = rankCol
+            game.shapes.circle(rankCx, badgeCy, 13f, 24)
 
             // Crest badge
             game.shapes.color = Color(1f, 1f, 1f, 0.22f)
             game.shapes.circle(crestCx, badgeCy, 15f, 24)
             game.shapes.color = row.team.primary
             game.shapes.circle(crestCx, badgeCy, 13f, 24)
-            game.shapes.color = Color(1f, 1f, 1f, 0.14f)
-            game.shapes.circle(crestCx, badgeCy + 6f, 10f, 20)
         }
 
         // Scrollbar
@@ -317,26 +370,26 @@ class LeagueScreen(private val game: UdlGame) : Screen {
 
         // Fixture card + play button
         if (hasFixture && fixture != null) {
-            val playerIdx = league.playerTeamIdx
             val oppIdx = if (fixture.first == playerIdx) fixture.second else fixture.first
-            val playerTeam = league.teams[playerIdx]
             val oppTeam = league.teams[oppIdx]
             val centerY = fixCardY + fixCardH / 2f
 
             Ui.shadow(game.shapes, margin, fixCardY, w - margin * 2f, fixCardH, 12f, 0.32f)
             Ui.roundedRectBordered(game.shapes, margin, fixCardY, w - margin * 2f, fixCardH, 12f,
                 Palette.SURFACE, Palette.BORDER, 2f)
+            Ui.roundedRectFilled(game.shapes, margin + 3f, fixCardY + 8f, 4f, fixCardH - 16f, 2f,
+                Palette.ACCENT_GOLD)
 
             // Crests
-            game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-            game.shapes.circle(leftCrestX, centerY, fixtureCrestR + 2f, 20)
+            game.shapes.color = Color(1f, 1f, 1f, 0.25f)
+            game.shapes.circle(leftCrestX, centerY, fixtureCrestR + 3f, 22)
             game.shapes.color = playerTeam.primary
-            game.shapes.circle(leftCrestX, centerY, fixtureCrestR, 20)
+            game.shapes.circle(leftCrestX, centerY, fixtureCrestR, 22)
 
-            game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-            game.shapes.circle(rightCrestX, centerY, fixtureCrestR + 2f, 20)
+            game.shapes.color = Color(1f, 1f, 1f, 0.25f)
+            game.shapes.circle(rightCrestX, centerY, fixtureCrestR + 3f, 22)
             game.shapes.color = oppTeam.primary
-            game.shapes.circle(rightCrestX, centerY, fixtureCrestR, 20)
+            game.shapes.circle(rightCrestX, centerY, fixtureCrestR, 22)
 
             // Play button
             playRect.set(w / 2f - 200f, 30f, 400f, 64f)
@@ -363,20 +416,43 @@ class LeagueScreen(private val game: UdlGame) : Screen {
         Ui.roundedRectBordered(game.shapes, backRect.x, backRect.y + backYOff,
             backRect.width, backRect.height, 10f, backBg, Palette.BORDER, 2f)
 
+        // Club crest in header (right)
+        val headerCrestCx = w - 44f
+        val headerCrestCy = h - headerH / 2f
+        game.shapes.color = Color(1f, 1f, 1f, 0.25f)
+        game.shapes.circle(headerCrestCx, headerCrestCy, 24f, 26)
+        game.shapes.color = playerTeam.primary
+        game.shapes.circle(headerCrestCx, headerCrestCy, 21f, 26)
+
         game.shapes.end()
 
         // ============ TEXT ============
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
+        // Info cards text
+        drawLeft("LEAGUE", card1X + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
+        drawLeft(fitText(league.name, cardW - 32f, 0.88f),
+            card1X + 22f, infoY + 18f, 0.88f, Palette.TEXT_PRIMARY)
+
+        drawLeft("ROUND", card2X + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
+        drawLeft("${league.currentRound + 1} / ${league.fixtures.size}",
+            card2X + 22f, infoY + 18f, 1.05f, Palette.TEXT_PRIMARY)
+
+        drawLeft("POSITION", card3X + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
+        drawLeft("#$userRank", card3X + 22f, infoY + 18f, 1.15f, Palette.ACCENT_GOLD)
+
+        drawLeft("POINTS", card4X + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
+        drawLeft("${userRow?.points ?: 0}", card4X + 22f, infoY + 18f, 1.15f, Palette.TEXT_PRIMARY)
+
         // Column headers
-        drawCentered("#", rankCx, tableTop + headerBarH / 2f, 0.85f, Palette.TEXT_MUTED)
-        drawLeft("TEAM", teamX, tableTop + headerBarH / 2f, 0.85f, Palette.TEXT_MUTED)
+        drawCentered("#", rankCx, rowsTop + headerBarH / 2f, 0.82f, Palette.TEXT_MUTED)
+        drawLeft("TEAM", teamX, rowsTop + headerBarH / 2f, 0.82f, Palette.TEXT_MUTED)
         statLbls.forEachIndexed { i, lbl ->
-            drawCentered(lbl, statCols[i], tableTop + headerBarH / 2f, 0.85f, Palette.TEXT_MUTED)
+            drawCentered(lbl, statCols[i], rowsTop + headerBarH / 2f, 0.82f, Palette.TEXT_MUTED)
         }
 
-        // Rows
+        // Rows text
         sorted.forEachIndexed { i, row ->
             val rowBottom = rowsTop - (i + 1) * rowH + scrollY
             val rowTop = rowBottom + rowH
@@ -389,14 +465,12 @@ class LeagueScreen(private val game: UdlGame) : Screen {
             val isPlayer = row.teamIdx == league.playerTeamIdx
             val textY = (clipBottom + clipTop) / 2f
 
-            // Rank number on badge (dark text for readability on bright colors)
-            drawCentered("$rank", rankCx, textY, 0.95f, Color(0.06f, 0.08f, 0.12f, 1f))
+            // Rank number — dark on bright medal colors
+            val rankCol = if (rank <= 3) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE
+            drawCentered("$rank", rankCx, textY, 0.95f, rankCol)
 
-            // Crest short name
-            val shortBright = row.team.primary.r + row.team.primary.g + row.team.primary.b
-            val shortTextCol = if (shortBright > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f)
-                               else Color.WHITE
-            drawCentered(row.team.short, crestCx, textY, 0.62f, shortTextCol)
+            // Crest short
+            drawCentered(row.team.short, crestCx, textY, 0.58f, contrastText(row.team.primary))
 
             // Team name
             val nameFit = fitText(row.team.name, statCols[0] - teamX - 40f, 0.95f)
@@ -404,9 +478,10 @@ class LeagueScreen(private val game: UdlGame) : Screen {
                 if (isPlayer) Palette.ACCENT_GOLD else Color.WHITE)
 
             // Stats
+            val gdStr = if (row.gd >= 0) "+${row.gd}" else "${row.gd}"
             val vals = listOf(
                 "${row.played}", "${row.won}", "${row.drawn}", "${row.lost}",
-                "${row.gf}", "${row.ga}", "${row.gd}"
+                "${row.gf}", "${row.ga}", gdStr
             )
             vals.forEachIndexed { j, v ->
                 drawCentered(v, statCols[j], textY, 0.85f, Color(0.92f, 0.96f, 1f, 1f))
@@ -415,30 +490,29 @@ class LeagueScreen(private val game: UdlGame) : Screen {
             drawCentered("${row.points}", statCols[7], textY, 1.05f, Palette.ACCENT_GOLD)
         }
 
-        // Fixture card text
+        // Fixture text
         if (hasFixture && fixture != null) {
-            val playerIdx = league.playerTeamIdx
             val oppIdx = if (fixture.first == playerIdx) fixture.second else fixture.first
-            val playerTeam = league.teams[playerIdx]
             val oppTeam = league.teams[oppIdx]
+            val isPlayerHome = fixture.first == playerIdx
             val centerY = fixCardY + fixCardH / 2f
 
             // Short names on crests
-            val playerBright = playerTeam.primary.r + playerTeam.primary.g + playerTeam.primary.b
-            drawCentered(playerTeam.short, leftCrestX, centerY, 0.62f,
-                if (playerBright > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
-            val oppBright = oppTeam.primary.r + oppTeam.primary.g + oppTeam.primary.b
-            drawCentered(oppTeam.short, rightCrestX, centerY, 0.62f,
-                if (oppBright > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
+            drawCentered(playerTeam.short, leftCrestX, centerY, 0.60f, contrastText(playerTeam.primary))
+            drawCentered(oppTeam.short, rightCrestX, centerY, 0.60f, contrastText(oppTeam.primary))
 
-            // Team names
-            val availW = (w / 2f) - leftCrestX - 40f
-            drawLeft(fitText(playerTeam.name, availW, 0.95f),
-                leftCrestX + 22f, centerY, 0.95f, Color.WHITE)
-            drawRight(fitText(oppTeam.name, availW, 0.95f),
-                rightCrestX - 22f, centerY, 0.95f, Color.WHITE)
+            // Team names + HOME/AWAY labels
+            val availW = (w / 2f) - leftCrestX - 50f
+            drawLeft(fitText(playerTeam.name, availW, 0.92f),
+                leftCrestX + 26f, centerY + 6f, 0.92f, Color.WHITE)
+            drawLeft(if (isPlayerHome) "HOME" else "AWAY",
+                leftCrestX + 26f, centerY - 14f, 0.62f, Palette.TEXT_MUTED)
 
-            // VS in middle
+            drawRight(fitText(oppTeam.name, availW, 0.92f),
+                rightCrestX - 26f, centerY + 6f, 0.92f, Color.WHITE)
+            drawRight(if (isPlayerHome) "AWAY" else "HOME",
+                rightCrestX - 26f, centerY - 14f, 0.62f, Palette.TEXT_MUTED)
+
             drawCentered("VS", w / 2f, centerY, 1.15f, Palette.ACCENT_GOLD)
 
             // Play button label
@@ -446,12 +520,16 @@ class LeagueScreen(private val game: UdlGame) : Screen {
                 playRect.y + playYOff + playRect.height / 2f, 1.35f, Color.WHITE)
         }
 
-        // Header title
-        drawCentered(league.name, w / 2f, h - headerH / 2f, 1.7f, Color.WHITE)
-        drawRight("ROUND ${league.currentRound + 1} / ${league.fixtures.size}",
-            w - 40f, h - headerH / 2f, 1.05f, Palette.ACCENT_GOLD)
+        // Header title + club info
+        drawCentered("LEAGUE", w / 2f, h - headerH / 2f, 1.7f, Color.WHITE)
         drawCentered("<", backRect.x + backRect.width / 2f,
             backRect.y + backYOff + backRect.height / 2f, 1.4f, Color.WHITE)
+
+        drawCentered(playerTeam.short, headerCrestCx, headerCrestCy, 0.60f, contrastText(playerTeam.primary))
+        drawRight(fitText(playerTeam.name, 240f, 0.90f), headerCrestCx - 30f, headerCrestCy + 11f,
+            0.90f, Palette.TEXT_PRIMARY)
+        drawRight("OVR ${playerTeam.overall}", headerCrestCx - 30f, headerCrestCy - 11f,
+            0.68f, Palette.ACCENT_GOLD)
 
         // Reset font
         game.font.data.setScale(1f)
@@ -548,7 +626,7 @@ class LeagueScreen(private val game: UdlGame) : Screen {
 
 class SeasonEndScreen(
     private val game: UdlGame,
-    private val finalOrder: List<String>,
+    private val finalOrder: List<Team>,
     private val champion: String,
     private val compName: String
 ) : Screen {
@@ -591,6 +669,11 @@ class SeasonEndScreen(
         }
     }
 
+    private fun contrastText(bg: Color): Color {
+        val lum = 0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b
+        return if (lum > 0.55f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE
+    }
+
     override fun render(delta: Float) {
         Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
@@ -627,7 +710,6 @@ class SeasonEndScreen(
         val rightX = w / 2f + 24f
         val maxW = w / 2f - margin - 60f
 
-        // Pre-computed champion highlight row
         val champRectX = leftX - 12f
         val champRectY = topY - 22f
         val champRectW = maxW + 24f
@@ -636,6 +718,10 @@ class SeasonEndScreen(
         // Continue button
         continueRect.set(w / 2f - 200f, 30f, 400f, 64f)
         val continueYOff = if (continuePressed) -3f else 0f
+
+        val first = finalOrder.getOrNull(0)
+        val second = finalOrder.getOrNull(1)
+        val third = finalOrder.getOrNull(2)
 
         // ============ SHAPES ============
         game.shapes.projectionMatrix = proj
@@ -652,6 +738,16 @@ class SeasonEndScreen(
             game.shapes, margin, bannerY, w - margin * 2f, bannerH, 16f,
             Color(1f, 0.85f, 0.35f, 1f), Color(0.75f, 0.5f, 0.1f, 1f), 14
         )
+
+        // Champion crest on banner
+        if (first != null) {
+            val crestCx = margin + 48f
+            val crestCy = bannerY + bannerH / 2f
+            game.shapes.color = Color(1f, 1f, 1f, 0.35f)
+            game.shapes.circle(crestCx, crestCy, 30f, 28)
+            game.shapes.color = first.primary
+            game.shapes.circle(crestCx, crestCy, 26f, 28)
+        }
 
         // Podium 2nd (left)
         Ui.shadow(game.shapes, p2X, podiumBaseY, pW, podiumH2, 14f, 0.38f)
@@ -672,6 +768,11 @@ class SeasonEndScreen(
             Color(1f, 0.85f, 0.35f, 1f), Color(0.75f, 0.5f, 0.1f, 1f), 14
         )
 
+        // Podium crests
+        drawPodiumCrest(second, p2X + pW / 2f, podiumBaseY + podiumH2 - 72f, 30f)
+        drawPodiumCrest(third, p3X + pW / 2f, podiumBaseY + podiumH3 - 68f, 26f)
+        drawPodiumCrest(first, p1X + pW / 2f, podiumBaseY + podiumH1 - 78f, 34f)
+
         // Full standings panel
         Ui.shadow(game.shapes, margin, panelY, w - margin * 2f, panelH, 16f, 0.40f)
         Ui.roundedRectBordered(game.shapes, margin, panelY, w - margin * 2f, panelH, 14f,
@@ -681,7 +782,7 @@ class SeasonEndScreen(
         game.shapes.color = Color(1f, 1f, 1f, 0.10f)
         game.shapes.rect(w / 2f - 1f, panelY + 20f, 2f, panelH - 40f)
 
-        // Champion highlight row (pre-computed position)
+        // Champion highlight row
         if (finalOrder.isNotEmpty()) {
             Ui.roundedRectFilled(game.shapes, champRectX, champRectY, champRectW, champRectH, 6f,
                 Color(1f, 0.85f, 0.35f, 0.28f))
@@ -708,24 +809,35 @@ class SeasonEndScreen(
         drawCentered("$compName  ·  FINAL", w / 2f, h - 40f, 1.5f, Color.WHITE)
 
         // Banner text
-        drawCentered("CHAMPIONS", w / 2f, bannerY + bannerH - 20f, 0.95f,
+        drawCentered("CHAMPIONS", w / 2f + 30f, bannerY + bannerH - 20f, 0.95f,
             Color(0.15f, 0.1f, 0.02f, 1f))
-        drawCentered(fitText(champion.uppercase(), w - margin * 2f - 100f, 1.6f),
-            w / 2f, bannerY + 26f, 1.6f, Color(0.15f, 0.1f, 0.02f, 1f))
+        drawCentered(fitText(champion.uppercase(), w - margin * 2f - 200f, 1.6f),
+            w / 2f + 30f, bannerY + 26f, 1.6f, Color(0.15f, 0.1f, 0.02f, 1f))
+
+        // Champion crest short
+        if (first != null) {
+            drawCentered(first.short, margin + 48f, bannerY + bannerH / 2f, 0.65f,
+                contrastText(first.primary))
+        }
 
         // Podium labels
-        val first = finalOrder.getOrNull(0) ?: ""
-        val second = finalOrder.getOrNull(1) ?: ""
-        val third = finalOrder.getOrNull(2) ?: ""
-        drawPodium(p2X, podiumBaseY, pW, podiumH2, "2ND", second, Color(0.10f, 0.13f, 0.20f, 1f))
-        drawPodium(p3X, podiumBaseY, pW, podiumH3, "3RD", third, Color(0.15f, 0.08f, 0.02f, 1f))
-        drawPodium(p1X, podiumBaseY, pW, podiumH1, "1ST", first, Color(0.15f, 0.1f, 0.02f, 1f))
+        drawPodiumText(p2X, podiumBaseY, pW, podiumH2, "2ND", second?.name ?: "", Color(0.10f, 0.13f, 0.20f, 1f))
+        drawPodiumText(p3X, podiumBaseY, pW, podiumH3, "3RD", third?.name ?: "", Color(0.15f, 0.08f, 0.02f, 1f))
+        drawPodiumText(p1X, podiumBaseY, pW, podiumH1, "1ST", first?.name ?: "", Color(0.15f, 0.1f, 0.02f, 1f))
+
+        // Podium crest short codes
+        if (second != null) drawCentered(second.short, p2X + pW / 2f,
+            podiumBaseY + podiumH2 - 72f, 0.65f, contrastText(second.primary))
+        if (third != null) drawCentered(third.short, p3X + pW / 2f,
+            podiumBaseY + podiumH3 - 68f, 0.60f, contrastText(third.primary))
+        if (first != null) drawCentered(first.short, p1X + pW / 2f,
+            podiumBaseY + podiumH1 - 78f, 0.72f, contrastText(first.primary))
 
         // Full standings title
         drawCentered("FULL STANDINGS", w / 2f, panelY + panelH - 22f, 1.05f, Palette.ACCENT_GOLD)
 
-        // Standings rows (champion highlight already drawn in shapes pass)
-        finalOrder.forEachIndexed { i, name ->
+        // Standings rows
+        finalOrder.forEachIndexed { i, team ->
             val col = if (i >= half) 1 else 0
             val rowInCol = if (col == 0) i else i - half
             val x = if (col == 0) leftX else rightX
@@ -739,7 +851,7 @@ class SeasonEndScreen(
                 else -> Color(0.65f, 0.75f, 0.88f, 1f)
             }
             drawLeft("${i + 1}", x, y, 0.95f, rankColor)
-            drawLeft(fitText(name, maxW - 30f, 0.90f), x + 30f, y, 0.90f,
+            drawLeft(fitText(team.name, maxW - 30f, 0.90f), x + 30f, y, 0.90f,
                 if (i == 0) Color(1f, 0.92f, 0.6f, 1f) else Color.WHITE)
         }
 
@@ -755,13 +867,21 @@ class SeasonEndScreen(
         Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
-    private fun drawPodium(
+    private fun drawPodiumCrest(team: Team?, cx: Float, cy: Float, r: Float) {
+        if (team == null) return
+        game.shapes.color = Color(1f, 1f, 1f, 0.25f)
+        game.shapes.circle(cx, cy, r + 3f, 24)
+        game.shapes.color = team.primary
+        game.shapes.circle(cx, cy, r, 24)
+    }
+
+    private fun drawPodiumText(
         x: Float, baseY: Float, w: Float, h: Float,
         rank: String, name: String, textColor: Color
     ) {
-        drawCentered(rank, x + w / 2f, baseY + h - 26f, 1.5f, textColor)
-        drawCentered(fitText(name, w - 24f, 1.05f),
-            x + w / 2f, baseY + h / 2f, 1.05f, textColor)
+        drawCentered(rank, x + w / 2f, baseY + 22f, 1.15f, textColor)
+        drawCentered(fitText(name, w - 24f, 0.90f),
+            x + w / 2f, baseY + h - 130f, 0.90f, textColor)
     }
 
     private fun roundedGradient(
