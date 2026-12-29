@@ -1053,7 +1053,8 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
 """
 
     val leagues: List<String> get() = rawTeams.map { it.league }.distinct()
-    val clubLeagues: List<String> get() = listOf("Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1")
+    val clubLeagues: List<String> get() =
+    rawTeams.map { it.league }.distinct().filter { it != "National" }
 
     private val rawTeams: List<Team> by lazy {
         val builtIn = RAW_TEAMS.trim().lines().map { line ->
