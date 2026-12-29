@@ -7,50 +7,20 @@ import com.badlogic.gdx.utils.JsonValue
 
 object PLData {
 
-    private val TEAM_COLORS: Map<String, Pair<Color, Color>> = mapOf(
-        "Arsenal" to (Color(0.94f, 0.13f, 0.14f, 1f) to Color.WHITE),
-        "Chelsea" to (Color(0.03f, 0.20f, 0.55f, 1f) to Color.WHITE),
-        "Liverpool" to (Color(0.78f, 0.05f, 0.05f, 1f) to Color.WHITE),
-        "Manchester United" to (Color(0.85f, 0.05f, 0.05f, 1f) to Color.WHITE),
-        "Manchester City" to (Color(0.40f, 0.75f, 0.90f, 1f) to Color(0.05f, 0.05f, 0.20f, 1f)),
-        "Tottenham Hotspur" to (Color.WHITE to Color(0.05f, 0.05f, 0.20f, 1f)),
-        "Leeds United" to (Color.WHITE to Color(0.10f, 0.25f, 0.55f, 1f)),
-        "Newcastle United" to (Color(0.05f, 0.05f, 0.05f, 1f) to Color.WHITE),
-        "Brighton & Hove Albion" to (Color(0.05f, 0.35f, 0.60f, 1f) to Color.WHITE),
-        "AFC Bournemouth" to (Color(0.78f, 0.05f, 0.05f, 1f) to Color.BLACK),
-        "Aston Villa" to (Color(0.60f, 0.08f, 0.15f, 1f) to Color(0.40f, 0.60f, 0.85f, 1f)),
-        "West Ham United" to (Color(0.50f, 0.08f, 0.10f, 1f) to Color(0.55f, 0.75f, 0.95f, 1f)),
-        "Crystal Palace" to (Color(0.15f, 0.40f, 0.65f, 1f) to Color(0.85f, 0.05f, 0.10f, 1f)),
-        "Everton" to (Color(0.10f, 0.20f, 0.50f, 1f) to Color.WHITE),
-        "Fulham" to (Color.WHITE to Color.BLACK),
-        "Nottingham Forest" to (Color(0.80f, 0.05f, 0.10f, 1f) to Color.WHITE),
-        "Wolverhampton Wanderers" to (Color(0.95f, 0.75f, 0.05f, 1f) to Color.BLACK),
-        "Sunderland" to (Color(0.90f, 0.10f, 0.15f, 1f) to Color.WHITE),
-        "Brentford" to (Color(0.90f, 0.10f, 0.10f, 1f) to Color.WHITE),
-        "Burnley" to (Color(0.50f, 0.05f, 0.10f, 1f) to Color(0.50f, 0.75f, 0.95f, 1f))
+    private val KNOWN_LEAGUES = listOf(
+        "Premier League", "La Liga", "Bundesliga", "Serie A", "Ligue 1"
     )
 
     private val TEAM_SHORTS: Map<String, String> = mapOf(
-        "Arsenal" to "ARS",
-        "Chelsea" to "CHE",
-        "Liverpool" to "LIV",
-        "Manchester United" to "MUN",
-        "Manchester City" to "MCI",
-        "Tottenham Hotspur" to "TOT",
-        "Leeds United" to "LEE",
-        "Newcastle United" to "NEW",
-        "Brighton & Hove Albion" to "BHA",
-        "AFC Bournemouth" to "BOU",
-        "Aston Villa" to "AVL",
-        "West Ham United" to "WHU",
-        "Crystal Palace" to "CRY",
-        "Everton" to "EVE",
-        "Fulham" to "FUL",
-        "Nottingham Forest" to "NFO",
-        "Wolverhampton Wanderers" to "WOL",
-        "Sunderland" to "SUN",
-        "Brentford" to "BRE",
-        "Burnley" to "BUR"
+        "Arsenal" to "ARS", "Chelsea" to "CHE", "Liverpool" to "LIV",
+        "Manchester United" to "MUN", "Manchester City" to "MCI",
+        "Tottenham Hotspur" to "TOT", "Leeds United" to "LEE",
+        "Newcastle United" to "NEW", "Brighton & Hove Albion" to "BHA",
+        "AFC Bournemouth" to "BOU", "Aston Villa" to "AVL",
+        "West Ham United" to "WHU", "Crystal Palace" to "CRY",
+        "Everton" to "EVE", "Fulham" to "FUL", "Nottingham Forest" to "NFO",
+        "Wolverhampton Wanderers" to "WOL", "Sunderland" to "SUN",
+        "Brentford" to "BRE", "Burnley" to "BUR"
     )
 
     private val POSITION_OVERRIDES: Map<String, String> = buildMap {
@@ -67,7 +37,6 @@ object PLData {
         put("Amine Adli", "LW"); put("Ben Gannon-Doak", "RW"); put("Rayan", "RW")
         put("Phil Foden", "LW"); put("Víctor Muñoz", "LW"); put("Rio Ngumoha", "LW")
         put("Shea Lacey", "LW"); put("Bazoumana Touré", "RW"); put("Matias Fernandez-Pardo", "LW")
-
         put("Ben White", "RB"); put("Jurriën Timber", "RB"); put("Riccardo Calafiori", "LB")
         put("Myles Lewis-Skelly", "LB"); put("Reece James", "RB"); put("Malo Gusto", "RB")
         put("Marc Cucurella", "LB"); put("Milos Kerkez", "LB"); put("Jeremie Frimpong", "RB")
@@ -80,7 +49,6 @@ object PLData {
         put("Joško Gvardiol", "LB"); put("Rayan Aït-Nouri", "LB"); put("Rico Lewis", "RB")
         put("Matheus Nunes", "RB"); put("Valentín Barco", "LB"); put("Juanlu Sánchez", "RB")
         put("Julio Soler", "LB"); put("Max Aarons", "RB"); put("Adam Smith", "RB")
-
         put("Declan Rice", "CDM"); put("Martín Zubimendi", "CDM"); put("Martin Ødegaard", "CAM")
         put("Eberechi Eze", "CAM"); put("Moisés Caicedo", "CDM"); put("Roméo Lavia", "CDM")
         put("Cole Palmer", "CAM"); put("Morgan Rogers", "CAM"); put("Florian Wirtz", "CAM")
@@ -92,7 +60,6 @@ object PLData {
         put("Mateo Kovačić", "CM"); put("Brenden Aaronson", "CAM"); put("Matt O'Riley", "CAM")
         put("Pascal Groß", "CM"); put("Ryan Christie", "CM"); put("Marcus Tavernier", "CM")
         put("Alex Scott", "CM"); put("Jordan Henderson", "CM"); put("Wataru Endo", "CDM")
-
         put("Viktor Gyökeres", "ST"); put("Kai Havertz", "ST"); put("João Pedro", "ST")
         put("Danny Welbeck", "ST"); put("Emmanuel Emegha", "ST"); put("Alexander Isak", "ST")
         put("Hugo Ekitiké", "ST"); put("Matheus Cunha", "ST"); put("Benjamin Šeško", "ST")
@@ -119,43 +86,6 @@ object PLData {
         }
     }
 
-    private fun fallbackShort(name: String): String {
-        val cleaned = name.replace("FC", "").replace("CF", "").replace("AFC", "").trim()
-        val words = cleaned.split(" ", "-", "_").filter { it.isNotBlank() && it.length > 1 }
-        if (words.size >= 2) {
-            val initials = words.map { it.first().uppercaseChar() }.joinToString("")
-            if (initials.length >= 3) return initials.take(3)
-            if (initials.length == 2) {
-                val last = words.last()
-                val extra = if (last.length > 1) last[1] else last[0]
-                return (initials + extra).uppercase().take(3)
-            }
-        }
-        return cleaned.filter { it.isLetter() }.take(3).uppercase().ifEmpty { name.take(3).uppercase() }
-    }
-
-    private fun shortCode(name: String): String =
-        TEAM_SHORTS[name] ?: fallbackShort(name)
-
-    private fun colors(name: String): Pair<Color, Color> {
-        TEAM_COLORS[name]?.let { return it }
-        val h = name.hashCode()
-        val r = (((h shr 16) and 0xFF) / 255f) * 0.5f + 0.3f
-        val g = (((h shr 8) and 0xFF) / 255f) * 0.5f + 0.3f
-        val b = ((h and 0xFF) / 255f) * 0.5f + 0.3f
-        return Color(r, g, b, 1f) to Color.WHITE
-    }
-
-    private fun countryFallback(league: String): String = when (league.lowercase()) {
-        "premier league" -> "England"
-        "la liga" -> "Spain"
-        "bundesliga" -> "Germany"
-        "serie a" -> "Italy"
-        "ligue 1" -> "France"
-        "national" -> "International"
-        else -> ""
-    }
-
     private fun avgOrFallback(list: List<Player>, take: Int, fallback: Int): Int {
         if (list.isEmpty()) return fallback
         return list.sortedByDescending { it.rating }
@@ -166,136 +96,210 @@ object PLData {
         if (players.isEmpty()) return Ratings(75, 75, 75, 75)
         val overall = players.sortedByDescending { it.rating }
             .take(11).map { it.rating }.average().toInt().coerceIn(60, 95)
-        val atk = avgOrFallback(players.filter { it.position in setOf("ST", "CF", "LW", "RW") }, 3, overall)
-        val mid = avgOrFallback(players.filter { it.position in setOf("CM", "CDM", "CAM", "LM", "RM") }, 3, overall)
-        val def = avgOrFallback(players.filter { it.position in setOf("CB", "RB", "LB", "LWB", "RWB") }, 4, overall)
+        val atk = avgOrFallback(
+            players.filter { it.position in setOf("ST", "CF", "LW", "RW") }, 3, overall)
+        val mid = avgOrFallback(
+            players.filter { it.position in setOf("CM", "CDM", "CAM", "LM", "RM") }, 3, overall)
+        val def = avgOrFallback(
+            players.filter { it.position in setOf("CB", "RB", "LB", "LWB", "RWB") }, 4, overall)
         return Ratings(overall, atk, mid, def)
     }
 
-    private fun parseTeam(tv: JsonValue, leagueName: String, countryRoot: String, seasonRoot: String): Team? {
-        val name = tv.getString("team", "")
-        if (name.isEmpty()) return null
-
-        val manager = tv.getString("manager", "")
-        val stadium = tv.getString("stadium", "")
-        val season = tv.getString("season", seasonRoot)
-
-        val players = mutableListOf<Player>()
-        val usedNumbers = mutableSetOf<Int>()
-        var autoNum = 90
-
-        val pArr = tv.get("players")
-        if (pArr != null) {
-            for (p in pArr) {
-                val pname = p.getString("name", "")
-                if (pname.isEmpty()) continue
-                val shirtVal = p.get("shirt_number")
-                val shirtNum: Int = if (shirtVal == null || shirtVal.isNull) {
-                    while (usedNumbers.contains(autoNum)) autoNum++
-                    autoNum++
-                } else {
-                    shirtVal.asInt()
-                }
-                usedNumbers.add(shirtNum)
-                val pos = mapPosition(pname, p.getString("position", "Midfielder"))
-                val rating = p.getInt("random_rating", 75)
-                players.add(Player(pname, pos, rating, shirtNum))
-            }
-        }
-
-        val (pri, sec) = colors(name)
-        val r = computeRatings(players)
-        val country = countryRoot.ifEmpty { countryFallback(leagueName) }
-
-        return Team(
-            league = leagueName,
-            country = country,
-            name = name,
-            short = shortCode(name),
-            primary = pri,
-            secondary = sec,
-            overall = r.overall,
-            attack = r.attack,
-            midfield = r.midfield,
-            defense = r.defense,
-            players = players,
-            manager = manager,
-            stadium = stadium,
-            season = season
+    private fun normClub(n: String): String {
+        var s = n.lowercase().trim().replace("&", "and")
+        s = s.replace(Regex("[^a-z0-9 ]"), " ")
+        val skip = setOf(
+            "fc", "afc", "cf", "sc", "ac", "as", "ss", "us", "club",
+            "de", "futbol", "calcio", "1909", "04", "05", "07", "1899",
+            "1846", "1907", "1913", "01", "29"
         )
+        return s.split(" ").filter { it.isNotEmpty() && it !in skip }.joinToString(" ")
     }
 
-    /**
-     * Loads every *.json file found in assets root, assets/dataset, assets/data.
-     * Groups teams by the root "league" value. Last JSON wins per team short code.
-     */
-    fun loadAll(): Map<String, List<Team>> {
-        val leagueMap = LinkedHashMap<String, LinkedHashMap<String, Team>>()
-        val paths = LinkedHashSet<String>()
+    private fun findBase(name: String, base: List<Team>): Team? {
+        val n = normClub(name)
+        base.firstOrNull { normClub(it.name) == n }?.let { return it }
+        if (n.isNotEmpty()) {
+            base.firstOrNull {
+                val b = normClub(it.name)
+                b.isNotEmpty() && (b.contains(n) || n.contains(b))
+            }?.let { return it }
+        }
+        return null
+    }
 
-        for (d in listOf("dataset", "data")) {
-            val dirHandle = try { Gdx.files.internal(d) } catch (e: Exception) { continue }
-            if (dirHandle.exists() && dirHandle.isDirectory) {
-                try {
-                    dirHandle.list().forEach { fh ->
-                        if (fh.name().endsWith(".json", ignoreCase = true)) {
-                            paths.add("$d/${fh.name()}")
-                        }
+    private fun autoShort(name: String): String {
+        val words = name.split(" ").filter { it.isNotEmpty() }
+        if (words.size >= 2) {
+            val s = words.take(3).map { it.first().uppercaseChar() }.joinToString("")
+            if (s.length == 3) return s
+        }
+        return name.filter { it.isLetter() }.take(3).uppercase().ifEmpty { "UNK" }
+    }
+
+    private fun hashColors(name: String): Pair<Color, Color> {
+        val h = name.hashCode()
+        val r = (((h shr 16) and 0xFF) / 255f) * 0.5f + 0.3f
+        val g = (((h shr 8) and 0xFF) / 255f) * 0.5f + 0.3f
+        val b = ((h and 0xFF) / 255f) * 0.5f + 0.3f
+        return Color(r, g, b, 1f) to Color.WHITE
+    }
+
+    private fun findJson(name: String): JsonValue? {
+        val upper = name.uppercase()
+        val underscore = upper.replace(" ", "_")
+        val names = listOf(upper, underscore).distinct()
+        val dirs = listOf("", "dataset/")
+        for (dir in dirs) {
+            for (n in names) {
+                val path = "$dir$n.json"
+                val f = try { Gdx.files.internal(path) } catch (e: Exception) { continue }
+                val ex = try { f.exists() } catch (e: Exception) { false }
+                if (ex) {
+                    try {
+                        Gdx.app?.log("PLData", "Found JSON $path")
+                        return JsonReader().parse(f)
+                    } catch (e: Exception) {
+                        Gdx.app?.log("PLData", "Parse error $path: ${e.message}")
                     }
-                } catch (_: Exception) { }
-            }
-        }
-
-        val knownNames = listOf(
-            "PREMIER_LEAGUE.json", "PREMIER LEAGUE.json",
-            "LA_LIGA.json", "LA LIGA.json",
-            "BUNDESLIGA.json",
-            "SERIE_A.json", "SERIE A.json",
-            "LIGUE_1.json", "LIGUE 1.json", "LIGUE1.json"
-        )
-        for (n in knownNames) {
-            paths.add(n)
-            paths.add("dataset/$n")
-            paths.add("data/$n")
-        }
-
-        for (p in paths) {
-            val f = try { Gdx.files.internal(p) } catch (e: Exception) { continue }
-            val exists = try { f.exists() } catch (e: Exception) { false }
-            if (!exists) continue
-            try {
-                val root = JsonReader().parse(f)
-                val leagueName = root.getString("league", "Unknown League")
-                val countryRoot = root.getString("country", "")
-                val seasonRoot = root.getString("season", "")
-                val teamsArr = root.get("teams") ?: continue
-                val leagueTeams = leagueMap.getOrPut(leagueName) { LinkedHashMap() }
-                for (tv in teamsArr) {
-                    val team = parseTeam(tv, leagueName, countryRoot, seasonRoot) ?: continue
-                    leagueTeams[team.short] = team
                 }
-                Gdx.app?.log("PLData", "Parsed $p -> $leagueName (${leagueTeams.size} teams)")
-            } catch (e: Exception) {
-                Gdx.app?.log("PLData", "Parse error in $p: ${e.message}")
             }
         }
-
-        val result = LinkedHashMap<String, List<Team>>()
-        for ((league, mapTeams) in leagueMap) {
-            if (mapTeams.isNotEmpty()) result[league] = mapTeams.values.toList()
-        }
-        Gdx.app?.log("PLData", "Loaded leagues: ${result.entries.joinToString { "${it.key}=${it.value.size}" }}")
-        return result
+        return null
     }
 
-    /** Convenience — flat list of all JSON-loaded teams */
-    fun load(): List<Team> = loadAll().values.flatten()
+    private fun parseTeams(
+        root: JsonValue,
+        leagueName: String,
+        base: List<Team>,
+        forcedCountry: String?,
+        forcedShort: String? = null,
+        forcedPri: Color? = null,
+        forcedSec: Color? = null
+    ): List<Team> {
+        val out = mutableListOf<Team>()
+        val rootCountry = root.getString("country", "")
+        val teamsArr = root.get("teams")
+
+        val entries: List<JsonValue> = when {
+            teamsArr != null && teamsArr.isArray -> {
+                val l = mutableListOf<JsonValue>()
+                for (v in teamsArr) l.add(v)
+                l
+            }
+            root.has("players") -> listOf(root)
+            else -> emptyList()
+        }
+
+        for (tv in entries) {
+            val name = tv.getString("team", forcedCountry ?: "").ifBlank { continue }
+            val players = mutableListOf<Player>()
+            val usedNumbers = mutableSetOf<Int>()
+            var autoNum = 90
+
+            val pArr = tv.get("players")
+            if (pArr != null) {
+                for (p in pArr) {
+                    val pname = p.getString("name", "")
+                    if (pname.isEmpty()) continue
+                    val shirtVal = p.get("shirt_number")
+                    val shirtNum: Int = if (shirtVal == null || shirtVal.isNull) {
+                        while (usedNumbers.contains(autoNum)) autoNum++
+                        autoNum++
+                    } else shirtVal.asInt()
+                    usedNumbers.add(shirtNum)
+                    val pos = mapPosition(pname, p.getString("position", "Midfielder"))
+                    val rating = p.getInt("random_rating", 75)
+                    players.add(Player(pname, pos, rating, shirtNum))
+                }
+            }
+            if (players.size < 11) {
+                Gdx.app?.log("PLData", "Skip $name (only ${players.size} players)")
+                continue
+            }
+
+            val baseMatch = if (forcedCountry != null) null else findBase(name, base)
+            val short = forcedShort
+                ?: TEAM_SHORTS[name]
+                ?: baseMatch?.short
+                ?: autoShort(name)
+
+            val (pri, sec) = when {
+                forcedPri != null && forcedSec != null -> forcedPri to forcedSec
+                baseMatch != null -> baseMatch.primary to baseMatch.secondary
+                else -> hashColors(name)
+            }
+
+            val country = when {
+                forcedCountry != null -> tv.getString("country", forcedCountry)
+                rootCountry.isNotEmpty() -> rootCountry
+                baseMatch != null -> baseMatch.country
+                else -> "Unknown"
+            }
+
+            val r = computeRatings(players)
+            val manager = tv.getString("manager", "")
+            val stadium = tv.getString("stadium", "")
+
+            out.add(
+                Team(
+                    league = leagueName,
+                    country = country,
+                    name = name,
+                    short = short,
+                    primary = pri,
+                    secondary = sec,
+                    overall = r.overall,
+                    attack = r.attack,
+                    midfield = r.midfield,
+                    defense = r.defense,
+                    players = players,
+                    manager = manager,
+                    stadium = stadium
+                )
+            )
+        }
+        return out
+    }
+
+    /** Loads all league JSONs + country JSONs present in assets. */
+    fun loadAll(baseTeams: List<Team>): Map<String, List<Team>> {
+        val out = LinkedHashMap<String, MutableList<Team>>()
+
+        for (lg in KNOWN_LEAGUES) {
+            val root = findJson(lg) ?: continue
+            val leagueFromJson = root.getString("league", lg).ifBlank { lg }
+            val list = parseTeams(root, leagueFromJson, baseTeams, null)
+            if (list.isNotEmpty()) {
+                out.getOrPut(leagueFromJson) { mutableListOf() }.addAll(list)
+                Gdx.app?.log("PLData", "League $leagueFromJson: ${list.size} teams")
+            }
+        }
+
+        val nat = mutableListOf<Team>()
+        for (c in CountryDb.all) {
+            val root = findJson(c.name) ?: continue
+            val (pri, sec) = CountryDb.colorPair(c)
+            val list = parseTeams(root, "National", baseTeams, c.name, c.code, pri, sec)
+            if (list.isNotEmpty()) {
+                nat.addAll(list)
+                Gdx.app?.log("PLData", "Nation ${c.name}: ${list.size} teams")
+            }
+        }
+        if (nat.isNotEmpty()) out["National"] = nat
+
+        return out
+    }
+
+    /** Compatibility — Premier League only */
+    fun load(): List<Team> =
+        try { loadAll(emptyList())["Premier League"] ?: emptyList() } catch (e: Exception) { emptyList() }
 
     fun diagnostic(): String = try {
-        val all = loadAll()
-        if (all.isEmpty()) "JSON: none loaded"
-        else "JSON: " + all.entries.joinToString { "${it.key}=${it.value.size}" }
+        val m = loadAll(emptyList())
+        if (m.isEmpty()) "JSON: none"
+        else "JSON: " + m.entries.joinToString(" ") { "${it.key}=${it.value.size}" }
     } catch (e: Exception) {
-        "JSON ERR: ${e.message}"
+        "JSON ERR ${e.message}"
     }
 }
