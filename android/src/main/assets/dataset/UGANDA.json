@@ -1,0 +1,223 @@
+{
+  "team": {
+    "name": "Uganda Cranes",
+    "coach": "Paul Put",
+    "stadium": [
+      "Mandela National Stadium (Namboole)",
+      "Hoima City Stadium"
+    ],
+    "rating_note": "Placeholder ratings (67-79) for display/testing.",
+    "players": [
+      {
+        "name": "Denis Onyango",
+        "nationality": "Uganda",
+        "club": "Mamelodi Sundowns",
+        "rating": 79,
+        "position": "Goalkeeper"
+      },
+      {
+        "name": "Kingdom Osayi",
+        "nationality": "Uganda",
+        "club": "Assyriska FF",
+        "rating": 71,
+        "position": "Goalkeeper"
+      },
+      {
+        "name": "David Lukwago",
+        "nationality": "Uganda",
+        "club": "SC Villa",
+        "rating": 69,
+        "position": "Goalkeeper"
+      },
+      {
+        "name": "David Udoh Akpan",
+        "nationality": "Uganda",
+        "club": "Mosta FC",
+        "rating": 68,
+        "position": "Goalkeeper"
+      },
+      {
+        "name": "Toby Sibbick",
+        "nationality": "Uganda",
+        "club": "Burton Albion",
+        "rating": 74,
+        "position": "Defender"
+      },
+      {
+        "name": "Jonathan Odongo",
+        "nationality": "Uganda",
+        "club": "Entebbe UPPC",
+        "rating": 67,
+        "position": "Defender"
+      },
+      {
+        "name": "Rogers Torach",
+        "nationality": "Uganda",
+        "club": "CS Constantine",
+        "rating": 72,
+        "position": "Defender"
+      },
+      {
+        "name": "Aziizi Kayondo",
+        "nationality": "Uganda",
+        "club": "Slovan Liberec",
+        "rating": 73,
+        "position": "Defender"
+      },
+      {
+        "name": "Kenneth Semakula",
+        "nationality": "Uganda",
+        "club": "Al Ittihad Alexandria",
+        "rating": 71,
+        "position": "Defender"
+      },
+      {
+        "name": "Nathan Asiimwe",
+        "nationality": "Uganda",
+        "club": "Salford City",
+        "rating": 70,
+        "position": "Defender"
+      },
+      {
+        "name": "Hilary Mukundane",
+        "nationality": "Uganda",
+        "club": "Vipers SC",
+        "rating": 69,
+        "position": "Defender"
+      },
+      {
+        "name": "Gavin Kizito",
+        "nationality": "Uganda",
+        "club": "Nairobi United",
+        "rating": 68,
+        "position": "Defender"
+      },
+      {
+        "name": "Majub Toto",
+        "nationality": "Uganda",
+        "club": "Atlanta United",
+        "rating": 72,
+        "position": "Defender"
+      },
+      {
+        "name": "Herbert Achayi",
+        "nationality": "Uganda",
+        "club": "KCCA FC",
+        "rating": 68,
+        "position": "Defender"
+      },
+      {
+        "name": "Herbert Bockhorn",
+        "nationality": "Uganda",
+        "club": "FC Magdeburg",
+        "rating": 74,
+        "position": "Defender"
+      },
+      {
+        "name": "Baba Alhassan",
+        "nationality": "Uganda",
+        "club": "Mardin 1969 Spor",
+        "rating": 70,
+        "position": "Midfielder"
+      },
+      {
+        "name": "Bobosi Byaruhanga",
+        "nationality": "Uganda",
+        "club": "Oakland Roots",
+        "rating": 73,
+        "position": "Midfielder"
+      },
+      {
+        "name": "Allan Oyirwoth",
+        "nationality": "Uganda",
+        "club": "Dunfermline",
+        "rating": 71,
+        "position": "Midfielder"
+      },
+      {
+        "name": "Joseph Seremba",
+        "nationality": "Uganda",
+        "club": "Nairobi United",
+        "rating": 68,
+        "position": "Midfielder"
+      },
+      {
+        "name": "Khalid Aucho",
+        "nationality": "Uganda",
+        "club": "Sidama Bunna",
+        "rating": 75,
+        "position": "Midfielder"
+      },
+      {
+        "name": "Abdoulaye Sissako",
+        "nationality": "Uganda",
+        "club": "St. Truidense",
+        "rating": 74,
+        "position": "Midfielder"
+      },
+      {
+        "name": "Allan Okello",
+        "nationality": "Uganda",
+        "club": "AS FAR",
+        "rating": 76,
+        "position": "Forward"
+      },
+      {
+        "name": "James Bogere",
+        "nationality": "Uganda",
+        "club": "AGF",
+        "rating": 72,
+        "position": "Forward"
+      },
+      {
+        "name": "Travis Mutyaba",
+        "nationality": "Uganda",
+        "club": "CS Sfaxien",
+        "rating": 73,
+        "position": "Forward"
+      },
+      {
+        "name": "Kelvin Boateng",
+        "nationality": "Uganda",
+        "club": "Austria Wien",
+        "rating": 74,
+        "position": "Forward"
+      },
+      {
+        "name": "Rogers Mato",
+        "nationality": "Uganda",
+        "club": "Hearts",
+        "rating": 75,
+        "position": "Forward"
+      },
+      {
+        "name": "Arnold Vula",
+        "nationality": "Uganda",
+        "club": "Beerschot",
+        "rating": 72,
+        "position": "Forward"
+      },
+      {
+        "name": "Sadam Masereka",
+        "nationality": "Uganda",
+        "club": "Colorado Springs Switchbacks",
+        "rating": 70,
+        "position": "Forward"
+      },
+      {
+        "name": "Denis Omedi",
+        "nationality": "Uganda",
+        "club": "Gor Mahia",
+        "rating": 71,
+        "position": "Forward"
+      },
+      {
+        "name": "Frank Ssebuufu",
+        "nationality": "Uganda",
+        "club": "SC Villa",
+        "rating": 70,
+        "position": "Forward"
+      }
+    ]
+  }
+}
