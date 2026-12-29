@@ -1,0 +1,339 @@
+{
+  "type": "league",
+  "league": "Belgian Pro League",
+  "country": "Belgium",
+  "teams": [
+    {
+      "team": "Club Brugge",
+      "manager": "Nicky Hayen",
+      "stadium": "Jan Breydel Stadium",
+      "players": [
+        {"name": "Simon Mignolet", "position": "GK", "rating": 82, "shirt_number": 1},
+        {"name": "Nordin Jackers", "position": "GK", "rating": 74, "shirt_number": 33},
+        {"name": "Brandon Mechele", "position": "CB", "rating": 77, "shirt_number": 4},
+        {"name": "Joel Ordóñez", "position": "CB", "rating": 76, "shirt_number": 44},
+        {"name": "Maxim De Cuyper", "position": "LB", "rating": 78, "shirt_number": 14},
+        {"name": "Bjorn Meijer", "position": "LB", "rating": 75, "shirt_number": 25},
+        {"name": "Joaquín Seys", "position": "RB", "rating": 74, "shirt_number": 65},
+        {"name": "Hans Vanaken", "position": "CM", "rating": 80, "shirt_number": 20},
+        {"name": "Ardon Jashari", "position": "CM", "rating": 78, "shirt_number": 16},
+        {"name": "Raphael Onyedika", "position": "CDM", "rating": 78, "shirt_number": 15},
+        {"name": "Hugo Vetlesen", "position": "CM", "rating": 76, "shirt_number": 7},
+        {"name": "Casper Nielsen", "position": "CM", "rating": 75, "shirt_number": 27},
+        {"name": "Christos Tzolis", "position": "LW", "rating": 79, "shirt_number": 10},
+        {"name": "Andreas Skov Olsen", "position": "RW", "rating": 78, "shirt_number": 30},
+        {"name": "Ferran Jutglà", "position": "ST", "rating": 76, "shirt_number": 9},
+        {"name": "Gustaf Nilsson", "position": "ST", "rating": 75, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "Anderlecht",
+      "manager": "David Hubert",
+      "stadium": "Lotto Park",
+      "players": [
+        {"name": "Kasper Schmeichel", "position": "GK", "rating": 79, "shirt_number": 1},
+        {"name": "Thomas Didillon", "position": "GK", "rating": 73, "shirt_number": 26},
+        {"name": "Jan-Carlo Simić", "position": "CB", "rating": 74, "shirt_number": 24},
+        {"name": "Jan Vertonghen", "position": "CB", "rating": 76, "shirt_number": 5},
+        {"name": "Killian Sardella", "position": "RB", "rating": 74, "shirt_number": 54},
+        {"name": "Ludwig Augustinsson", "position": "LB", "rating": 74, "shirt_number": 15},
+        {"name": "Mats Rits", "position": "CM", "rating": 74, "shirt_number": 8},
+        {"name": "Nathan De Cat", "position": "CM", "rating": 73, "shirt_number": 46},
+        {"name": "Theo Leoni", "position": "CAM", "rating": 74, "shirt_number": 71},
+        {"name": "Mario Stroeykens", "position": "CM", "rating": 75, "shirt_number": 18},
+        {"name": "Yari Verschaeren", "position": "CAM", "rating": 75, "shirt_number": 10},
+        {"name": "Anders Dreyer", "position": "RW", "rating": 77, "shirt_number": 17},
+        {"name": "Thorgan Hazard", "position": "LW", "rating": 76, "shirt_number": 11},
+        {"name": "Kasper Dolberg", "position": "ST", "rating": 78, "shirt_number": 9},
+        {"name": "Luis Vázquez", "position": "ST", "rating": 73, "shirt_number": 19},
+        {"name": "Francis Amuzu", "position": "LW", "rating": 75, "shirt_number": 7}
+      ]
+    },
+    {
+      "team": "Union Saint-Gilloise",
+      "manager": "Sébastien Pocognoli",
+      "stadium": "Stade Joseph Marien",
+      "players": [
+        {"name": "Anthony Moris", "position": "GK", "rating": 78, "shirt_number": 49},
+        {"name": "Joachim Imbrechts", "position": "GK", "rating": 70, "shirt_number": 34},
+        {"name": "Christian Burgess", "position": "CB", "rating": 76, "shirt_number": 16},
+        {"name": "Kevin Mac Allister", "position": "CB", "rating": 76, "shirt_number": 5},
+        {"name": "Ross Sykes", "position": "CB", "rating": 74, "shirt_number": 26},
+        {"name": "Alessio Castro-Montes", "position": "RB", "rating": 75, "shirt_number": 27},
+        {"name": "Fedde Leysen", "position": "LB", "rating": 72, "shirt_number": 3},
+        {"name": "Noah Sadiki", "position": "CDM", "rating": 76, "shirt_number": 4},
+        {"name": "Kamiel Van de Perre", "position": "CM", "rating": 72, "shirt_number": 25},
+        {"name": "Loïc Lapoussin", "position": "LM", "rating": 74, "shirt_number": 7},
+        {"name": "Anouar Ait El Hadj", "position": "CAM", "rating": 75, "shirt_number": 10},
+        {"name": "Mathias Rasmussen", "position": "CM", "rating": 72, "shirt_number": 8},
+        {"name": "Franjo Ivanović", "position": "ST", "rating": 77, "shirt_number": 9},
+        {"name": "Promise David", "position": "ST", "rating": 76, "shirt_number": 19},
+        {"name": "Mohammed Fuseini", "position": "RW", "rating": 74, "shirt_number": 11},
+        {"name": "Kevin Rodríguez", "position": "ST", "rating": 75, "shirt_number": 17}
+      ]
+    },
+    {
+      "team": "Genk",
+      "manager": "Thorsten Fink",
+      "stadium": "Cegeka Arena",
+      "players": [
+        {"name": "Mike Penders", "position": "GK", "rating": 76, "shirt_number": 30},
+        {"name": "Tom Vandenberghe", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Mujaid Sadick", "position": "CB", "rating": 74, "shirt_number": 5},
+        {"name": "Mark McKenzie", "position": "CB", "rating": 74, "shirt_number": 3},
+        {"name": "Zakaria El Ouahdi", "position": "RB", "rating": 74, "shirt_number": 22},
+        {"name": "Joris Kayembe", "position": "LB", "rating": 74, "shirt_number": 27},
+        {"name": "Josue Kongolo", "position": "CB", "rating": 70, "shirt_number": 4},
+        {"name": "Bryan Heynen", "position": "CM", "rating": 77, "shirt_number": 8},
+        {"name": "Patrik Hrosovsky", "position": "CM", "rating": 74, "shirt_number": 17},
+        {"name": "Jarne Steuckers", "position": "CAM", "rating": 75, "shirt_number": 10},
+        {"name": "Konstantinos Karetsas", "position": "CAM", "rating": 74, "shirt_number": 11},
+        {"name": "Luca Oyen", "position": "LW", "rating": 73, "shirt_number": 23},
+        {"name": "Tolu Arokodare", "position": "ST", "rating": 76, "shirt_number": 9},
+        {"name": "Christopher Bonsu Baah", "position": "RW", "rating": 75, "shirt_number": 7},
+        {"name": "Noah Adedeji-Sternberg", "position": "RW", "rating": 72, "shirt_number": 30}
+      ]
+    },
+    {
+      "team": "Royal Antwerp",
+      "manager": "Jonas De Roeck",
+      "stadium": "Bosuilstadion",
+      "players": [
+        {"name": "Senne Lammens", "position": "GK", "rating": 75, "shirt_number": 1},
+        {"name": "Ortwin De Wolf", "position": "GK", "rating": 71, "shirt_number": 24},
+        {"name": "Zeno Van Den Bosch", "position": "CB", "rating": 75, "shirt_number": 4},
+        {"name": "Jelle Bataille", "position": "RB", "rating": 74, "shirt_number": 27},
+        {"name": "Kobe Corbanie", "position": "CB", "rating": 72, "shirt_number": 14},
+        {"name": "Bjorn Engels", "position": "CB", "rating": 73, "shirt_number": 3},
+        {"name": "Dennis Praet", "position": "CM", "rating": 76, "shirt_number": 10},
+        {"name": "Mahamadou Doumbia", "position": "CM", "rating": 74, "shirt_number": 8},
+        {"name": "Eliot Matazo", "position": "CDM", "rating": 74, "shirt_number": 6},
+        {"name": "Hamza Yusuf", "position": "CAM", "rating": 73, "shirt_number": 22},
+        {"name": "Vincent Janssen", "position": "ST", "rating": 75, "shirt_number": 9},
+        {"name": "Gyrano Kerk", "position": "RW", "rating": 73, "shirt_number": 7},
+        {"name": "Chidera Ejuke", "position": "LW", "rating": 74, "shirt_number": 11},
+        {"name": "Mohammed Amin Bouzidi", "position": "ST", "rating": 71, "shirt_number": 17}
+      ]
+    },
+    {
+      "team": "Gent",
+      "manager": "Wouter Vrancken",
+      "stadium": "Planet Group Arena",
+      "players": [
+        {"name": "Davy Roef", "position": "GK", "rating": 74, "shirt_number": 1},
+        {"name": "Niels De Pauw", "position": "GK", "rating": 70, "shirt_number": 24},
+        {"name": "Jordan Torunarigha", "position": "CB", "rating": 74, "shirt_number": 23},
+        {"name": "Daniel Schmidt", "position": "CB", "rating": 74, "shirt_number": 4},
+        {"name": "Matisse Samoise", "position": "RB", "rating": 73, "shirt_number": 27},
+        {"name": "Nurio Fortuna", "position": "LB", "rating": 73, "shirt_number": 14},
+        {"name": "Julien De Sart", "position": "CDM", "rating": 74, "shirt_number": 6},
+        {"name": "Sven Kums", "position": "CM", "rating": 74, "shirt_number": 10},
+        {"name": "Omri Gandelman", "position": "CM", "rating": 74, "shirt_number": 8},
+        {"name": "Franck Surdez", "position": "CAM", "rating": 72, "shirt_number": 11},
+        {"name": "Max Dean", "position": "ST", "rating": 73, "shirt_number": 9},
+        {"name": "Andri Gudjohnsen", "position": "ST", "rating": 74, "shirt_number": 19},
+        {"name": "Momodou Sonko", "position": "RW", "rating": 73, "shirt_number": 7}
+      ]
+    },
+    {
+      "team": "Standard Liège",
+      "manager": "Ivan Leko",
+      "stadium": "Maurice Dufrasne Stadium",
+      "players": [
+        {"name": "Arnaud Bodart", "position": "GK", "rating": 74, "shirt_number": 16},
+        {"name": "Matthieu Epolo", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Henry Lawrence", "position": "CB", "rating": 72, "shirt_number": 30},
+        {"name": "Bosko Sutalo", "position": "CB", "rating": 72, "shirt_number": 15},
+        {"name": "Marlon Fossey", "position": "RB", "rating": 72, "shirt_number": 18},
+        {"name": "Souleyman Doumbia", "position": "LB", "rating": 72, "shirt_number": 17},
+        {"name": "Aiden O'Neill", "position": "CDM", "rating": 73, "shirt_number": 6},
+        {"name": "Marko Bulat", "position": "CM", "rating": 72, "shirt_number": 8},
+        {"name": "Sacha Banse", "position": "CM", "rating": 71, "shirt_number": 27},
+        {"name": "Kelvin Yeboah", "position": "ST", "rating": 74, "shirt_number": 9},
+        {"name": "Andi Zeqiri", "position": "ST", "rating": 73, "shirt_number": 19},
+        {"name": "Moussa Djenepo", "position": "LW", "rating": 73, "shirt_number": 21},
+        {"name": "Grejohn Kyei", "position": "ST", "rating": 71, "shirt_number": 7}
+      ]
+    },
+    {
+      "team": "Cercle Brugge",
+      "manager": "Miron Muslic",
+      "stadium": "Jan Breydel Stadium",
+      "players": [
+        {"name": "Warleson", "position": "GK", "rating": 72, "shirt_number": 1},
+        {"name": "Senna Miangue", "position": "CB", "rating": 70, "shirt_number": 24},
+        {"name": "Boris Popovic", "position": "CB", "rating": 72, "shirt_number": 4},
+        {"name": "Christiaan Ravych", "position": "CB", "rating": 71, "shirt_number": 2},
+        {"name": "Florián Thévé", "position": "RB", "rating": 70, "shirt_number": 30},
+        {"name": "Erick Nunes", "position": "RB", "rating": 71, "shirt_number": 22},
+        {"name": "Lawrence Agyekum", "position": "CM", "rating": 70, "shirt_number": 8},
+        {"name": "Hannes Van der Bruggen", "position": "CM", "rating": 72, "shirt_number": 10},
+        {"name": "Abdoul Kader Ouattara", "position": "LW", "rating": 71, "shirt_number": 14},
+        {"name": "Felipe Augusto", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Kazeem Olaigbe", "position": "LW", "rating": 72, "shirt_number": 17},
+        {"name": "Malamine Efekele", "position": "RW", "rating": 71, "shirt_number": 7},
+        {"name": "Alan Minda", "position": "ST", "rating": 71, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "Mechelen",
+      "manager": "Besnik Hasi",
+      "stadium": "AFAS Stadion",
+      "players": [
+        {"name": "Gaëtan Coucke", "position": "GK", "rating": 72, "shirt_number": 1},
+        {"name": "Nick Vandermarliere", "position": "GK", "rating": 69, "shirt_number": 26},
+        {"name": "Jules Van Cleemput", "position": "CB", "rating": 71, "shirt_number": 4},
+        {"name": "José Marsà", "position": "CB", "rating": 72, "shirt_number": 3},
+        {"name": "Rafik Belghali", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Elias Cobbaut", "position": "CB", "rating": 72, "shirt_number": 14},
+        {"name": "Jannes Van Hecke", "position": "CM", "rating": 72, "shirt_number": 8},
+        {"name": "Kerim Mrabti", "position": "CAM", "rating": 74, "shirt_number": 10},
+        {"name": "Rob Schoofs", "position": "CM", "rating": 73, "shirt_number": 6},
+        {"name": "Patrick Pflücke", "position": "CAM", "rating": 72, "shirt_number": 7},
+        {"name": "Lion Lauberbach", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Normann Cahlsen", "position": "RW", "rating": 70, "shirt_number": 11},
+        {"name": "Bilal Bafdili", "position": "LW", "rating": 70, "shirt_number": 17}
+      ]
+    },
+    {
+      "team": "Charleroi",
+      "manager": "Rik De Mil",
+      "stadium": "Stade du Pays de Charleroi",
+      "players": [
+        {"name": "Mohamed Koné", "position": "GK", "rating": 72, "shirt_number": 1},
+        {"name": "Martin Delavallée", "position": "GK", "rating": 69, "shirt_number": 16},
+        {"name": "Aiham Ousou", "position": "CB", "rating": 72, "shirt_number": 5},
+        {"name": "Stelios Andreou", "position": "CB", "rating": 72, "shirt_number": 4},
+        {"name": "Zan Rogelj", "position": "CB", "rating": 71, "shirt_number": 3},
+        {"name": "Etienne Camara", "position": "CDM", "rating": 72, "shirt_number": 8},
+        {"name": "Adem Zorgane", "position": "CM", "rating": 74, "shirt_number": 6},
+        {"name": "Daan Heymans", "position": "CAM", "rating": 74, "shirt_number": 10},
+        {"name": "Vetle Dragsnes", "position": "CM", "rating": 72, "shirt_number": 27},
+        {"name": "Youssouph Badji", "position": "ST", "rating": 73, "shirt_number": 9},
+        {"name": "Parfait Guiagon", "position": "ST", "rating": 72, "shirt_number": 17},
+        {"name": "Isaac Mbenza", "position": "LW", "rating": 73, "shirt_number": 7},
+        {"name": "Antoine Bernier", "position": "RW", "rating": 71, "shirt_number": 11}
+      ]
+    },
+    {
+      "team": "Westerlo",
+      "manager": "Bob Peeters",
+      "stadium": "Het Kuipje",
+      "players": [
+        {"name": "Koen Van Langendonck", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Sinan Bolat", "position": "GK", "rating": 71, "shirt_number": 13},
+        {"name": "Roman Neustädter", "position": "CB", "rating": 70, "shirt_number": 22},
+        {"name": "Bryan Reynolds", "position": "RB", "rating": 71, "shirt_number": 30},
+        {"name": "Emin Bayram", "position": "CB", "rating": 71, "shirt_number": 4},
+        {"name": "Ravil Tagir", "position": "CB", "rating": 70, "shirt_number": 24},
+        {"name": "Thomas Van den Keybus", "position": "CM", "rating": 70, "shirt_number": 8},
+        {"name": "Dogucan Haspolat", "position": "CDM", "rating": 70, "shirt_number": 6},
+        {"name": "Alfie Devine", "position": "CAM", "rating": 73, "shirt_number": 10},
+        {"name": "Lukas Van Eenoo", "position": "CM", "rating": 70, "shirt_number": 27},
+        {"name": "Matija Frigan", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Josimar Alcócer", "position": "ST", "rating": 70, "shirt_number": 17},
+        {"name": "Allahyar Sayyadmanesh", "position": "ST", "rating": 73, "shirt_number": 7}
+      ]
+    },
+    {
+      "team": "Sint-Truiden",
+      "manager": "Felice Mazzu",
+      "stadium": "Stayen",
+      "players": [
+        {"name": "Leo Kokubo", "position": "GK", "rating": 72, "shirt_number": 1},
+        {"name": "Jo Coppens", "position": "GK", "rating": 68, "shirt_number": 12},
+        {"name": "Bruno Godeau", "position": "CB", "rating": 71, "shirt_number": 5},
+        {"name": "Wolke Janssens", "position": "CB", "rating": 70, "shirt_number": 4},
+        {"name": "Rein Van Helden", "position": "CB", "rating": 70, "shirt_number": 3},
+        {"name": "Rihito Yamamoto", "position": "CDM", "rating": 71, "shirt_number": 6},
+        {"name": "Joel Chima Fujita", "position": "CM", "rating": 72, "shirt_number": 24},
+        {"name": "Ryotaro Ito", "position": "CM", "rating": 72, "shirt_number": 8},
+        {"name": "Aboubakary Koita", "position": "LW", "rating": 73, "shirt_number": 7},
+        {"name": "Daichi Hayashi", "position": "ST", "rating": 73, "shirt_number": 9},
+        {"name": "Kahveh Zahiroleslam", "position": "ST", "rating": 72, "shirt_number": 11},
+        {"name": "Bill Lathouwers", "position": "ST", "rating": 70, "shirt_number": 17},
+        {"name": "Joselpho Barnes", "position": "CB", "rating": 69, "shirt_number": 22}
+      ]
+    },
+    {
+      "team": "OH Leuven",
+      "manager": "Oscar Garcia",
+      "stadium": "Den Dreef",
+      "players": [
+        {"name": "Tobe Leysen", "position": "GK", "rating": 71, "shirt_number": 1},
+        {"name": "Cisse Sandra", "position": "GK", "rating": 68, "shirt_number": 26},
+        {"name": "Mathieu Maertens", "position": "CB", "rating": 70, "shirt_number": 5},
+        {"name": "Federico Ricca", "position": "CB", "rating": 71, "shirt_number": 4},
+        {"name": "Ewoud Pletinckx", "position": "CB", "rating": 70, "shirt_number": 3},
+        {"name": "Hamza Mendyl", "position": "LB", "rating": 70, "shirt_number": 14},
+        {"name": "Birger Verstraete", "position": "CDM", "rating": 71, "shirt_number": 6},
+        {"name": "Ezechiel Banzuzi", "position": "CM", "rating": 73, "shirt_number": 8},
+        {"name": "Siebe Schrijvers", "position": "CAM", "rating": 72, "shirt_number": 10},
+        {"name": "Jón Dagur Þorsteinsson", "position": "LW", "rating": 73, "shirt_number": 7},
+        {"name": "Chukwubuikem Ikwuemesi", "position": "ST", "rating": 72, "shirt_number": 9},
+        {"name": "Konan N'Dri", "position": "LW", "rating": 72, "shirt_number": 11},
+        {"name": "Mickaël Biron", "position": "ST", "rating": 72, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "Kortrijk",
+      "manager": "Freyr Alexandersson",
+      "stadium": "Guldensporen Stadion",
+      "players": [
+        {"name": "Lucas Pirard", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Marc-Antoine De Wolf", "position": "GK", "rating": 68, "shirt_number": 26},
+        {"name": "João Silva", "position": "CB", "rating": 70, "shirt_number": 4},
+        {"name": "Haruya Fujii", "position": "CB", "rating": 70, "shirt_number": 3},
+        {"name": "Gary Magnée", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Nayel Mehssatou", "position": "LB", "rating": 70, "shirt_number": 14},
+        {"name": "Abdoulaye Sissako", "position": "CDM", "rating": 72, "shirt_number": 6},
+        {"name": "Massimo Bruno", "position": "CM", "rating": 71, "shirt_number": 8},
+        {"name": "Iver Fossum", "position": "CM", "rating": 71, "shirt_number": 10},
+        {"name": "Ayoub Ait El Hadj", "position": "CAM", "rating": 69, "shirt_number": 7},
+        {"name": "Jonathan Afolabi", "position": "ST", "rating": 71, "shirt_number": 9},
+        {"name": "Bill Antonio", "position": "ST", "rating": 70, "shirt_number": 19},
+        {"name": "Nacho Ferri", "position": "ST", "rating": 70, "shirt_number": 17}
+      ]
+    },
+    {
+      "team": "Beerschot",
+      "manager": "Dirk Kuyt",
+      "stadium": "Olympisch Stadion",
+      "players": [
+        {"name": "Davor Matijaš", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Nick Shinton", "position": "GK", "rating": 68, "shirt_number": 26},
+        {"name": "Ayrton Mboko", "position": "CB", "rating": 69, "shirt_number": 4},
+        {"name": "Hervé Matthys", "position": "CB", "rating": 70, "shirt_number": 3},
+        {"name": "Brian Plat", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Emile Mawussi Djoum", "position": "CB", "rating": 69, "shirt_number": 5},
+        {"name": "Welat Cagro", "position": "CDM", "rating": 69, "shirt_number": 6},
+        {"name": "Thibaud Verlinden", "position": "LW", "rating": 72, "shirt_number": 7},
+        {"name": "Ryan Sanusi", "position": "CM", "rating": 70, "shirt_number": 10},
+        {"name": "Ewan Henderson", "position": "CM", "rating": 70, "shirt_number": 8},
+        {"name": "Tom Reyners", "position": "ST", "rating": 71, "shirt_number": 9},
+        {"name": "Chike Van Riel", "position": "LW", "rating": 68, "shirt_number": 11},
+        {"name": "Marwan Al-Sahafi", "position": "ST", "rating": 70, "shirt_number": 19}
+      ]
+    },
+    {
+      "team": "Dender",
+      "manager": "Vincent Euvrard",
+      "stadium": "Dender Football Complex",
+      "players": [
+        {"name": "Xavier Gies", "position": "GK", "rating": 70, "shirt_number": 1},
+        {"name": "Yari De Smet", "position": "GK", "rating": 67, "shirt_number": 26},
+        {"name": "Kéres Masangu", "position": "CB", "rating": 69, "shirt_number": 4},
+        {"name": "David Hrncar", "position": "RB", "rating": 70, "shirt_number": 2},
+        {"name": "Joedrick Pupe", "position": "CB", "rating": 70, "shirt_number": 5},
+        {"name": "Gilles Ruyssen", "position": "CB", "rating": 69, "shirt_number": 3},
+        {"name": "Dylan Ragolle", "position": "LB", "rating": 69, "shirt_number": 14},
+        {"name": "Lennard Hens", "position": "CM", "rating": 70, "shirt_number": 8},
+        {"name": "Mohamed Berte", "position": "CDM", "rating": 69, "shirt_number": 6},
+        {"name": "Ragnar Oratmangoen", "position": "LW", "rating": 71, "shirt_number": 11},
+        {"name": "Bruny Nsimba", "position": "ST", "rating": 71, "shirt_number": 9},
+        {"name": "Ali Akman", "position": "ST", "rating": 71, "shirt_number": 19},
+        {"name": "Jordi Liongola", "position": "RW", "rating": 70, "shirt_number": 7}
+      ]
+    }
+  ]
+}
