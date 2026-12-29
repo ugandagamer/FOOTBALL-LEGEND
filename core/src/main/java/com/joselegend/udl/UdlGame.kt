@@ -38,7 +38,6 @@ class UdlGame : Game() {
         shapes = ShapeRenderer()
         camera = OrthographicCamera()
 
-        // Smooth scaled text instead of pixelated nearest-neighbour font
         font = BitmapFont().apply {
             region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
             setUseIntegerPositions(false)
@@ -50,14 +49,15 @@ class UdlGame : Game() {
     }
 
     override fun dispose() {
-    masterLeague?.saveToFile()
-    batch.dispose()
-    shapes.dispose()
-    font.dispose()
-}
+        masterLeague?.saveToFile()
+        batch.dispose()
+        shapes.dispose()
+        font.dispose()
+    }
 
-override fun pause() {
-    masterLeague?.saveToFile()
+    override fun pause() {
+        masterLeague?.saveToFile()
+    }
 }
 
 class SplashScreen(private val game: UdlGame) : Screen {
@@ -147,15 +147,12 @@ class SplashScreen(private val game: UdlGame) : Screen {
         Gdx.gl.glEnable(GL20.GL_BLEND)
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
 
-        // ---------- Shapes pass ----------
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        // Dark stadium background
         game.shapes.color = Palette.BG_DARK
         game.shapes.rect(0f, 0f, viewport.worldWidth, viewport.worldHeight)
 
-        // Subtle pitch stripes
         val stripes = 12
         val stripeW = viewport.worldWidth / stripes
         val stripeColor = Color(0.07f, 0.13f, 0.12f, 1f)
@@ -164,20 +161,17 @@ class SplashScreen(private val game: UdlGame) : Screen {
             game.shapes.rect(stripeW * i, 0f, stripeW, viewport.worldHeight)
         }
 
-        // Hero card
         Ui.shadow(game.shapes, cardX, cardY, cardW, cardH, 28f, 0.45f)
         Ui.roundedRectBordered(
             game.shapes, cardX, cardY, cardW, cardH,
             28f, Palette.SURFACE, Palette.BORDER, 2f
         )
 
-        // "CAREER MODE" pill
         Ui.roundedRectFilled(
             game.shapes, pillX, pillY, pillW, pillH,
             pillH / 2f, Palette.PITCH_GREEN
         )
 
-        // START button
         val yOff = if (pressed) -3f else 0f
         val btnBg = if (pressed) {
             Palette.ACCENT_GOLD.cpy().lerp(Color.BLACK, 0.22f)
@@ -195,7 +189,6 @@ class SplashScreen(private val game: UdlGame) : Screen {
 
         game.shapes.end()
 
-        // ---------- Text pass ----------
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
