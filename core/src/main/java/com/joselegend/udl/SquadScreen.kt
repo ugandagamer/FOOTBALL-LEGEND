@@ -23,6 +23,9 @@ class SquadScreen(private val game: UdlGame) : Screen {
     private val starterRects = mutableListOf<Pair<Rectangle, Player>>()
     private val benchRects = mutableListOf<Pair<Rectangle, Player>>()
 
+    private val benchScroll = ScrollState()
+    private var scrollStartedOnBench = false
+
     private var selectedStarter: Player? = null
     private var team: Team = Db.allTeams().first()
 
@@ -36,6 +39,13 @@ class SquadScreen(private val game: UdlGame) : Screen {
     private val margin = 40f
     private val rowH = 42f
     private val rowGap = 4f
+
+    // layout helpers populated each frame
+    private var colWFrame = 0f
+    private var leftXFrame = 0f
+    private var rightXFrame = 0f
+    private var listTopFrame = 0f
+    private var benchVisibleBottom = 60f
 
     private fun ratingTier(r: Int): Color = when {
         r >= 85 -> Color(1f, 0.84f, 0.25f, 1f)
@@ -54,6 +64,8 @@ class SquadScreen(private val game: UdlGame) : Screen {
         team = game.playerTeam ?: Db.allTeams().first()
         pressedKey = null
         downAction = null
+        benchScroll.reset()
+        scrollStartedOnBench = false
 
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
@@ -62,6 +74,10 @@ class SquadScreen(private val game: UdlGame) : Screen {
                 touchMoved = false
                 downAction = null
                 pressedKey = null
+
+                // Did this touch start inside the bench area?
+                scrollStartedOnBench = tmp.x >= rightXFrame && tmp.y <= listTopFrame
+                if (scrollStartedOnBench) benchScroll.touchDown(tmp.y)
 
                 if (backRect.contains(tmp.x, tmp.y)) {
                     pressedKey = "back"
@@ -95,6 +111,7 @@ class SquadScreen(private val game: UdlGame) : Screen {
 
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
+                if (scrollStartedOnBench) benchScroll.touchDragged(tmp.y)
                 if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) {
                     touchMoved = true
                     pressedKey = null
@@ -103,6 +120,8 @@ class SquadScreen(private val game: UdlGame) : Screen {
             }
 
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
+                benchScroll.touchUp()
+                scrollStartedOnBench = false
                 if (!touchMoved) downAction?.invoke()
                 downAction = null
                 pressedKey = null
@@ -123,7 +142,22 @@ class SquadScreen(private val game: UdlGame) : Screen {
         }
     }
 
+    /** Convert world rect to screen pixels and enable scissor clipping. */
+    private fun enableBenchScissor(x: Float, y: Float, w: Float, h: Float) {
+        val screenW = Gdx.graphics.width.toFloat()
+        val screenH = Gdx.graphics.height.toFloat()
+        val scaleX = screenW / viewport.worldWidth
+        val scaleY = screenH / viewport.worldHeight
+        val sX = (x * scaleX).toInt()
+        val sW = (w * scaleX).toInt()
+        val sH = (h * scaleY).toInt()
+        val sY = (screenH - (y + h) * scaleY).toInt()
+        Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST)
+        Gdx.gl.glScissor(sX.coerceAtLeast(0), sY.coerceAtLeast(0), sW.coerceAtLeast(0), sH.coerceAtLeast(0))
+    }
+
     override fun render(delta: Float) {
+        benchScroll.update(delta)
         Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
         Gdx.gl.glEnable(GL20.GL_BLEND)
@@ -145,6 +179,19 @@ class SquadScreen(private val game: UdlGame) : Screen {
         val rightX = w / 2f + margin / 2f
         val sectionHeaderCy = h - headerH - 30f
         val listTop = sectionHeaderCy - 26f
+
+        // Store layout for touch handling
+        colWFrame = colW
+        leftXFrame = leftX
+        rightXFrame = rightX
+        listTopFrame = listTop
+        benchVisibleBottom = 60f
+
+        // Compute bench scroll range
+        val benchContentH = bench.size * (rowH + rowGap)
+        val benchVisibleH = (listTop - benchVisibleBottom).coerceAtLeast(1f)
+        benchScroll.maxOffset = maxOf(0f, benchContentH - benchVisibleH)
+        benchScroll.offset = benchScroll.offset.coerceIn(0f, benchScroll.maxOffset)
 
         starterRects.clear()
         benchRects.clear()
@@ -188,7 +235,7 @@ class SquadScreen(private val game: UdlGame) : Screen {
             resetRect.width, resetRect.height, 10f, resetBg,
             Color(0.95f, 0.4f, 0.4f, 0.55f), 2f)
 
-        // Starter rows
+        // Starter rows (fixed, no scroll)
         starters.forEachIndexed { i, p ->
             val rowY = listTop - rowH - i * (rowH + rowGap)
             val rect = Rectangle(leftX, rowY, colW, rowH)
@@ -225,9 +272,13 @@ class SquadScreen(private val game: UdlGame) : Screen {
                 ratingW, ratingH, 6f, rc)
         }
 
-        // Bench rows
+        // Bench rows WITH scissor clipping + scroll offset
+        enableBenchScissor(rightX - 4f, benchVisibleBottom, colW + 8f, listTop - benchVisibleBottom + 4f)
         bench.forEachIndexed { i, p ->
-            val rowY = listTop - rowH - i * (rowH + rowGap)
+            val rowY = listTop - rowH - i * (rowH + rowGap) + benchScroll.offset
+            val rowTop = rowY + rowH
+            if (rowTop <= benchVisibleBottom || rowY >= listTop) return@forEachIndexed
+
             val rect = Rectangle(rightX, rowY, colW, rowH)
             benchRects.add(rect to p)
             val isPressed = pressedKey == "bench:${p.number}"
@@ -256,6 +307,23 @@ class SquadScreen(private val game: UdlGame) : Screen {
             val ratingX = rect.x + rect.width - ratingW - ratingRightPad
             Ui.roundedRectFilled(game.shapes, ratingX, numCy - ratingH / 2f,
                 ratingW, ratingH, 6f, rc)
+        }
+        Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST)
+
+        // Bench scrollbar (drawn after clip is disabled)
+        if (benchScroll.maxOffset > 0f) {
+            val trackX = rightX + colW + 6f
+            val trackW = 5f
+            val trackH = (listTop - benchVisibleBottom).coerceAtLeast(1f)
+            val ratio = (benchVisibleH / benchContentH).coerceIn(0.05f, 1f)
+            val thumbH = (trackH * ratio).coerceAtLeast(28f)
+            val travel = (trackH - thumbH).coerceAtLeast(1f)
+            val scrollRatio = if (benchScroll.maxOffset > 0f) benchScroll.offset / benchScroll.maxOffset else 0f
+            val thumbY = listTop - thumbH - travel * scrollRatio.coerceIn(0f, 1f)
+            Ui.roundedRectFilled(game.shapes, trackX, benchVisibleBottom, trackW, trackH, trackW / 2f,
+                Color(1f, 1f, 1f, 0.10f))
+            Ui.roundedRectFilled(game.shapes, trackX, thumbY, trackW, thumbH, trackW / 2f,
+                Color(0.4f, 0.7f, 0.95f, 0.85f))
         }
 
         game.shapes.end()
@@ -300,7 +368,8 @@ class SquadScreen(private val game: UdlGame) : Screen {
                 Color(0.06f, 0.08f, 0.12f, 1f))
         }
 
-        // Bench text
+        // Bench text WITH scissor
+        enableBenchScissor(rightX - 4f, benchVisibleBottom, colW + 8f, listTop - benchVisibleBottom + 4f)
         benchRects.forEach { (rect, p) ->
             val numCy = rect.y + rect.height / 2f
             val pillX = rect.x + pillXOffset
@@ -323,6 +392,7 @@ class SquadScreen(private val game: UdlGame) : Screen {
             drawCentered("${p.rating}", ratingX + ratingW / 2f, numCy, 1.05f,
                 Color(0.06f, 0.08f, 0.12f, 1f))
         }
+        Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST)
 
         // Hint
         if (selectedStarter != null) {
