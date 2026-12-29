@@ -1,0 +1,4517 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "La Liga 2026/27 Clubs Dataset (with random_rating)",
+  "season": "2026/27",
+  "league": "La Liga",
+  "club_count": 20,
+  "total_players": 618,
+  "schema": {
+    "type": "object",
+    "required": [
+      "season",
+      "league",
+      "clubs"
+    ],
+    "properties": {
+      "season": {
+        "type": "string"
+      },
+      "league": {
+        "type": "string"
+      },
+      "clubs": {
+        "type": "array",
+        "minItems": 20,
+        "maxItems": 20,
+        "items": {
+          "type": "object",
+          "required": [
+            "club",
+            "players"
+          ],
+          "properties": {
+            "club": {
+              "type": "string"
+            },
+            "players": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "shirt_number",
+                  "player",
+                  "position",
+                  "nationality",
+                  "random_rating"
+                ],
+                "properties": {
+                  "shirt_number": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "player": {
+                    "type": "string"
+                  },
+                  "position": {
+                    "type": "string"
+                  },
+                  "nationality": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "random_rating": {
+                    "type": "integer",
+                    "minimum": 55,
+                    "maximum": 95
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "clubs": [
+    {
+      "club": "Athletic Club",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Unai Simón",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 13,
+          "player": "Álex Padilla",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 87
+        },
+        {
+          "shirt_number": 3,
+          "player": "Dani Vivian",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 4,
+          "player": "Aitor Paredes",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 5,
+          "player": "Yeray Álvarez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 12,
+          "player": "Jesús Areso",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 14,
+          "player": "Aymeric Laporte",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 15,
+          "player": "Hugo Rincón",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 17,
+          "player": "Yuri Berchiche",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 30,
+          "player": "Iker Monreal",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 31,
+          "player": "Johaneko Louis-Jean",
+          "position": "Defender",
+          "nationality": "France",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 36,
+          "player": "Larrea",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": null,
+          "player": "Unai Egiluz",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 6,
+          "player": "Beñat Prados",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 88
+        },
+        {
+          "shirt_number": 8,
+          "player": "Oihan Sancet",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 87
+        },
+        {
+          "shirt_number": 16,
+          "player": "Iñigo Ruiz de Galarreta",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 18,
+          "player": "Mikel Jauregizar",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 20,
+          "player": "Alejandro Rego",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 23,
+          "player": "Robert Navarro",
+          "position": "Midfielder / Attacker",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 24,
+          "player": "Beñat Gerenabarrena",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 28,
+          "player": "Peio Canales",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 44,
+          "player": "Selton Sánchez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 7,
+          "player": "Álex Berenguer",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 9,
+          "player": "Iñaki Williams",
+          "position": "Forward",
+          "nationality": "Ghana",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 10,
+          "player": "Nico Williams",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 11,
+          "player": "Gorka Guruzeta",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 21,
+          "player": "Maroan Sannadi",
+          "position": "Forward",
+          "nationality": "Morocco / Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 22,
+          "player": "Nico Serrano",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 25,
+          "player": "Álvaro Djaló",
+          "position": "Forward",
+          "nationality": "Spain / Guinea-Bissau",
+          "random_rating": 83
+        }
+      ]
+    },
+    {
+      "club": "Atlético Madrid",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Juan Musso",
+          "position": "Goalkeeper",
+          "nationality": "Argentina",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 13,
+          "player": "Jan Oblak",
+          "position": "Goalkeeper",
+          "nationality": "Slovenia",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 25,
+          "player": "Salvador Esquivel",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 87
+        },
+        {
+          "shirt_number": 17,
+          "player": "Dávid Hancko",
+          "position": "Defender",
+          "nationality": "Slovakia",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 18,
+          "player": "Marc Pubill",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 21,
+          "player": "Cristian Romero",
+          "position": "Defender",
+          "nationality": "Argentina",
+          "random_rating": 89
+        },
+        {
+          "shirt_number": 22,
+          "player": "Álex Grimaldo",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 24,
+          "player": "Robin Le Normand",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 27,
+          "player": "Jorge Domínguez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 30,
+          "player": "Dani Martínez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 45,
+          "player": "Javier Gil",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 3,
+          "player": "Obed Vargas",
+          "position": "Midfielder",
+          "nationality": "Mexico",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 4,
+          "player": "Rodrigo Mendoza",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 5,
+          "player": "Johnny Cardoso",
+          "position": "Midfielder",
+          "nationality": "United States",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 6,
+          "player": "Koke",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 90
+        },
+        {
+          "shirt_number": 7,
+          "player": "Lee Kang-in",
+          "position": "Midfielder",
+          "nationality": "South Korea",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 8,
+          "player": "Pablo Barrios",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 10,
+          "player": "Álex Baena",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 14,
+          "player": "Marcos Llorente",
+          "position": "Midfielder / Defender",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 16,
+          "player": "Arnau Ortiz",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 23,
+          "player": "Morten Hjulmand",
+          "position": "Midfielder",
+          "nationality": "Denmark",
+          "random_rating": 88
+        },
+        {
+          "shirt_number": 26,
+          "player": "Romeo Hueso",
+          "position": "Midfielder / Defender",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 46,
+          "player": "Jorge Castillo",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 9,
+          "player": "Alexander Sørloth",
+          "position": "Forward",
+          "nationality": "Norway",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 11,
+          "player": "Ademola Lookman",
+          "position": "Forward",
+          "nationality": "Nigeria",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 15,
+          "player": "Jonathan David",
+          "position": "Forward",
+          "nationality": "Canada",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 19,
+          "player": "Julián Álvarez",
+          "position": "Forward",
+          "nationality": "Argentina",
+          "random_rating": 87
+        },
+        {
+          "shirt_number": 20,
+          "player": "Giuliano Simeone",
+          "position": "Forward / Midfielder",
+          "nationality": "Argentina",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 29,
+          "player": "Miguel Cubo",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 43,
+          "player": "Marc Doménech",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 71
+        }
+      ]
+    },
+    {
+      "club": "CA Osasuna",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Sergio Herrera",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 13,
+          "player": "Aitor Fernández",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 31,
+          "player": "Rafa Fernández",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 32,
+          "player": "Bermejo",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 5,
+          "player": "Jorge Herrando",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 15,
+          "player": "Diego Rico",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 19,
+          "player": "Valentin Rosier",
+          "position": "Defender",
+          "nationality": "France",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 22,
+          "player": "Flavien Boyomo",
+          "position": "Defender",
+          "nationality": "Cameroon",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 24,
+          "player": "Alejandro Catena",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 27,
+          "player": "Iñigo Arguibide",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 35,
+          "player": "Unai Santos",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 48,
+          "player": "Rockson Yeboah",
+          "position": "Defender",
+          "nationality": "Ghana",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 6,
+          "player": "Lucas Torró",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 7,
+          "player": "Jon Moncayola",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 8,
+          "player": "Iker Muñoz",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 16,
+          "player": "Moi Gómez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 18,
+          "player": "Raúl Moro",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 20,
+          "player": "Romain Del Castillo",
+          "position": "Midfielder",
+          "nationality": "France",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 21,
+          "player": "Jonathan Dubasin",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 23,
+          "player": "Abel Bretones",
+          "position": "Midfielder / Defender",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 26,
+          "player": "Mauro",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 29,
+          "player": "Asier Osambela",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 9,
+          "player": "Raúl García",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 10,
+          "player": "Aimar Oroz",
+          "position": "Forward / Midfielder",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 11,
+          "player": "Kike Barja",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 14,
+          "player": "Rubén García",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 17,
+          "player": "Ante Budimir",
+          "position": "Forward",
+          "nationality": "Croatia",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 30,
+          "player": "A. Bonel",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 74
+        }
+      ]
+    },
+    {
+      "club": "Celta Vigo",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Altay Bayındır",
+          "position": "Goalkeeper",
+          "nationality": "Turkey",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 13,
+          "player": "Ionuț Radu",
+          "position": "Goalkeeper",
+          "nationality": "Romania",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 25,
+          "player": "Iván Villar",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 2,
+          "player": "Carl Starfelt",
+          "position": "Defender",
+          "nationality": "Sweden",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 3,
+          "player": "Marcos Alonso",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 4,
+          "player": "Abdoulaye Faye",
+          "position": "Defender",
+          "nationality": "Senegal",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 4,
+          "player": "Unai Núñez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 5,
+          "player": "Sergio Carreira",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 15,
+          "player": "Álvaro Núñez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 17,
+          "player": "Javi Rueda",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 18,
+          "player": "Yoel Lago",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 20,
+          "player": "Javi Rodríguez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 21,
+          "player": "Sebastián Cáceres",
+          "position": "Defender",
+          "nationality": "Uruguay",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 22,
+          "player": "Javi Galán",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 24,
+          "player": "Carlos Domínguez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 27,
+          "player": "Quique Ribes",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 6,
+          "player": "Ilaix Moriba",
+          "position": "Midfielder",
+          "nationality": "Guinea",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 6,
+          "player": "Carlos Dotor",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 8,
+          "player": "Miguel Román",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 14,
+          "player": "Aleix Febas",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 14,
+          "player": "Damián Rodríguez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 19,
+          "player": "Williot Swedberg",
+          "position": "Midfielder",
+          "nationality": "Sweden",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 22,
+          "player": "Hugo Sotelo",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 23,
+          "player": "Hugo Álvarez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 23,
+          "player": "Manu Sánchez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 28,
+          "player": "Andrés Antañón",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 30,
+          "player": "Hugo Burcio",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 62
+        },
+        {
+          "shirt_number": 39,
+          "player": "Jones El-Abdellaoui",
+          "position": "Midfielder",
+          "nationality": "Norway",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 41,
+          "player": "Aldrine Kibet",
+          "position": "Midfielder",
+          "nationality": "Kenya",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 7,
+          "player": "Borja Iglesias",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 9,
+          "player": "Ferran Jutglà",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 10,
+          "player": "Iago Aspas",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 11,
+          "player": "Pablo Durán",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 16,
+          "player": "Hugo González",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 24,
+          "player": "Couhaib Driouech",
+          "position": "Forward",
+          "nationality": "Netherlands",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 31,
+          "player": "Ángel Arcos",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 35,
+          "player": "Germain Miller",
+          "position": "Forward",
+          "nationality": "Cameroon",
+          "random_rating": 69
+        }
+      ]
+    },
+    {
+      "club": "Deportivo Alavés",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Antonio Sivera",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 13,
+          "player": "Adrián Rodríguez",
+          "position": "Goalkeeper",
+          "nationality": "Argentina",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 31,
+          "player": "Grégoire Świderski",
+          "position": "Goalkeeper",
+          "nationality": "Canada",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 33,
+          "player": "Rubén Montero",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 2,
+          "player": "Nicolás Valentini",
+          "position": "Defender",
+          "nationality": "Argentina",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 3,
+          "player": "Youssef Enríquez",
+          "position": "Defender",
+          "nationality": "Spain / Morocco",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 5,
+          "player": "Facundo Garcés",
+          "position": "Defender",
+          "nationality": "Argentina / Malaysia",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 12,
+          "player": "Hugo Novoa",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 14,
+          "player": "Nahuel Tenaglia",
+          "position": "Defender",
+          "nationality": "Argentina",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 16,
+          "player": "Ville Koski",
+          "position": "Defender",
+          "nationality": "Finland",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 17,
+          "player": "Jonny Otto",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 18,
+          "player": "Mikel Rodríguez",
+          "position": "Midfielder / Defender",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 27,
+          "player": "Xanet Olaiz",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 30,
+          "player": "Carlos Ballestero",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 32,
+          "player": "M. De Aramaiona",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 4,
+          "player": "Denis Suárez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 6,
+          "player": "Ander Guevara",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 8,
+          "player": "Antonio Blanco",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 10,
+          "player": "Carles Aleñá",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 19,
+          "player": "Pablo Ibáñez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 21,
+          "player": "Abde Rebbach",
+          "position": "Midfielder / Forward",
+          "nationality": "Algeria",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 23,
+          "player": "Carlos Protesoni",
+          "position": "Midfielder",
+          "nationality": "Uruguay",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 24,
+          "player": "Selu Diallo",
+          "position": "Midfielder",
+          "nationality": "Guinea",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 29,
+          "player": "Izei Hernández",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 64
+        },
+        {
+          "shirt_number": 7,
+          "player": "Ángel Pérez",
+          "position": "Forward / Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 9,
+          "player": "Mariano Díaz",
+          "position": "Forward",
+          "nationality": "Dominican Republic",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 11,
+          "player": "Toni Martínez",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 15,
+          "player": "Lucas Boyé",
+          "position": "Forward",
+          "nationality": "Argentina",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 20,
+          "player": "Aitor Mañas",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 22,
+          "player": "Miguel Rodríguez",
+          "position": "Forward / Midfielder",
+          "nationality": "Spain",
+          "random_rating": 73
+        }
+      ]
+    },
+    {
+      "club": "Deportivo La Coruña",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Germán Parreño",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 13,
+          "player": "Leo Román",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 25,
+          "player": "Álvaro Fernández (Ferllo)",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 2,
+          "player": "Adrià Altimira",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 3,
+          "player": "Arnau Comas",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 4,
+          "player": "Lucas Noubi",
+          "position": "Defender",
+          "nationality": "Belgium",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 5,
+          "player": "Dani Barcia",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 12,
+          "player": "Giacomo Quagliata",
+          "position": "Defender",
+          "nationality": "Italy",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 15,
+          "player": "Miguel Loureiro",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 17,
+          "player": "Angeliño",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 20,
+          "player": "José María Giménez",
+          "position": "Defender",
+          "nationality": "Uruguay",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 22,
+          "player": "Bright Ede",
+          "position": "Defender",
+          "nationality": "Poland",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 23,
+          "player": "Ximo Navarro",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 29,
+          "player": "Xabi Campos",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 6,
+          "player": "Marc Casadó",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 8,
+          "player": "Diego Villares",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 10,
+          "player": "Yeremay Hernández",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 11,
+          "player": "David Mella",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 14,
+          "player": "Riki Rodríguez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 16,
+          "player": "Lorenzo Amatucci",
+          "position": "Midfielder",
+          "nationality": "Italy",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 18,
+          "player": "Jonathan Asp Jensen",
+          "position": "Midfielder",
+          "nationality": "Denmark",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 21,
+          "player": "Mario Soriano",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 35,
+          "player": "Rubén López",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 64
+        },
+        {
+          "shirt_number": 36,
+          "player": "Yayo González",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 37,
+          "player": "Noé Carrillo",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 7,
+          "player": "Pierre-Emerick Aubameyang",
+          "position": "Forward",
+          "nationality": "Gabon",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 9,
+          "player": "Zakaria Eddahchouri",
+          "position": "Forward",
+          "nationality": "Netherlands",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 19,
+          "player": "Luismi Cruz",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 24,
+          "player": "Adama Traoré",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 31,
+          "player": "Martín Ochoa",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 32,
+          "player": "Nsongo Bil",
+          "position": "Forward",
+          "nationality": "Cameroon",
+          "random_rating": 63
+        },
+        {
+          "shirt_number": 33,
+          "player": "Kevin Sánchez",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 79
+        }
+      ]
+    },
+    {
+      "club": "Elche CF",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Matías Dituro",
+          "position": "Goalkeeper",
+          "nationality": "Argentina",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 13,
+          "player": "Alejandro Iturbe",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 40,
+          "player": "Bosch",
+          "position": "Goalkeeper",
+          "nationality": null,
+          "random_rating": 65
+        },
+        {
+          "shirt_number": 2,
+          "player": "Buba Sangaré",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 3,
+          "player": "Roy Revivo",
+          "position": "Defender",
+          "nationality": "Israel",
+          "random_rating": 65
+        },
+        {
+          "shirt_number": 4,
+          "player": "Bambo Diaby",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 6,
+          "player": "Pedro Bigas",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 15,
+          "player": "Kevin Lomónaco",
+          "position": "Defender",
+          "nationality": "Argentina",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 18,
+          "player": "John Chetauya",
+          "position": "Defender",
+          "nationality": null,
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 22,
+          "player": "Rubén Sánchez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 23,
+          "player": "Víctor Chust",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 26,
+          "player": "Matía Barzić",
+          "position": "Defender",
+          "nationality": "Croatia",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 31,
+          "player": "Delgado",
+          "position": "Defender",
+          "nationality": null,
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 33,
+          "player": "Pablo Felipe",
+          "position": "Defender",
+          "nationality": null,
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 5,
+          "player": "Federico Redondo",
+          "position": "Midfielder",
+          "nationality": "Argentina",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 7,
+          "player": "Yago Santiago",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 8,
+          "player": "Marc Aguado",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 10,
+          "player": "Facundo Buonanotte",
+          "position": "Midfielder",
+          "nationality": "Argentina",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 11,
+          "player": "Germán Valera",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 12,
+          "player": "Gonzalo Villar",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 16,
+          "player": "Martim Neto",
+          "position": "Midfielder",
+          "nationality": "Portugal",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 17,
+          "player": "José Antonio Ferrández Pomares (Josan)",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 18,
+          "player": "Thomas Lemar",
+          "position": "Midfielder",
+          "nationality": "France",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 19,
+          "player": "Grady Diangana",
+          "position": "Midfielder",
+          "nationality": null,
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 20,
+          "player": "Tete Morente",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 27,
+          "player": "Adam Boayar",
+          "position": "Midfielder",
+          "nationality": "Morocco",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 30,
+          "player": "Álvaro Padilla",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 61
+        },
+        {
+          "shirt_number": 36,
+          "player": "Mínguez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 64
+        },
+        {
+          "shirt_number": 43,
+          "player": "Herraiz",
+          "position": "Midfielder",
+          "nationality": null,
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 47,
+          "player": "Javi Morcillo",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 9,
+          "player": "Ezequiel Ponce",
+          "position": "Forward",
+          "nationality": "Argentina",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 14,
+          "player": "Fer Niño",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 21,
+          "player": "Lucas Cepeda",
+          "position": "Forward",
+          "nationality": "Chile",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 24,
+          "player": "Abiel Osorio",
+          "position": "Forward",
+          "nationality": "Argentina",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 29,
+          "player": "Ali Houary",
+          "position": "Forward",
+          "nationality": "Morocco",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 33,
+          "player": "Juan Piera",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 36,
+          "player": "Umaru Konaré",
+          "position": "Forward",
+          "nationality": null,
+          "random_rating": 74
+        }
+      ]
+    },
+    {
+      "club": "FC Barcelona",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Joan García",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 13,
+          "player": "Wojciech Szczęsny",
+          "position": "Goalkeeper",
+          "nationality": "Poland",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 25,
+          "player": "Dominik Livaković",
+          "position": "Goalkeeper",
+          "nationality": "Croatia",
+          "random_rating": 91
+        },
+        {
+          "shirt_number": 2,
+          "player": "João Cancelo",
+          "position": "Defender",
+          "nationality": "Portugal",
+          "random_rating": 91
+        },
+        {
+          "shirt_number": 3,
+          "player": "Alejandro Balde",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 5,
+          "player": "Pau Cubarsí",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 12,
+          "player": "Xavi Espart",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 15,
+          "player": "Andreas Christensen",
+          "position": "Defender",
+          "nationality": "Denmark",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 18,
+          "player": "Gerard Martín",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 23,
+          "player": "Jules Koundé",
+          "position": "Defender",
+          "nationality": "France",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 24,
+          "player": "Eric García",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 4,
+          "player": "Brian Fariñas",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 6,
+          "player": "Gavi",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 7,
+          "player": "Fermín López",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 8,
+          "player": "Pedri",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 16,
+          "player": "Rodri",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 19,
+          "player": "Roony Bardghji",
+          "position": "Midfielder",
+          "nationality": "Sweden",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 20,
+          "player": "Dani Olmo",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 21,
+          "player": "Frenkie de Jong",
+          "position": "Midfielder",
+          "nationality": "Netherlands",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 22,
+          "player": "Marc Bernal",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 91
+        },
+        {
+          "shirt_number": 9,
+          "player": "Gabriel Jesus",
+          "position": "Forward",
+          "nationality": "Brazil",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 10,
+          "player": "Lamine Yamal",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 88
+        },
+        {
+          "shirt_number": 11,
+          "player": "Raphinha",
+          "position": "Forward",
+          "nationality": "Brazil",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 14,
+          "player": "Karim Adeyemi",
+          "position": "Forward",
+          "nationality": "Germany",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 17,
+          "player": "Anthony Gordon",
+          "position": "Forward",
+          "nationality": "England",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 27,
+          "player": "Jesse Bisiwu",
+          "position": "Forward",
+          "nationality": "Belgium",
+          "random_rating": 89
+        },
+        {
+          "shirt_number": 29,
+          "player": "Hamza Abdelkarim",
+          "position": "Forward",
+          "nationality": "Egypt",
+          "random_rating": 72
+        }
+      ]
+    },
+    {
+      "club": "Getafe CF",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Jiří Letáček",
+          "position": "Goalkeeper",
+          "nationality": "Czech Republic",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 13,
+          "player": "David Soria",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 35,
+          "player": "Diego Ferrer",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 2,
+          "player": "Dakonam Djené",
+          "position": "Defender",
+          "nationality": "Togo",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 3,
+          "player": "Davinchi",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 4,
+          "player": "Saba Sazonov",
+          "position": "Defender",
+          "nationality": "Georgia",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 5,
+          "player": "Abdel Abqar",
+          "position": "Defender",
+          "nationality": "Morocco",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 14,
+          "player": "Dani Carvajal",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 15,
+          "player": "Sebastián Boselli",
+          "position": "Defender",
+          "nationality": "Uruguay",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 17,
+          "player": "Kiko Femenía",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 21,
+          "player": "Andrés García",
+          "position": "Defender / Midfielder",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 22,
+          "player": "Johan Mojica",
+          "position": "Defender / Midfielder",
+          "nationality": "Colombia",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 24,
+          "player": "Zaid Romero",
+          "position": "Defender",
+          "nationality": "Argentina",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 26,
+          "player": "Jean Ives Valou",
+          "position": "Defender",
+          "nationality": "Côte d'Ivoire",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 6,
+          "player": "Mario Martín",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 8,
+          "player": "Nemanja Gudelj",
+          "position": "Midfielder",
+          "nationality": "Serbia",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 11,
+          "player": "Ramón Terrats",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 16,
+          "player": "Francho Serrano",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 18,
+          "player": "Christantus Uche",
+          "position": "Midfielder / Forward",
+          "nationality": "Nigeria",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 23,
+          "player": "Orel Mangala",
+          "position": "Midfielder",
+          "nationality": "Belgium",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 28,
+          "player": "Alberto Risco",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 7,
+          "player": "Juanmi",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 9,
+          "player": "Borja Mayoral",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 10,
+          "player": "Martín Satriano",
+          "position": "Forward",
+          "nationality": "Uruguay",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 19,
+          "player": "Enes Ünal",
+          "position": "Forward",
+          "nationality": "Turkey",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 20,
+          "player": "Iván Azón",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 27,
+          "player": "Ebrahima Drammeh",
+          "position": "Forward",
+          "nationality": "Gambia",
+          "random_rating": 82
+        }
+      ]
+    },
+    {
+      "club": "Levante UD",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Pablo Cuñat Campos",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 13,
+          "player": "Mathew Ryan",
+          "position": "Goalkeeper",
+          "nationality": "Australia",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 32,
+          "player": "Alejandro Primo",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 36,
+          "player": "Ihor Galdin",
+          "position": "Goalkeeper",
+          "nationality": "Ukraine",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 2,
+          "player": "Aïssa Mandi",
+          "position": "Defender",
+          "nationality": "Algeria",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 3,
+          "player": "Ifeanyi Ndukwe",
+          "position": "Defender",
+          "nationality": "Austria",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 4,
+          "player": "Adrián de la Fuente (Dela)",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 14,
+          "player": "Jorge Cabello",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 17,
+          "player": "Víctor García",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 22,
+          "player": "Jeremy Toljan",
+          "position": "Defender",
+          "nationality": "Germany",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 23,
+          "player": "Manu Sánchez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 29,
+          "player": "Nacho Pérez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 33,
+          "player": "Marc Santos",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 35,
+          "player": "Huseini Nakoha",
+          "position": "Defender",
+          "nationality": "Ghana",
+          "random_rating": 64
+        },
+        {
+          "shirt_number": 39,
+          "player": "Alejandro Moya",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 62
+        },
+        {
+          "shirt_number": 5,
+          "player": "Hugo Sotelo",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 6,
+          "player": "José / Dani Requena",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 8,
+          "player": "Jon Ander Olasagasti",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 16,
+          "player": "Axel Tape",
+          "position": "Midfielder / Defender",
+          "nationality": "France",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 18,
+          "player": "Enzo Bardeli",
+          "position": "Midfielder",
+          "nationality": "France",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 20,
+          "player": "Oriol Rey",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 24,
+          "player": "Thiago Cruz Fernández",
+          "position": "Midfielder",
+          "nationality": "Argentina",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 27,
+          "player": "Paco Cortés",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 28,
+          "player": "Pablo Rosón",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 34,
+          "player": "Manel Usedo",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 37,
+          "player": "Aldiyar Nurgali",
+          "position": "Midfielder",
+          "nationality": "Kazakhstan",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 38,
+          "player": "Alberto Calatrava",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 7,
+          "player": "Roger Brugué",
+          "position": "Forward / Midfielder",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 9,
+          "player": "Iván Romero",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 10,
+          "player": "Petar Ratkov",
+          "position": "Forward",
+          "nationality": "Serbia",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 11,
+          "player": "Yanis Musuayi",
+          "position": "Forward",
+          "nationality": "Belgium",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 21,
+          "player": "Karl Etta Eyong",
+          "position": "Forward",
+          "nationality": "Cameroon",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 26,
+          "player": "Luismi Pérez",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 66
+        }
+      ]
+    },
+    {
+      "club": "Málaga CF",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Alfonso Herrero",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 13,
+          "player": "Carlos López",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 30,
+          "player": "Andrés Céspedes",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 3,
+          "player": "Carlos Puga",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 4,
+          "player": "Einar Galilea",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 5,
+          "player": "Álex Pastor",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 12,
+          "player": "José Salinas",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 15,
+          "player": "Ángel Recio",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 16,
+          "player": "Diego Murillo",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 20,
+          "player": "Fernando Calero",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 25,
+          "player": "Juan Berrocal",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 26,
+          "player": "Óscar González",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 31,
+          "player": "Rafael Garrido Hierro (Rafita)",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 39,
+          "player": "Adam Aznou",
+          "position": "Defender",
+          "nationality": "Morocco",
+          "random_rating": 64
+        },
+        {
+          "shirt_number": null,
+          "player": "Sergio Akieme",
+          "position": "Defender",
+          "nationality": null,
+          "random_rating": 68
+        },
+        {
+          "shirt_number": null,
+          "player": "Pablo Arriaza",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 2,
+          "player": "Jens Cajuste",
+          "position": "Midfielder",
+          "nationality": "Sweden",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 6,
+          "player": "Ramón Enríquez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 8,
+          "player": "Carlos Dotor",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 10,
+          "player": "David Larrubia",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 14,
+          "player": "Rafa Rodríguez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 18,
+          "player": "Pablo Martínez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 19,
+          "player": "Juan Cruz",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 22,
+          "player": "Dani Lorenzo",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 65
+        },
+        {
+          "shirt_number": 23,
+          "player": "Izan Merino",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 28,
+          "player": "Joseph Otu",
+          "position": "Midfielder",
+          "nationality": "Nigeria",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 35,
+          "player": "Aaron Ochoa",
+          "position": "Midfielder",
+          "nationality": "Ireland",
+          "random_rating": 61
+        },
+        {
+          "shirt_number": 7,
+          "player": "Haitam Abaida",
+          "position": "Forward / Midfielder",
+          "nationality": "Morocco",
+          "random_rating": 64
+        },
+        {
+          "shirt_number": 9,
+          "player": "Chupete",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 11,
+          "player": "Joaquín Muñoz",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 17,
+          "player": "Eneko Jauregi",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 21,
+          "player": "Adrián Niño",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 64
+        },
+        {
+          "shirt_number": 24,
+          "player": "Julen Lobete",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 27,
+          "player": "Adrián López",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 32,
+          "player": "Juani",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 73
+        }
+      ]
+    },
+    {
+      "club": "Racing Santander",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Simon Eriksson",
+          "position": "Goalkeeper",
+          "nationality": "Sweden",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 13,
+          "player": "Julen Agirrezabala",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 31,
+          "player": "Laro Gómez",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 2,
+          "player": "Álvaro Mantilla",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 3,
+          "player": "Aarón Martín",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 4,
+          "player": "Manu Hernando",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 5,
+          "player": "Pablo Ramón",
+          "position": "Defender / Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 6,
+          "player": "Íñigo Sainz-Maza",
+          "position": "Defender / Midfielder",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 16,
+          "player": "Facundo González",
+          "position": "Defender",
+          "nationality": "Uruguay",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 17,
+          "player": "Jorge Salinas",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 22,
+          "player": "Pedro Felipe",
+          "position": "Defender",
+          "nationality": "Brazil",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 24,
+          "player": "Jeanuël Belocian",
+          "position": "Defender",
+          "nationality": "France",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 26,
+          "player": "Álvaro",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 28,
+          "player": "Héctor",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 30,
+          "player": "Carlos Sánchez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 39,
+          "player": "Gaby",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 8,
+          "player": "André Almeida",
+          "position": "Midfielder",
+          "nationality": "Portugal",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 14,
+          "player": "Maguette Gueye",
+          "position": "Midfielder",
+          "nationality": "Senegal",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 18,
+          "player": "Matteo Prati",
+          "position": "Midfielder",
+          "nationality": "Italy",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 19,
+          "player": "Iker Luque",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 20,
+          "player": "Sergio Canales",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 23,
+          "player": "Iván Martín",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 29,
+          "player": "Andrés Vallecillo",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 33,
+          "player": "Jorge Castellanos",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 34,
+          "player": "Diego Díaz",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 38,
+          "player": "Hugo Pérez",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 41,
+          "player": "Solórzano",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 7,
+          "player": "Giorgi Guliashvili",
+          "position": "Forward",
+          "nationality": "Georgia",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 9,
+          "player": "Juan Carlos Arana",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 10,
+          "player": "Iñigo Vicente",
+          "position": "Forward / Midfielder",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 11,
+          "player": "Andrés Martín",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 12,
+          "player": "Asier Villalibre",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 15,
+          "player": "Pablo García",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 21,
+          "player": "Yassir Zabiri",
+          "position": "Forward",
+          "nationality": "Morocco",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 42,
+          "player": "Junior Bita",
+          "position": "Forward",
+          "nationality": "Equatorial Guinea",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 43,
+          "player": "Laso",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 81
+        }
+      ]
+    },
+    {
+      "club": "Rayo Vallecano",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Dani Cárdenas",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 13,
+          "player": "Augusto Batalla",
+          "position": "Goalkeeper",
+          "nationality": "Argentina",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 25,
+          "player": "Emil Audero",
+          "position": "Goalkeeper",
+          "nationality": "Indonesia / Italy",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 30,
+          "player": "Adrián Molina",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": null,
+          "player": "Juanpe",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 2,
+          "player": "Andrei Rațiu",
+          "position": "Defender",
+          "nationality": "Romania",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 3,
+          "player": "Marash Kumbulla",
+          "position": "Defender",
+          "nationality": "Albania",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 5,
+          "player": "Luiz Felipe",
+          "position": "Defender",
+          "nationality": "Italy",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 15,
+          "player": "Mujaid Sadick",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 17,
+          "player": "Adrià Pedrosa",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 20,
+          "player": "Iván Balliu",
+          "position": "Defender",
+          "nationality": "Albania",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 22,
+          "player": "Pelayo Fernández",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 24,
+          "player": "Florian Lejeune",
+          "position": "Defender",
+          "nationality": "France",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 26,
+          "player": "Marco de las Sías",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 27,
+          "player": "Sergio Lozano",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 33,
+          "player": "Jozhua Vertrouwd",
+          "position": "Defender",
+          "nationality": "Netherlands",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 37,
+          "player": "Rayane Belaid",
+          "position": "Defender / Midfielder",
+          "nationality": "Spain / Algeria",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 4,
+          "player": "Pedro Díaz",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 6,
+          "player": "Pathé Ciss",
+          "position": "Midfielder",
+          "nationality": "Senegal",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 7,
+          "player": "Isi Palazón",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 8,
+          "player": "Unai López",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 11,
+          "player": "Randy Nteka",
+          "position": "Midfielder / Forward",
+          "nationality": "Angola / France",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 14,
+          "player": "Giorgi Tsitaishvili",
+          "position": "Midfielder / Forward",
+          "nationality": "Georgia",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 18,
+          "player": "Álvaro García Rivera",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 19,
+          "player": "Jorge de Frutos",
+          "position": "Forward / Midfielder",
+          "nationality": "Spain",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 21,
+          "player": "Fran Pérez",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 23,
+          "player": "Óscar Valentín",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 28,
+          "player": "Samu Becerra",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 29,
+          "player": "Diego Méndez",
+          "position": "Midfielder",
+          "nationality": null,
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 31,
+          "player": "Marco Román",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 36,
+          "player": "Gnangoro Bouaré",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 9,
+          "player": "Alemão",
+          "position": "Forward",
+          "nationality": "Brazil",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 10,
+          "player": "Sergio Camello",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 34,
+          "player": "Iván Alonso Martín",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": null,
+          "player": "Raúl de Tomás",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": null,
+          "player": "Etienne Eto'o",
+          "position": "Forward",
+          "nationality": "Cameroon",
+          "random_rating": 71
+        }
+      ]
+    },
+    {
+      "club": "RCD Espanyol",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Ángel Fortuño",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 13,
+          "player": "Marko Dmitrović",
+          "position": "Goalkeeper",
+          "nationality": "Serbia",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 31,
+          "player": "Llorenç Serred",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 2,
+          "player": "Andoni Gorosabel",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 3,
+          "player": "Quilindschy Hartman",
+          "position": "Defender",
+          "nationality": "Netherlands",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 4,
+          "player": "Urko González de Zárate",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 5,
+          "player": "Clemens Riedel",
+          "position": "Defender",
+          "nationality": "Germany",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 6,
+          "player": "Leandro Cabrera",
+          "position": "Defender",
+          "nationality": "Uruguay",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 14,
+          "player": "Unai Núñez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 16,
+          "player": "Vanja Drkušić",
+          "position": "Defender",
+          "nationality": "Slovenia",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 21,
+          "player": "Roger Hinojo",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 23,
+          "player": "Omar El Hilali",
+          "position": "Defender",
+          "nationality": "Morocco",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 27,
+          "player": "Adama Timera",
+          "position": "Defender",
+          "nationality": "France",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 32,
+          "player": "José Ángel López",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 7,
+          "player": "Javi Puado",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 8,
+          "player": "Edu Expósito",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 10,
+          "player": "Pol Lozano",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 15,
+          "player": "Bryan Zaragoza",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 20,
+          "player": "Gabriel Moscardo",
+          "position": "Midfielder",
+          "nationality": "Brazil",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 26,
+          "player": "Rafel Bauzà",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 33,
+          "player": "Jan Peries",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 36,
+          "player": "Alejandro Santiago",
+          "position": "Midfielder / Forward",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 9,
+          "player": "Roberto Fernández",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 11,
+          "player": "Pere Milla",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 17,
+          "player": "Jofre Carreras",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 18,
+          "player": "Marcos Fernández",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 19,
+          "player": "Kike García",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 22,
+          "player": "Álex Calatrava",
+          "position": "Forward / Midfielder",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 24,
+          "player": "Tyrhys Dolan",
+          "position": "Forward",
+          "nationality": "England",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 28,
+          "player": "Javi Hernández",
+          "position": "Forward / Midfielder",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 29,
+          "player": "Mullerat",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 34,
+          "player": "Makar",
+          "position": "Forward",
+          "nationality": "Russia",
+          "random_rating": 72
+        }
+      ]
+    },
+    {
+      "club": "Real Betis",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Álvaro Vallés",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 13,
+          "player": "Diego Conde",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 31,
+          "player": "Manu González",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 40,
+          "player": "Álvaro de Pablo",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 2,
+          "player": "Héctor Bellerín",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 3,
+          "player": "Diego Llorente",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 4,
+          "player": "Natan",
+          "position": "Defender",
+          "nationality": "Brazil",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 5,
+          "player": "Marc Bartra",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 11,
+          "player": "Fran García",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 12,
+          "player": "Ángel Ortiz",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 16,
+          "player": "Valentín Gómez",
+          "position": "Defender",
+          "nationality": "Argentina",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 23,
+          "player": "Júnior Firpo",
+          "position": "Defender",
+          "nationality": "Dominican Republic",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 24,
+          "player": "Aitor Ruibal",
+          "position": "Defender / Utility",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 6,
+          "player": "Facundo Bernal",
+          "position": "Midfielder",
+          "nationality": "Uruguay",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 8,
+          "player": "Pablo Fornals",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 15,
+          "player": "Álvaro Fidalgo",
+          "position": "Midfielder",
+          "nationality": "Mexico",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 18,
+          "player": "Nelson Deossa",
+          "position": "Midfielder",
+          "nationality": "Colombia",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 20,
+          "player": "Giovani Lo Celso",
+          "position": "Midfielder",
+          "nationality": "Argentina",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 21,
+          "player": "Marc Roca",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 22,
+          "player": "Isco",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 25,
+          "player": "Dani Ceballos",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 7,
+          "player": "Antony",
+          "position": "Forward",
+          "nationality": "Brazil",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 9,
+          "player": "Juan \"Cucho\" Hernández",
+          "position": "Forward",
+          "nationality": "Colombia",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 10,
+          "player": "Abdessamad Ezzalzouli (Abde)",
+          "position": "Forward",
+          "nationality": "Morocco",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 14,
+          "player": "Iker Losada",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 17,
+          "player": "Rodrigo Riquelme",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 19,
+          "player": "Troy Parrott",
+          "position": "Forward",
+          "nationality": "Republic of Ireland",
+          "random_rating": 86
+        }
+      ]
+    },
+    {
+      "club": "Real Madrid",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Thibaut Courtois",
+          "position": "Goalkeeper",
+          "nationality": "Belgium",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 13,
+          "player": "Andriy Lunin",
+          "position": "Goalkeeper",
+          "nationality": "Ukraine",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 2,
+          "player": "Raúl Asencio",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 3,
+          "player": "Éder Militão",
+          "position": "Defender",
+          "nationality": "Brazil",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 4,
+          "player": "Dean Huijsen",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 12,
+          "player": "Trent Alexander-Arnold",
+          "position": "Defender",
+          "nationality": "England",
+          "random_rating": 89
+        },
+        {
+          "shirt_number": 16,
+          "player": "Ibrahima Konaté",
+          "position": "Defender",
+          "nationality": "France",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 17,
+          "player": "Marc Cucurella",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 18,
+          "player": "Álvaro Carreras",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 22,
+          "player": "Antonio Rüdiger",
+          "position": "Defender",
+          "nationality": "Germany",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 23,
+          "player": "Ferland Mendy",
+          "position": "Defender",
+          "nationality": "France",
+          "random_rating": 88
+        },
+        {
+          "shirt_number": 24,
+          "player": "Denzel Dumfries",
+          "position": "Defender",
+          "nationality": "Netherlands",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 5,
+          "player": "Jude Bellingham",
+          "position": "Midfielder",
+          "nationality": "England",
+          "random_rating": 89
+        },
+        {
+          "shirt_number": 6,
+          "player": "Eduardo Camavinga",
+          "position": "Midfielder",
+          "nationality": "France",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 8,
+          "player": "Federico Valverde",
+          "position": "Midfielder",
+          "nationality": "Uruguay",
+          "random_rating": 88
+        },
+        {
+          "shirt_number": 14,
+          "player": "Aurélien Tchouaméni",
+          "position": "Midfielder",
+          "nationality": "France",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 15,
+          "player": "Arda Güler",
+          "position": "Midfielder",
+          "nationality": "Turkey",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 20,
+          "player": "Bernardo Silva",
+          "position": "Midfielder",
+          "nationality": "Portugal",
+          "random_rating": 92
+        },
+        {
+          "shirt_number": 27,
+          "player": "Thiago Pitarch",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 88
+        },
+        {
+          "shirt_number": 7,
+          "player": "Vinícius Júnior",
+          "position": "Forward",
+          "nationality": "Brazil",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 9,
+          "player": "Endrick",
+          "position": "Forward",
+          "nationality": "Brazil",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 10,
+          "player": "Kylian Mbappé",
+          "position": "Forward",
+          "nationality": "France",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 11,
+          "player": "Rodrygo",
+          "position": "Forward",
+          "nationality": "Brazil",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 19,
+          "player": "Carlos Espí",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 21,
+          "player": "Brahim Díaz",
+          "position": "Forward",
+          "nationality": "Morocco",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 25,
+          "player": "Yan Diomande",
+          "position": "Forward",
+          "nationality": "Côte d'Ivoire",
+          "random_rating": 89
+        }
+      ]
+    },
+    {
+      "club": "Real Sociedad",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Álex Remiro",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 13,
+          "player": "Unai Marrero",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 32,
+          "player": "Aitor Fraga",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 44,
+          "player": "Folgado",
+          "position": "Goalkeeper",
+          "nationality": "France",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 2,
+          "player": "Jon Aramburu",
+          "position": "Defender",
+          "nationality": "Venezuela",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 3,
+          "player": "Aihen Muñoz",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 5,
+          "player": "Igor Zubeldia",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 6,
+          "player": "Jon Martín",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 78
+        },
+        {
+          "shirt_number": 16,
+          "player": "Jon Pacheco",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 17,
+          "player": "Sergio Gómez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 19,
+          "player": "Mamadou Sarr",
+          "position": "Defender",
+          "nationality": "Senegal",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 22,
+          "player": "Héctor Fort",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 26,
+          "player": "Ibai Aguirre",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 29,
+          "player": "Alex Marchal",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 34,
+          "player": "Luken Beitia",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 66
+        },
+        {
+          "shirt_number": 4,
+          "player": "Jon Gorrotxategi",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 8,
+          "player": "Beñat Turrientes",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 15,
+          "player": "Pablo Marín",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 18,
+          "player": "Carlos Soler",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 21,
+          "player": "Yangel Herrera",
+          "position": "Midfielder",
+          "nationality": "Venezuela",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 23,
+          "player": "Arsen Zakharyan",
+          "position": "Midfielder",
+          "nationality": "Russia",
+          "random_rating": 72
+        },
+        {
+          "shirt_number": 24,
+          "player": "Luka Sučić",
+          "position": "Midfielder",
+          "nationality": "Croatia",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 28,
+          "player": "Lebarbier",
+          "position": "Midfielder",
+          "nationality": "France",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 7,
+          "player": "Ander Barrenetxea",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 9,
+          "player": "Orri Óskarsson",
+          "position": "Forward",
+          "nationality": "Iceland",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 10,
+          "player": "Mikel Oyarzabal",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 11,
+          "player": "Gonçalo Guedes",
+          "position": "Forward",
+          "nationality": "Portugal",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 12,
+          "player": "Job Ochieng",
+          "position": "Forward",
+          "nationality": "Kenya",
+          "random_rating": 69
+        },
+        {
+          "shirt_number": 14,
+          "player": "Takefusa Kubo",
+          "position": "Forward",
+          "nationality": "Japan",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 30,
+          "player": "Dani Díaz",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 81
+        }
+      ]
+    },
+    {
+      "club": "Sevilla FC",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Odysseas Vlachodimos",
+          "position": "Goalkeeper",
+          "nationality": "Greece",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 13,
+          "player": "Francisco Javier González Pérez (Fran González)",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 33,
+          "player": "Rafa Romero",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 2,
+          "player": "Juan Iglesias",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 3,
+          "player": "del Romo / Julio Díaz",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 4,
+          "player": "Kike Salas",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 5,
+          "player": "Andrés Castrín",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 12,
+          "player": "Arouna Sangante",
+          "position": "Defender",
+          "nationality": "Senegal",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 15,
+          "player": "Fábio Cardoso",
+          "position": "Defender",
+          "nationality": "Portugal",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 17,
+          "player": "Gabriel Suazo",
+          "position": "Defender",
+          "nationality": "Chile",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 22,
+          "player": "José Ángel Carmona",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 23,
+          "player": "Marcão",
+          "position": "Defender",
+          "nationality": "Brazil",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 34,
+          "player": "Iker Muñoz",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 6,
+          "player": "Lucien Agoumé",
+          "position": "Midfielder",
+          "nationality": "France",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 8,
+          "player": "Giorgi Kochorashvili",
+          "position": "Midfielder",
+          "nationality": "Georgia",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 11,
+          "player": "Rubén Vargas",
+          "position": "Midfielder",
+          "nationality": "Switzerland",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 14,
+          "player": "Manu Bueno",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 18,
+          "player": "Jon Guridi",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 24,
+          "player": "Youssouf Fofana",
+          "position": "Midfielder",
+          "nationality": "France",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 27,
+          "player": "Nico Guillén",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 29,
+          "player": "Jesús Cruz",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 7,
+          "player": "Alfonso González (Alfon)",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 86
+        },
+        {
+          "shirt_number": 9,
+          "player": "Robbie Ure",
+          "position": "Forward",
+          "nationality": "Scotland",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 10,
+          "player": "Peque Fernández",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 87
+        },
+        {
+          "shirt_number": 16,
+          "player": "Isaac Romero",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 19,
+          "player": "Lucas Stassin",
+          "position": "Forward",
+          "nationality": "Belgium",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 20,
+          "player": "Félix Correia",
+          "position": "Forward / Midfielder",
+          "nationality": "Portugal",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 21,
+          "player": "Chidera Ejuke",
+          "position": "Forward",
+          "nationality": "Nigeria",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 30,
+          "player": "Miguel Sierra",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 37,
+          "player": "Ibrahima Sow",
+          "position": "Forward",
+          "nationality": "Senegal",
+          "random_rating": 84
+        }
+      ]
+    },
+    {
+      "club": "Valencia CF",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Stole Dimitrievski",
+          "position": "Goalkeeper",
+          "nationality": "North Macedonia",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 13,
+          "player": "Cristian Rivero",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 25,
+          "player": "Kayne van Oevelen",
+          "position": "Goalkeeper",
+          "nationality": "Netherlands",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 3,
+          "player": "José Copete",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 4,
+          "player": "Mouctar Diakhaby",
+          "position": "Defender",
+          "nationality": "Guinea",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 5,
+          "player": "César Tárrega",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 12,
+          "player": "Justin de Haas",
+          "position": "Defender",
+          "nationality": "Netherlands",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 14,
+          "player": "José Gayà",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 20,
+          "player": "Dimitri Foulquier",
+          "position": "Defender",
+          "nationality": "Guadeloupe",
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 21,
+          "player": "Jesús Vázquez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 22,
+          "player": "Arnau Martínez",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 24,
+          "player": "Pablo Maffeo",
+          "position": "Defender",
+          "nationality": "Argentina",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 36,
+          "player": "Iker Córdoba",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 2,
+          "player": "Guido Rodríguez",
+          "position": "Midfielder",
+          "nationality": "Argentina",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 8,
+          "player": "Javi Guerra",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 10,
+          "player": "Harvey Elliott",
+          "position": "Midfielder",
+          "nationality": "England",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 15,
+          "player": "Aliou Dieng",
+          "position": "Midfielder",
+          "nationality": "Mali",
+          "random_rating": 75
+        },
+        {
+          "shirt_number": 18,
+          "player": "Pepelu",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 23,
+          "player": "Filip Ugrinic",
+          "position": "Midfielder",
+          "nationality": "Switzerland",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 33,
+          "player": "Aaron Ndive Mayol de la Cueva",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 6,
+          "player": "Umar Sadiq",
+          "position": "Forward",
+          "nationality": "Nigeria",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 7,
+          "player": "Arnaut Danjuma",
+          "position": "Forward",
+          "nationality": "Netherlands",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 9,
+          "player": "Hugo Duro",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 68
+        },
+        {
+          "shirt_number": 11,
+          "player": "Luis Rioja",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 19,
+          "player": "Dani Raba",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 27,
+          "player": "David Otorbi",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 37,
+          "player": "Aimar Blázquez",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 39,
+          "player": "Ryunosuke Sato",
+          "position": "Forward",
+          "nationality": "Japan",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": null,
+          "player": "Diego López",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": null,
+          "player": "Sergi Canós",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 82
+        }
+      ]
+    },
+    {
+      "club": "Villarreal CF",
+      "players": [
+        {
+          "shirt_number": 1,
+          "player": "Luiz Júnior",
+          "position": "Goalkeeper",
+          "nationality": "Brazil",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 13,
+          "player": "Rubén Gómez",
+          "position": "Goalkeeper",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 25,
+          "player": "Péter Gulácsi",
+          "position": "Goalkeeper",
+          "nationality": "Hungary",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 2,
+          "player": "Logan Costa",
+          "position": "Defender",
+          "nationality": "Cape Verde",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 3,
+          "player": "Alex Freeman",
+          "position": "Defender",
+          "nationality": "United States",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 6,
+          "player": "Pau Navarro",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 74
+        },
+        {
+          "shirt_number": 8,
+          "player": "Juan Foyth",
+          "position": "Defender",
+          "nationality": "Argentina",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 12,
+          "player": "Renato Veiga",
+          "position": "Defender",
+          "nationality": "Portugal",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 15,
+          "player": "Santiago Mouriño",
+          "position": "Defender",
+          "nationality": "Uruguay",
+          "random_rating": 79
+        },
+        {
+          "shirt_number": 20,
+          "player": "Carlos Romero",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 77
+        },
+        {
+          "shirt_number": 23,
+          "player": "Sergi Cardona",
+          "position": "Defender",
+          "nationality": "Spain",
+          "random_rating": 85
+        },
+        {
+          "shirt_number": 5,
+          "player": "Alassane Diatta",
+          "position": "Midfielder",
+          "nationality": "Senegal",
+          "random_rating": 88
+        },
+        {
+          "shirt_number": 10,
+          "player": "Alberto Moleiro",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 83
+        },
+        {
+          "shirt_number": 11,
+          "player": "Ilias Akhomach",
+          "position": "Midfielder",
+          "nationality": "Morocco",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 14,
+          "player": "Santi Comesaña",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 70
+        },
+        {
+          "shirt_number": 16,
+          "player": "Carlos Macià",
+          "position": "Midfielder",
+          "nationality": "Spain",
+          "random_rating": 84
+        },
+        {
+          "shirt_number": 17,
+          "player": "Tajon Buchanan",
+          "position": "Midfielder",
+          "nationality": "Canada",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 18,
+          "player": "Pape Gueye",
+          "position": "Midfielder",
+          "nationality": "Senegal",
+          "random_rating": 81
+        },
+        {
+          "shirt_number": 24,
+          "player": "Nathan-Dylan Saliba",
+          "position": "Midfielder",
+          "nationality": "Canada",
+          "random_rating": 80
+        },
+        {
+          "shirt_number": 27,
+          "player": "El Jmili",
+          "position": "Midfielder",
+          "nationality": null,
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 30,
+          "player": "Thiam",
+          "position": "Midfielder",
+          "nationality": null,
+          "random_rating": 67
+        },
+        {
+          "shirt_number": 7,
+          "player": "Gerard Moreno",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 82
+        },
+        {
+          "shirt_number": 9,
+          "player": "Georges Mikautadze",
+          "position": "Forward",
+          "nationality": "Georgia",
+          "random_rating": 76
+        },
+        {
+          "shirt_number": 19,
+          "player": "Nicolas Pépé",
+          "position": "Forward",
+          "nationality": "Côte d'Ivoire",
+          "random_rating": 73
+        },
+        {
+          "shirt_number": 21,
+          "player": "Tani Oluwaseyi",
+          "position": "Forward",
+          "nationality": "Nigeria / Canada",
+          "random_rating": 71
+        },
+        {
+          "shirt_number": 22,
+          "player": "Ayoze Pérez",
+          "position": "Forward",
+          "nationality": "Spain",
+          "random_rating": 82
+        }
+      ]
+    }
+  ],
+  "rating_metadata": {
+    "field": "random_rating",
+    "type": "integer",
+    "range": [
+      55,
+      95
+    ],
+    "method": "seeded_random_with_club_tier_bias_and_youth_adjustment",
+    "seed": 202627
+  }
+}
