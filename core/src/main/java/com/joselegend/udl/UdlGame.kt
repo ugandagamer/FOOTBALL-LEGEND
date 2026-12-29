@@ -50,10 +50,14 @@ class UdlGame : Game() {
     }
 
     override fun dispose() {
-        batch.dispose()
-        shapes.dispose()
-        font.dispose()
-    }
+    masterLeague?.saveToFile()
+    batch.dispose()
+    shapes.dispose()
+    font.dispose()
+}
+
+override fun pause() {
+    masterLeague?.saveToFile()
 }
 
 class SplashScreen(private val game: UdlGame) : Screen {
