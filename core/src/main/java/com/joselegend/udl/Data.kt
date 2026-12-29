@@ -7,6 +7,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.WeakHashMap
 import java.util.zip.GZIPInputStream
+import kotlin.math.abs
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -75,12 +76,293 @@ class LeagueState(
     fun isComplete(): Boolean = currentRound >= fixtures.size
 }
 
+data class NewsItem(
+    val week: Int,
+    val season: Int,
+    val category: String,
+    val headline: String,
+    val body: String
+)
+
+data class TransferRecord(
+    val week: Int,
+    val season: Int,
+    val playerName: String,
+    val fromTeam: String,
+    val toTeam: String,
+    val fee: Int
+)
+
+object MatchSimulator {
+    fun simulate(home: Team, away: Team, rng: Random = Random.Default): MatchResult {
+        val homeAtk = home.attack * 0.6f + home.overall * 0.4f + 3f
+        val awayAtk = away.attack * 0.6f + away.overall * 0.4f
+        val homeDef = home.defense * 0.6f + home.overall * 0.4f
+        val awayDef = away.defense * 0.6f + away.overall * 0.4f
+
+        val homeChance = (homeAtk - awayDef + 30f).coerceAtLeast(5f)
+        val awayChance = (awayAtk - homeDef + 30f).coerceAtLeast(5f)
+        val total = homeChance + awayChance
+        val homePoss = (homeChance / total).coerceIn(0.35f, 0.65f)
+
+        val homeExp = (homeAtk / 100f) * 2.6f * (homePoss * 2f)
+        val awayExp = (awayAtk / 100f) * 2.6f * ((1f - homePoss) * 2f)
+        val homeScore = poisson(homeExp, rng)
+        val awayScore = poisson(awayExp, rng)
+        val homeShots = (homeExp * 3f + 4f).toInt().coerceIn(4, 26)
+        val awayShots = (awayExp * 3f + 4f).toInt().coerceIn(4, 26)
+
+        val goals = mutableListOf<GoalEvent>()
+        val homeScorers = home.players
+            .filter { it.position in setOf("ST", "CF", "LW", "RW", "CAM") }
+            .ifEmpty { home.players }
+            .sortedByDescending { it.rating }
+        val awayScorers = away.players
+            .filter { it.position in setOf("ST", "CF", "LW", "RW", "CAM") }
+            .ifEmpty { away.players }
+            .sortedByDescending { it.rating }
+
+        repeat(homeScore) {
+            val pool = homeScorers.take(minOf(3, homeScorers.size))
+            if (pool.isNotEmpty()) {
+                val s = pool[rng.nextInt(pool.size)]
+                goals.add(GoalEvent(s.name, 0, rng.nextInt(1, 91)))
+            }
+        }
+        repeat(awayScore) {
+            val pool = awayScorers.take(minOf(3, awayScorers.size))
+            if (pool.isNotEmpty()) {
+                val s = pool[rng.nextInt(pool.size)]
+                goals.add(GoalEvent(s.name, 1, rng.nextInt(1, 91)))
+            }
+        }
+        goals.sortBy { it.minute }
+        return MatchResult(home, away, homeScore, awayScore, goals, homeShots, awayShots, homePoss)
+    }
+
+    private fun poisson(lambda: Float, rng: Random): Int {
+        val l = kotlin.math.exp(-lambda.toDouble())
+        var k = 0
+        var p = 1.0
+        do {
+            k++
+            p *= rng.nextDouble()
+        } while (p > l)
+        return (k - 1).coerceIn(0, 7)
+    }
+}
+
 class MasterLeagueState(
     var league: LeagueState,
     var budget: Int,
     val playerTeam: Team,
-    var seasonNumber: Int = 1
-)
+    var seasonNumber: Int = 1,
+    val allLeagues: LinkedHashMap<String, LeagueState> = LinkedHashMap(),
+    val allResults: LinkedHashMap<String, MutableList<List<MatchResult>>> = LinkedHashMap(),
+    val news: MutableList<NewsItem> = mutableListOf(),
+    var currentWeek: Int = 0,
+    val competitions: MutableList<TournamentState> = mutableListOf(),
+    val transferLog: MutableList<TransferRecord> = mutableListOf(),
+    val topScorers: LinkedHashMap<String, MutableMap<String, Int>> = LinkedHashMap()
+) {
+    init {
+        if (allLeagues.isEmpty()) allLeagues[league.name] = league
+        if (!allResults.containsKey(league.name)) allResults[league.name] = mutableListOf()
+        if (!topScorers.containsKey(league.name)) topScorers[league.name] = LinkedHashMap()
+    }
+
+    val userLeagueName: String get() = league.name
+
+    fun userFixture(): Pair<Team, Team>? {
+        val ls = allLeagues[userLeagueName] ?: return null
+        if (ls.currentRound >= ls.fixtures.size) return null
+        val round = ls.fixtures[ls.currentRound]
+        val pIdx = ls.playerTeamIdx
+        if (pIdx < 0) return null
+        val pair = round.firstOrNull { it.first == pIdx || it.second == pIdx } ?: return null
+        return ls.teams[pair.first] to ls.teams[pair.second]
+    }
+
+    fun advanceWeek(userResult: MatchResult? = null) {
+        for ((leagueName, ls) in allLeagues) {
+            if (ls.currentRound >= ls.fixtures.size) continue
+            val round = ls.fixtures[ls.currentRound]
+            val roundResults = mutableListOf<MatchResult>()
+            val scorers = topScorers.getOrPut(leagueName) { LinkedHashMap() }
+
+            for ((homeIdx, awayIdx) in round) {
+                val home = ls.teams[homeIdx]
+                val away = ls.teams[awayIdx]
+                val isUserMatch = leagueName == userLeagueName &&
+                    (homeIdx == ls.playerTeamIdx || awayIdx == ls.playerTeamIdx)
+
+                val result = when {
+                    isUserMatch && userResult != null &&
+                        userResult.homeTeam.name == home.name &&
+                        userResult.awayTeam.name == away.name -> userResult
+                    isUserMatch && userResult != null &&
+                        userResult.awayTeam.name == home.name &&
+                        userResult.homeTeam.name == away.name -> MatchResult(
+                        home, away,
+                        userResult.awayScore, userResult.homeScore,
+                        userResult.goals.map { GoalEvent(it.scorer, 1 - it.team, it.minute) },
+                        userResult.awayShots, userResult.homeShots,
+                        1f - userResult.homePossession
+                    )
+                    else -> MatchSimulator.simulate(home, away)
+                }
+
+                roundResults.add(result)
+                updateStandings(ls, homeIdx, awayIdx, result)
+                for (g in result.goals) {
+                    scorers[g.scorer] = (scorers[g.scorer] ?: 0) + 1
+                }
+            }
+            allResults.getOrPut(leagueName) { mutableListOf() }.add(roundResults)
+            ls.currentRound++
+        }
+        currentWeek++
+        generateNews(userResult)
+    }
+
+    private fun updateStandings(ls: LeagueState, homeIdx: Int, awayIdx: Int, r: MatchResult) {
+        val h = ls.standings[homeIdx]
+        val a = ls.standings[awayIdx]
+        h.played++; a.played++
+        h.gf += r.homeScore; h.ga += r.awayScore
+        a.gf += r.awayScore; a.ga += r.homeScore
+        when {
+            r.homeScore > r.awayScore -> { h.won++; a.lost++ }
+            r.homeScore < r.awayScore -> { a.won++; h.lost++ }
+            else -> { h.drawn++; a.drawn++ }
+        }
+    }
+
+    private val lastLeaders = LinkedHashMap<String, String>()
+
+    private fun generateNews(userResult: MatchResult?) {
+        if (userResult != null) {
+            val hs = userResult.homeScore
+            val as_ = userResult.awayScore
+            val headline = when {
+                abs(hs - as_) >= 3 ->
+                    "${userResult.homeTeam.name} ${hs}-${as_} ${userResult.awayTeam.name} — THRASHING!"
+                hs > as_ -> "${userResult.homeTeam.name} beat ${userResult.awayTeam.name} ${hs}-${as_}"
+                as_ > hs -> "${userResult.awayTeam.name} win at ${userResult.homeTeam.name} ${as_}-${hs}"
+                else -> "${userResult.homeTeam.name} ${hs}-${as_} ${userResult.awayTeam.name} — share the spoils"
+            }
+            news.add(
+                NewsItem(
+                    currentWeek, seasonNumber, "result", headline,
+                    "Week $currentWeek • Master League"
+                )
+            )
+        }
+
+        for ((leagueName, ls) in allLeagues) {
+            val sorted = ls.standings.sortedWith(
+                compareByDescending<StandingsRow> { it.points }
+                    .thenByDescending { it.gd }
+                    .thenByDescending { it.gf }
+            )
+            if (sorted.isNotEmpty() && sorted[0].played > 0) {
+                val top = sorted[0]
+                val leaderName = top.team.name
+                if (lastLeaders[leagueName] != leaderName) {
+                    lastLeaders[leagueName] = leaderName
+                    news.add(
+                        NewsItem(
+                            currentWeek, seasonNumber, "title",
+                            "$leaderName top $leagueName with ${top.points} pts",
+                            "League update"
+                        )
+                    )
+                }
+            }
+        }
+
+        for ((leagueName, scorers) in topScorers) {
+            val best = scorers.maxByOrNull { it.value } ?: continue
+            if (best.value >= 5 && currentWeek % 5 == 0) {
+                news.add(
+                    NewsItem(
+                        currentWeek, seasonNumber, "top",
+                        "${best.key} leads $leagueName with ${best.value} goals",
+                        "Golden Boot race"
+                    )
+                )
+            }
+        }
+
+        if (news.size > 200) {
+            val trim = news.size - 200
+            news.removeAll(news.take(trim))
+        }
+    }
+
+    fun standingsSorted(leagueName: String): List<StandingsRow> {
+        val ls = allLeagues[leagueName] ?: return emptyList()
+        return ls.standings.sortedWith(
+            compareByDescending<StandingsRow> { it.points }
+                .thenByDescending { it.gd }
+                .thenByDescending { it.gf }
+        )
+    }
+
+    fun latestResults(leagueName: String): List<MatchResult> =
+        allResults[leagueName]?.lastOrNull() ?: emptyList()
+
+    fun isSeasonComplete(): Boolean = allLeagues.values.all { it.isComplete() }
+
+    fun buyPlayer(player: Player, fromTeam: Team): Boolean {
+        if (budget < player.price) return false
+        if (fromTeam.name == playerTeam.name) return false
+        if (!fromTeam.players.removeAll { it.name == player.name }) return false
+        budget -= player.price
+
+        var newNum = player.number
+        if (playerTeam.players.any { it.number == newNum }) {
+            newNum = (1..99).firstOrNull { n -> playerTeam.players.none { it.number == n } } ?: 99
+        }
+        val newPlayer = if (newNum != player.number) player.copy(number = newNum) else player
+        playerTeam.players.add(newPlayer)
+
+        transferLog.add(
+            TransferRecord(
+                currentWeek, seasonNumber, player.name,
+                fromTeam.name, playerTeam.name, player.price
+            )
+        )
+        news.add(
+            NewsItem(
+                currentWeek, seasonNumber, "transfer",
+                "${playerTeam.name} sign ${player.name} from ${fromTeam.name}",
+                "Fee: €${player.price / 1_000_000}M"
+            )
+        )
+        return true
+    }
+
+    fun sellPlayer(player: Player): Int {
+        if (!playerTeam.players.removeAll { it.name == player.name }) return 0
+        val fee = (player.price * 0.7f).toInt()
+        budget += fee
+        transferLog.add(
+            TransferRecord(
+                currentWeek, seasonNumber, player.name,
+                playerTeam.name, "Free", fee
+            )
+        )
+        news.add(
+            NewsItem(
+                currentWeek, seasonNumber, "transfer",
+                "${playerTeam.name} sell ${player.name}",
+                "Fee: €${fee / 1_000_000}M"
+            )
+        )
+        return fee
+    }
+}
 
 data class CareerStats(
     var matches: Int = 0,
@@ -321,10 +603,8 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
             team
         }.toMutableList()
 
-        // 1) Embedded real squads fallback for elite clubs
         applyEmbeddedRealSquads(builtIn)
 
-        // 2) CSV dataset overrides all leagues + national teams if files exist
         val csvOverrides = loadCsvOverrides()
         if (csvOverrides.isNotEmpty()) {
             for (ov in csvOverrides) {
@@ -349,10 +629,8 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
             }
         }
 
-        // 3) Add all remaining FIFA countries with default squads
         appendAllCountries(builtIn)
 
-        // 4) JSON-driven leagues & nations (highest priority — replaces entire league)
         applyJsonData(builtIn)
 
         builtIn
@@ -361,10 +639,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
     private fun normalizeNationName(n: String): String =
         n.replace(" NT", "", ignoreCase = true).trim().lowercase()
 
-    /**
-     * Adds every FIFA country not already present (by short code or name),
-     * with a default generated squad. JSON uploads later replace these.
-     */
     private fun appendAllCountries(teams: MutableList<Team>) {
         val existingShorts = teams.filter { it.league == "National" }
             .map { it.short.uppercase() }.toMutableSet()
@@ -393,10 +667,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         }
     }
 
-    /**
-     * Loads league JSONs (full replace of that league's team list) and national
-     * JSONs (replace that nation's squad). Everything from JSON wins.
-     */
     private fun applyJsonData(teams: MutableList<Team>) {
         val map = try {
             PLData.loadAll(teams)
@@ -536,8 +806,6 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
             t.players = real.map { it.copy() }.toMutableList()
         }
     }
-
-    // ================= CSV.GZ DATASET LOADER =================
 
     private val TM_LEAGUES = mapOf(
         "GB1" to "Premier League",
@@ -1064,6 +1332,54 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
         }
         return LeagueState(name, teams, standings, fixtures, 0, playerTeamIdx)
     }
+
+    // ============ NEW: Double round-robin + Master World ============
+
+    fun generateDoubleLeague(name: String, teams: List<Team>, playerTeamIdx: Int): LeagueState {
+        val single = generateLeague(name, teams, playerTeamIdx)
+        val doubleFixtures = mutableListOf<List<Pair<Int, Int>>>()
+        doubleFixtures.addAll(single.fixtures)
+        for (round in single.fixtures) {
+            doubleFixtures.add(round.map { (a, b) -> b to a })
+        }
+        return LeagueState(name, teams, single.standings, doubleFixtures, 0, playerTeamIdx)
+    }
+
+    fun createMasterWorld(userTeam: Team): MasterLeagueState? {
+        val leagueNames = leagues.filter { it != "National" }
+        if (leagueNames.isEmpty()) return null
+
+        val allLeagues = LinkedHashMap<String, LeagueState>()
+        val allResults = LinkedHashMap<String, MutableList<List<MatchResult>>>()
+
+        for (leagueName in leagueNames) {
+            val teams = teamsInLeague(leagueName).sortedByDescending { it.overall }
+            if (teams.size < 2) continue
+            val playerIdx = if (leagueName == userTeam.league) {
+                val found = teams.indexOfFirst { it.short.equals(userTeam.short, true) }
+                if (found >= 0) found else 0
+            } else -1
+            allLeagues[leagueName] = generateDoubleLeague(leagueName, teams, playerIdx)
+            allResults[leagueName] = mutableListOf()
+        }
+
+        val userLeagueState = allLeagues[userTeam.league] ?: return null
+        val leagueTeam = if (userLeagueState.playerTeamIdx >= 0)
+            userLeagueState.teams[userLeagueState.playerTeamIdx] else userTeam
+
+        return MasterLeagueState(
+            league = userLeagueState,
+            budget = 50_000_000,
+            playerTeam = leagueTeam,
+            allLeagues = allLeagues,
+            allResults = allResults
+        )
+    }
+
+    /** Placeholder — resets status string only; full data reload requires app restart. */
+    fun reload() {
+        datasetStatus = "not loaded"
+    }
 }
 
 private object SquadStore {
@@ -1073,6 +1389,14 @@ private object SquadStore {
 var UdlGame.playerSquad: MutableList<Int>?
     get() = SquadStore.squads[this]
     set(value) { SquadStore.squads[this] = value }
+
+private object WorldStore {
+    val worlds = WeakHashMap<UdlGame, MasterLeagueState>()
+}
+
+var UdlGame.masterWorld: MasterLeagueState?
+    get() = WorldStore.worlds[this]
+    set(value) { WorldStore.worlds[this] = value }
 
 object SquadExtras {
     private const val STARTER_COUNT = 11
