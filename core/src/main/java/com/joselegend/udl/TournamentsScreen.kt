@@ -82,6 +82,17 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
     private fun zoneColor(rank: Int): Color =
         if (rank <= 2) Color(0.3f, 0.75f, 0.35f, 1f) else Color(0.35f, 0.42f, 0.55f, 1f)
 
+    private fun medalColor(rank: Int): Color = when (rank) {
+        1 -> Color(1f, 0.84f, 0.25f, 1f)
+        2 -> Color(0.85f, 0.88f, 0.92f, 1f)
+        else -> Color(0.82f, 0.58f, 0.36f, 1f)
+    }
+
+    private fun contrastText(bg: Color): Color {
+        val lum = 0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b
+        return if (lum > 0.55f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE
+    }
+
     override fun show() {
         scroll.reset()
         pressedKey = null
@@ -605,6 +616,13 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                         val bx = x + tileW - 14f - 58f
                         val by = y + (tileH - 38f) / 2f
                         Ui.roundedRectFilled(game.shapes, bx, by, 58f, 38f, 10f, ratingTier(team.overall))
+                        // Crest circle (PES look)
+                        val crestCx = x + 46f
+                        val crestCy = y + tileH / 2f
+                        game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                        game.shapes.circle(crestCx, crestCy, 23f, 26)
+                        game.shapes.color = team.primary
+                        game.shapes.circle(crestCx, crestCy, 21f, 26)
                     }
                 }
             }
@@ -642,7 +660,6 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                         Ui.roundedRectFilled(game.shapes, rect.x + rect.width - 12f, rect.y + 10f,
                             8f, cardH - 20f, 4f, m.away.primary)
 
-                        // Crest circles
                         val crestCy = rect.y + cardH / 2f
                         val leftCrestX = rect.x + 46f
                         val rightCrestX = rect.x + rect.width - 46f
@@ -658,11 +675,11 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                         if (isPlayer && !m.played) {
                             playRect.set(rect.x + rect.width / 2f - 130f, rect.y - 58f, 260f, 52f)
                             val topC = if (playPressed) Color(0.16f, 0.56f, 0.24f, 1f) else Color(0.24f, 0.76f, 0.34f, 1f)
+                            val botC = if (playPressed) Color(0.10f, 0.44f, 0.18f, 1f) else Color(0.14f, 0.56f, 0.22f, 1f)
                             Ui.shadow(game.shapes, playRect.x, playRect.y + playYOff, playRect.width, playRect.height,
                                 12f, if (playPressed) 0.14f else 0.32f)
-                            Ui.roundedRectBordered(game.shapes, playRect.x, playRect.y + playYOff,
-                                playRect.width, playRect.height, 12f, topC,
-                                Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
+                            roundedGradient(game.shapes, playRect.x, playRect.y + playYOff,
+                                playRect.width, playRect.height, 12f, topC, botC, 10)
                             y -= 68f
                         }
                         y -= cardH + cardGap
@@ -676,8 +693,8 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                     val (tableA, tableB) = computeGroupTables(t)
                     val tableW = (w - margin * 2f - 20f) / 2f
                     val tableTop = contentTop - 40f
-                    renderGroupTableShapes(proj, tableA, margin, tableTop, tableW, t.playerTeam)
-                    renderGroupTableShapes(proj, tableB, margin + tableW + 20f, tableTop, tableW, t.playerTeam)
+                    renderGroupTableShapes(tableA, margin, tableTop, tableW, t.playerTeam)
+                    renderGroupTableShapes(tableB, margin + tableW + 20f, tableTop, tableW, t.playerTeam)
 
                     val idx = t.playerMatchIndices?.getOrNull(t.currentGroupRound)
                     if (idx != null) {
@@ -687,6 +704,8 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                             Ui.shadow(game.shapes, margin, matchY, w - margin * 2f, 120f, 14f, 0.32f)
                             Ui.roundedRectBordered(game.shapes, margin, matchY, w - margin * 2f, 120f,
                                 14f, Palette.SURFACE, Palette.BORDER, 2f)
+                            Ui.roundedRectFilled(game.shapes, margin + 3f, matchY + 8f, 4f, 104f, 2f,
+                                Palette.ACCENT_GOLD)
                             val crestCy = matchY + 60f
                             val leftCrestX = margin + 44f
                             val rightCrestX = w - margin - 44f
@@ -701,11 +720,11 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
 
                             playRect.set(w / 2f - 140f, 60f, 280f, 64f)
                             val topC = if (playPressed) Color(0.16f, 0.56f, 0.24f, 1f) else Color(0.24f, 0.76f, 0.34f, 1f)
+                            val botC = if (playPressed) Color(0.10f, 0.44f, 0.18f, 1f) else Color(0.14f, 0.56f, 0.22f, 1f)
                             Ui.shadow(game.shapes, playRect.x, playRect.y + playYOff, playRect.width, playRect.height,
                                 14f, if (playPressed) 0.14f else 0.34f)
-                            Ui.roundedRectBordered(game.shapes, playRect.x, playRect.y + playYOff,
-                                playRect.width, playRect.height, 14f, topC,
-                                Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
+                            roundedGradient(game.shapes, playRect.x, playRect.y + playYOff,
+                                playRect.width, playRect.height, 14f, topC, botC, 10)
                         }
                     }
                 }
@@ -748,6 +767,16 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         Ui.roundedRectBordered(game.shapes, backRect.x, backRect.y + backYOff,
             backRect.width, backRect.height, 10f, backBg, Palette.BORDER, 2f)
 
+        // Header club crest (right) when a tournament is active
+        if ((mode == 2 || mode == 3) && state != null) {
+            val crestCx = w - 44f
+            val crestCy = h - headerH / 2f
+            game.shapes.color = Color(1f, 1f, 1f, 0.25f)
+            game.shapes.circle(crestCx, crestCy, 24f, 26)
+            game.shapes.color = state!!.playerTeam.primary
+            game.shapes.circle(crestCx, crestCy, 21f, 26)
+        }
+
         game.shapes.end()
 
         // ============ TEXT ============
@@ -772,12 +801,16 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             1 -> {
                 itemRects.forEach { (rect, item) ->
                     val team = item as? Team ?: return@forEach
-                    drawLeft(fitText(team.name, rect.width - 110f, 0.95f), rect.x + 22f,
-                        rect.y + rect.height - 26f, 0.95f, Palette.TEXT_PRIMARY)
-                    drawLeft(fitText(team.league, rect.width - 110f, 0.68f), rect.x + 22f,
-                        rect.y + 24f, 0.68f, Palette.TEXT_MUTED)
-                    drawCentered("${team.overall}", rect.x + rect.width - 14f - 29f,
-                        rect.y + rect.height / 2f, 1.05f, Color(0.08f, 0.10f, 0.14f, 1f))
+                    // Crest short (drawn here, circle was drawn in shapes pass)
+                    drawCentered(team.short, rect.x + 46f, rect.y + rect.height / 2f,
+                        0.55f, contrastText(team.primary))
+                    drawLeft(fitText(team.name, rect.width - 160f, 0.95f), rect.x + 82f,
+                        rect.y + rect.height - 34f, 0.95f, Palette.TEXT_PRIMARY)
+                    drawLeft(fitText("${team.league}  ·  ${team.country}", rect.width - 160f, 0.68f),
+                        rect.x + 82f, rect.y + 30f, 0.68f, Palette.TEXT_MUTED)
+                    val bx = rect.x + rect.width - 14f - 58f
+                    drawCentered("${team.overall}", bx + 29f, rect.y + rect.height / 2f,
+                        1.05f, Color(0.08f, 0.10f, 0.14f, 1f))
                 }
             }
 
@@ -793,6 +826,14 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                         else -> "ROUND ${t.currentRound + 1}"
                     }
                     drawCentered(roundName, w / 2f, contentTop - 30f, 1.20f, Palette.ACCENT_GOLD)
+                    // Underline
+                    game.shapes.end()
+                    game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+                    game.shapes.color = Palette.ACCENT_GOLD
+                    game.shapes.rect(w / 2f - 100f, contentTop - 44f, 200f, 2f)
+                    game.shapes.end()
+                    game.batch.begin()
+
                     val cardH = 74f
                     val cardGap = 10f
                     val listTop = contentTop - 60f
@@ -807,12 +848,8 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                         val leftCrestX = margin + 46f
                         val rightCrestX = w - margin - 46f
 
-                        val hb = m.home.primary.r + m.home.primary.g + m.home.primary.b
-                        drawCentered(m.home.short, leftCrestX, cardCy, 0.55f,
-                            if (hb > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
-                        val ab = m.away.primary.r + m.away.primary.g + m.away.primary.b
-                        drawCentered(m.away.short, rightCrestX, cardCy, 0.55f,
-                            if (ab > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
+                        drawCentered(m.home.short, leftCrestX, cardCy, 0.55f, contrastText(m.home.primary))
+                        drawCentered(m.away.short, rightCrestX, cardCy, 0.55f, contrastText(m.away.primary))
 
                         val nameAvailW = w / 2f - margin - 90f
                         drawLeft(fitText(m.home.name, nameAvailW, 0.95f),
@@ -841,8 +878,8 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                     val (tableA, tableB) = computeGroupTables(t)
                     val tableW = (w - margin * 2f - 20f) / 2f
                     val tableTop = contentTop - 40f
-                    renderGroupTableText(proj, tableA, margin, tableTop, tableW, "GROUP A", t.playerTeam)
-                    renderGroupTableText(proj, tableB, margin + tableW + 20f, tableTop, tableW, "GROUP B", t.playerTeam)
+                    renderGroupTableText(tableA, margin, tableTop, tableW, "GROUP A", t.playerTeam)
+                    renderGroupTableText(tableB, margin + tableW + 20f, tableTop, tableW, "GROUP B", t.playerTeam)
 
                     val idx = t.playerMatchIndices?.getOrNull(t.currentGroupRound)
                     if (idx != null) {
@@ -852,12 +889,8 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                             val crestCy = matchY + 60f
                             val leftCrestX = margin + 44f
                             val rightCrestX = w - margin - 44f
-                            val hb = m.home.primary.r + m.home.primary.g + m.home.primary.b
-                            drawCentered(m.home.short, leftCrestX, crestCy, 0.62f,
-                                if (hb > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
-                            val ab = m.away.primary.r + m.away.primary.g + m.away.primary.b
-                            drawCentered(m.away.short, rightCrestX, crestCy, 0.62f,
-                                if (ab > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
+                            drawCentered(m.home.short, leftCrestX, crestCy, 0.62f, contrastText(m.home.primary))
+                            drawCentered(m.away.short, rightCrestX, crestCy, 0.62f, contrastText(m.away.primary))
 
                             val availW = w / 2f - margin - 100f
                             drawLeft(fitText(m.home.name, availW, 1.05f), leftCrestX + 26f, crestCy, 1.05f, Palette.TEXT_PRIMARY)
@@ -887,6 +920,16 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         drawCentered("<", backRect.x + backRect.width / 2f,
             backRect.y + backYOff + backRect.height / 2f, 1.4f, Palette.TEXT_PRIMARY)
 
+        // Header club info (right) when a tournament is active
+        if ((mode == 2 || mode == 3) && state != null) {
+            val pt = state!!.playerTeam
+            val crestCx = w - 44f
+            val crestCy = h - headerH / 2f
+            drawCentered(pt.short, crestCx, crestCy, 0.62f, contrastText(pt.primary))
+            drawRight(fitText(pt.name, 240f, 0.95f), crestCx - 30f, crestCy + 11f, 0.95f, Palette.TEXT_PRIMARY)
+            drawRight("OVR ${pt.overall}", crestCx - 30f, crestCy - 11f, 0.70f, Palette.ACCENT_GOLD)
+        }
+
         game.batch.end()
 
         // ============ MATCH DETAIL MODAL (mode 4) ============
@@ -907,7 +950,6 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                 Ui.roundedRectBordered(game.shapes, mx, my, mw, mh, 20f,
                     Palette.SURFACE, Palette.BORDER, 2f)
 
-                // Split colored header band
                 topRoundedBand(game.shapes, mx + 4f, my + mh - 76f,
                     (mw - 8f) / 2f, 72f, 18f,
                     dm.home.primary.cpy().apply { a = 0.85f }, 10)
@@ -915,13 +957,11 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                     (mw - 8f) / 2f, 72f, 18f,
                     dm.away.primary.cpy().apply { a = 0.85f }, 10)
 
-                // Score pill
                 val pillY = my + mh - 70f
                 Ui.roundedRectBordered(game.shapes, mx + mw / 2f - 80f, pillY + 10f,
                     160f, 50f, 12f,
                     Color(0.06f, 0.09f, 0.14f, 1f), Palette.ACCENT_GOLD, 2f)
 
-                // Close button
                 detailCloseRect.set(mx + mw / 2f - 150f, my + 30f, 300f, 56f)
                 val closeBg = if (closePressed) Palette.SURFACE_HI.cpy().lerp(Color.BLACK, 0.2f)
                               else Palette.SURFACE_HI
@@ -940,7 +980,6 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                 drawCentered("${dm.homeScore} - ${dm.awayScore}", mx + mw / 2f, pillY + 35f,
                     1.80f, Palette.ACCENT_GOLD)
 
-                // Home scorers
                 var ly = my + mh - 110f
                 drawLeft("${dm.home.name} scorers", mx + 30f, ly, 0.90f, Palette.ACCENT_GOLD)
                 ly -= 28f
@@ -954,7 +993,6 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                     }
                 }
 
-                // Away scorers
                 ly = my + mh - 110f
                 drawRight("${dm.away.name} scorers", mx + mw - 30f, ly, 0.90f, Palette.ACCENT_GOLD)
                 ly -= 28f
@@ -982,9 +1020,8 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
 
     // ============ GROUP TABLE ============
 
-    private fun renderGroupTableShapes(proj: Matrix4, table: List<GroupEntry>, x: Float, top: Float, width: Float, playerTeam: Team) {
+    private fun renderGroupTableShapes(table: List<GroupEntry>, x: Float, top: Float, width: Float, playerTeam: Team) {
         val rowH = 44f
-        game.shapes.projectionMatrix = proj
         val headerY = top - 40f
 
         // Header pill
@@ -1008,17 +1045,26 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             val zoneCol = if (isPlayer) Palette.ACCENT_GOLD else zoneColor(rank)
             Ui.roundedRectFilled(game.shapes, x + 4f, y - rowH + 4f, 6f, rowH - 8f, 3f, zoneCol)
             val badgeCy = y - rowH / 2f
-            game.shapes.color = zoneCol
+
+            // Rank medal circle
+            val rankCol = if (rank <= 2) medalColor(rank) else zoneCol
+            game.shapes.color = Color(1f, 1f, 1f, 0.22f)
             game.shapes.circle(x + 28f, badgeCy, 14f, 22)
-            game.shapes.color = Color(1f, 1f, 1f, 0.14f)
-            game.shapes.circle(x + 28f, badgeCy + 4f, 9f, 18)
+            game.shapes.color = rankCol
+            game.shapes.circle(x + 28f, badgeCy, 12f, 22)
+
+            // Crest circle
+            game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+            game.shapes.circle(x + 62f, badgeCy, 14f, 22)
+            game.shapes.color = entry.team.primary
+            game.shapes.circle(x + 62f, badgeCy, 12f, 22)
+
             y -= rowH + 4f
         }
     }
 
-    private fun renderGroupTableText(proj: Matrix4, table: List<GroupEntry>, x: Float, top: Float, width: Float, title: String, playerTeam: Team) {
+    private fun renderGroupTableText(table: List<GroupEntry>, x: Float, top: Float, width: Float, title: String, playerTeam: Team) {
         val rowH = 44f
-        game.batch.projectionMatrix = proj
         drawLeft(title, x + 4f, top + 14f, 1.20f, Palette.ACCENT_GOLD)
 
         val headerY = top - 40f
@@ -1029,10 +1075,14 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         table.forEachIndexed { i, entry ->
             val isPlayer = entry.team == playerTeam
             val textY = y - rowH / 2f
-            drawCentered("${i + 1}", x + 28f, textY, 0.85f, Color(0.06f, 0.08f, 0.12f, 1f))
-            drawLeft(fitText(entry.team.name, width - 200f, 0.90f), x + 46f, textY, 0.90f,
+
+            drawCentered("${i + 1}", x + 28f, textY, 0.80f, Color(0.06f, 0.08f, 0.12f, 1f))
+            drawCentered(entry.team.short, x + 62f, textY, 0.52f, contrastText(entry.team.primary))
+            drawLeft(fitText(entry.team.name, width - 240f, 0.90f), x + 84f, textY, 0.90f,
                 if (isPlayer) Palette.ACCENT_GOLD else Palette.TEXT_PRIMARY)
-            val stats = "${entry.played}    ${entry.won}-${entry.drawn}-${entry.lost}    ${entry.gd}    ${entry.points}"
+
+            val gdStr = if (entry.gd >= 0) "+${entry.gd}" else "${entry.gd}"
+            val stats = "${entry.played}    ${entry.won}-${entry.drawn}-${entry.lost}    $gdStr    ${entry.points}"
             drawRight(stats, x + width - 14f, textY, 0.90f, Palette.TEXT_PRIMARY)
             y -= rowH + 4f
         }
