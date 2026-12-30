@@ -400,60 +400,76 @@ object Match3D {
 
     private fun buildPlayerModel(): Model {
         val matJersey = Material("jersey", ColorAttribute.createDiffuse(Color.WHITE))
+        val matTrim = Material("trim", ColorAttribute.createDiffuse(Color(0.95f, 0.96f, 0.98f, 1f)))
         val matShorts = Material("shorts", ColorAttribute.createDiffuse(Color.WHITE))
         val matSkin = Material("skin", ColorAttribute.createDiffuse(Color(0.80f, 0.60f, 0.45f, 1f)))
         val matHair = Material("hair", ColorAttribute.createDiffuse(Color(0.08f, 0.05f, 0.03f, 1f)))
         val matSocks = Material("socks", ColorAttribute.createDiffuse(Color.WHITE))
         val matBoots = Material("boots", ColorAttribute.createDiffuse(Color(0.06f, 0.06f, 0.08f, 1f)))
+        val matGlove = Material("glove", ColorAttribute.createDiffuse(Color(0.98f, 0.88f, 0.18f, 1f)))
 
         val mb = ModelBuilder()
         mb.begin()
 
         val torsoPb = mb.part("torso", GL20.GL_TRIANGLES, ATTRS, matJersey)
-        torsoPb.setVertexTransform(Matrix4().translate(0f, 1.30f, 0f))
-        torsoPb.cylinder(0.46f, 0.62f, 0.30f, 16)
+        torsoPb.setVertexTransform(Matrix4().translate(0f, 1.31f, 0f))
+        torsoPb.cylinder(0.49f, 0.60f, 0.31f, 16)
+
+        val trimPb = mb.part("trim", GL20.GL_TRIANGLES, ATTRS, matTrim)
+        trimPb.setVertexTransform(Matrix4().translate(0f, 1.60f, 0f))
+        trimPb.cylinder(0.34f, 0.07f, 0.34f, 14)
+        trimPb.setVertexTransform(Matrix4().translate(-0.25f, 1.31f, 0f))
+        trimPb.box(0.04f, 0.56f, 0.12f)
+        trimPb.setVertexTransform(Matrix4().translate(0.25f, 1.31f, 0f))
+        trimPb.box(0.04f, 0.56f, 0.12f)
 
         val shoulderPb = mb.part("shoulders", GL20.GL_TRIANGLES, ATTRS, matJersey)
         shoulderPb.setVertexTransform(Matrix4().translate(0f, 1.54f, 0f))
-        shoulderPb.sphere(0.58f, 0.28f, 0.34f, 14, 10)
+        shoulderPb.sphere(0.66f, 0.27f, 0.36f, 14, 10)
 
         val shortsPb = mb.part("shorts", GL20.GL_TRIANGLES, ATTRS, matShorts)
         shortsPb.setVertexTransform(Matrix4().translate(0f, 0.94f, 0f))
-        shortsPb.cylinder(0.48f, 0.30f, 0.34f, 16)
+        shortsPb.cylinder(0.53f, 0.31f, 0.36f, 16)
 
         val headPb = mb.part("head", GL20.GL_TRIANGLES, ATTRS, matSkin)
         headPb.setVertexTransform(Matrix4().translate(0f, 1.94f, 0f))
-        headPb.sphere(0.30f, 0.34f, 0.30f, 16, 12)
+        headPb.sphere(0.29f, 0.33f, 0.29f, 16, 12)
 
         val neckPb = mb.part("neck", GL20.GL_TRIANGLES, ATTRS, matSkin)
         neckPb.setVertexTransform(Matrix4().translate(0f, 1.71f, 0f))
-        neckPb.cylinder(0.13f, 0.14f, 0.13f, 10)
+        neckPb.cylinder(0.14f, 0.14f, 0.14f, 10)
 
         val hairPb = mb.part("hair", GL20.GL_TRIANGLES, ATTRS, matHair)
-        hairPb.setVertexTransform(Matrix4().translate(0f, 2.075f, -0.01f))
-        hairPb.sphere(0.31f, 0.16f, 0.31f, 14, 10)
+        hairPb.setVertexTransform(Matrix4().translate(0f, 2.065f, -0.02f))
+        hairPb.sphere(0.305f, 0.18f, 0.32f, 14, 10)
 
         val lLegPb = mb.part("leftLeg", GL20.GL_TRIANGLES, ATTRS, matSocks)
         lLegPb.setVertexTransform(Matrix4().translate(0f, -0.36f, 0f))
-        lLegPb.cylinder(0.17f, 0.72f, 0.17f, 12)
+        lLegPb.cylinder(0.18f, 0.72f, 0.18f, 12)
 
         val rLegPb = mb.part("rightLeg", GL20.GL_TRIANGLES, ATTRS, matSocks)
         rLegPb.setVertexTransform(Matrix4().translate(0f, -0.36f, 0f))
-        rLegPb.cylinder(0.17f, 0.72f, 0.17f, 12)
+        rLegPb.cylinder(0.18f, 0.72f, 0.18f, 12)
 
         val lBootPb = mb.part("leftBoot", GL20.GL_TRIANGLES, ATTRS, matBoots)
-        lBootPb.sphere(0.20f, 0.13f, 0.34f, 12, 8)
+        lBootPb.sphere(0.21f, 0.14f, 0.38f, 12, 8)
 
         val rBootPb = mb.part("rightBoot", GL20.GL_TRIANGLES, ATTRS, matBoots)
-        rBootPb.sphere(0.20f, 0.13f, 0.34f, 12, 8)
+        rBootPb.sphere(0.21f, 0.14f, 0.38f, 12, 8)
 
         val lArmPb = mb.part("leftArm", GL20.GL_TRIANGLES, ATTRS, matJersey)
         lArmPb.setVertexTransform(Matrix4().translate(0f, -0.18f, 0f))
-        lArmPb.cylinder(0.13f, 0.36f, 0.13f, 10)
+        lArmPb.cylinder(0.135f, 0.36f, 0.135f, 10)
 
         val rArmPb = mb.part("rightArm", GL20.GL_TRIANGLES, ATTRS, matJersey)
         rArmPb.setVertexTransform(Matrix4().translate(0f, -0.18f, 0f))
-        rArmPb.cylinder(0.13f, 0.36f, 0.13f, 10)
+        rArmPb.cylinder(0.135f, 0.36f, 0.135f, 10)
+
+        val lGlovePb = mb.part("leftGlove", GL20.GL_TRIANGLES, ATTRS, matGlove)
+        lGlovePb.sphere(0.13f, 0.14f, 0.13f, 10, 8)
+
+        val rGlovePb = mb.part("rightGlove", GL20.GL_TRIANGLES, ATTRS, matGlove)
+        rGlovePb.sphere(0.13f, 0.14f, 0.13f, 10, 8)
 
         return mb.end()
     }
@@ -600,6 +616,17 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var slideCooldown = 0f
     private var slideDirX = 1f
     private var slideDirY = 0f
+
+    private var gkDiveTimer = 0f
+    private val gkDiveDuration = 0.55f
+    private var gkDiveTeam = -1
+    private var gkDiveDir = 0f
+    private var gkDiveTargetY = 0f
+
+    private var saveBannerTimer = 0f
+    private val saveBannerDuration = 1.15f
+    private var saveBannerKeeper = ""
+    private var saveBannerTeam = -1
 
     private var oneTwoTimer = 0f
     private var oneTwoDelay = 0f
@@ -827,15 +854,24 @@ class MatchScreen(private val game: UdlGame) : Screen {
             val skinCol = if (team == 0) homeSkin.cpy() else awaySkin.cpy()
             val hairCol = if ((p.number % 3) == 0) Color(0.25f, 0.16f, 0.08f, 1f).cpy() else Color(0.06f, 0.04f, 0.03f, 1f).cpy()
             val bootsCol = if ((p.number % 2) == 0) Color(0.95f, 0.95f, 0.98f, 1f).cpy() else Color(0.08f, 0.08f, 0.1f, 1f).cpy()
+            val trimCol = if (role == "GK") Color.WHITE.cpy() else shortsCol.cpy().lerp(Color.WHITE, 0.35f)
+            val gloveCol = if (role == "GK") {
+                if (team == 0) Color(1f, 0.35f, 0.15f, 1f) else Color(0.15f, 0.90f, 0.98f, 1f)
+            } else {
+                skinCol.cpy()
+            }
 
             val matJersey = Material("jersey", ColorAttribute.createDiffuse(jerseyCol))
+            val matTrim = Material("trim", ColorAttribute.createDiffuse(trimCol))
             val matShorts = Material("shorts", ColorAttribute.createDiffuse(shortsCol))
             val matSkin = Material("skin", ColorAttribute.createDiffuse(skinCol))
             val matHair = Material("hair", ColorAttribute.createDiffuse(hairCol))
             val matSocks = Material("socks", ColorAttribute.createDiffuse(socksCol))
             val matBoots = Material("boots", ColorAttribute.createDiffuse(bootsCol))
+            val matGlove = Material("glove", ColorAttribute.createDiffuse(gloveCol))
 
             setNodeMat(mi, "torso", matJersey)
+            setNodeMat(mi, "trim", matTrim)
             setNodeMat(mi, "shoulders", matJersey)
             setNodeMat(mi, "leftArm", matJersey)
             setNodeMat(mi, "rightArm", matJersey)
@@ -847,6 +883,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
             setNodeMat(mi, "rightLeg", matSocks)
             setNodeMat(mi, "leftBoot", matBoots)
             setNodeMat(mi, "rightBoot", matBoots)
+            setNodeMat(mi, "leftGlove", matGlove)
+            setNodeMat(mi, "rightGlove", matGlove)
 
             mi.getNode("leftLeg")?.translation?.set(-0.15f, 0.82f, 0f)
             mi.getNode("rightLeg")?.translation?.set(0.15f, 0.82f, 0f)
@@ -854,6 +892,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
             mi.getNode("rightArm")?.translation?.set(0.37f, 1.56f, 0f)
             mi.getNode("leftBoot")?.translation?.set(-0.15f, 0.06f, 0.06f)
             mi.getNode("rightBoot")?.translation?.set(0.15f, 0.06f, 0.06f)
+            mi.getNode("leftGlove")?.translation?.set(-0.37f, 1.16f, 0.02f)
+            mi.getNode("rightGlove")?.translation?.set(0.37f, 1.16f, 0.02f)
             mi.calculateTransforms()
 
             e.modelInstance = mi
@@ -912,6 +952,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
         joyActive = false; joyVectorX = 0f; joyVectorY = 0f; joyPointer = -1
         manualIndex = -1; manualTimer = 0f
         slideTimer = 0f
+        gkDiveTimer = 0f; gkDiveTeam = -1; gkDiveDir = 0f; gkDiveTargetY = centerY
+        saveBannerTimer = 0f; saveBannerKeeper = ""; saveBannerTeam = -1
         oneTwoTimer = 0f; oneTwoDelay = 0f; oneTwoRunner = null; oneTwoReceiver = null
         trail.clear()
     }
@@ -1032,6 +1074,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         ent.name = benchP.name
         ent.number = benchP.number
         ent.rating = benchP.rating
+
         benchPlayers[benchIdx] = Player(oldName, ent.role, oldRating, oldNumber)
         subHistory.add(SubRecord(currentMatchMinute(), oldName, benchP.name))
         selectedOutEntityIndex = -1
@@ -1062,6 +1105,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
         selectedLiveMatch = -1
         aiSpeedMul = 1f; aiReactMul = 1f
         slideTimer = 0f; slideCooldown = 0f; slideDirX = 1f; slideDirY = 0f
+        gkDiveTimer = 0f; gkDiveTeam = -1; gkDiveDir = 0f; gkDiveTargetY = centerY
+        saveBannerTimer = 0f; saveBannerKeeper = ""; saveBannerTeam = -1
         oneTwoTimer = 0f; oneTwoDelay = 0f; oneTwoRunner = null; oneTwoReceiver = null
         netRippleTimer = 0f; netRippleSideRight = true; goalSideRight = true
         ballSpinDeg = 0f
@@ -1736,6 +1781,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun updateGK(e: Entity, delta: Float) {
+        if (e.team == gkDiveTeam && gkDiveTimer > 0f) return
         val dir = attackDir(e.team)
         val ownGoalX = if (dir > 0f) fieldLeft else fieldRight
         val inward = dir
@@ -1848,6 +1894,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private fun update(delta: Float) {
         if (paused) return
         if (netRippleTimer > 0f) netRippleTimer = max(0f, netRippleTimer - delta)
+        if (saveBannerTimer > 0f) saveBannerTimer = max(0f, saveBannerTimer - delta)
         if (shootCharging) shootCharge = (shootCharge + delta * 1.25f).coerceAtMost(1f)
         if (manualTimer > 0f) manualTimer -= delta
         if (slideCooldown > 0f) slideCooldown = max(0f, slideCooldown - delta)
@@ -1877,6 +1924,45 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
 
         if (slideTimer > 0f) slideTimer = max(0f, slideTimer - delta)
+
+        if (gkDiveTimer > 0f) {
+            gkDiveTimer = max(0f, gkDiveTimer - delta)
+            if (gkDiveTimer == 0f) gkDiveTeam = -1
+        }
+
+        if (possessor == null && gkDiveTimer <= 0f && resetTimer <= 0f) {
+            val ballSpeed = sqrt(ballVX * ballVX + ballVY * ballVY)
+            if (ballSpeed > 185f && ballZ < 55f) {
+                if (ballVX < -140f) {
+                    val defendTeam = if (attackDir(0) > 0f) 0 else 1
+                    val gk = entities.firstOrNull { it.team == defendTeam && it.isGK }
+                    if (gk != null && abs(ballX - fieldLeft) < 340f) {
+                        val t = ((fieldLeft - ballX) / ballVX).coerceIn(0f, 1.4f)
+                        val predY = (ballY + ballVY * t).coerceIn(goalBottom - 36f, goalTop + 36f)
+                        if (predY in (goalBottom - 40f)..(goalTop + 40f)) {
+                            gkDiveTeam = defendTeam
+                            gkDiveTimer = gkDiveDuration
+                            gkDiveTargetY = predY.coerceIn(fieldBottom + gk.radius, fieldTop - gk.radius)
+                            gkDiveDir = if (gkDiveTargetY >= gk.y) 1f else -1f
+                        }
+                    }
+                }
+                if (gkDiveTimer <= 0f && ballVX > 140f) {
+                    val defendTeam = if (attackDir(1) > 0f) 0 else 1
+                    val gk = entities.firstOrNull { it.team == defendTeam && it.isGK }
+                    if (gk != null && abs(fieldRight - ballX) < 340f) {
+                        val t = ((fieldRight - ballX) / ballVX).coerceIn(0f, 1.4f)
+                        val predY = (ballY + ballVY * t).coerceIn(goalBottom - 36f, goalTop + 36f)
+                        if (predY in (goalBottom - 40f)..(goalTop + 40f)) {
+                            gkDiveTeam = defendTeam
+                            gkDiveTimer = gkDiveDuration
+                            gkDiveTargetY = predY.coerceIn(fieldBottom + gk.radius, fieldTop - gk.radius)
+                            gkDiveDir = if (gkDiveTargetY >= gk.y) 1f else -1f
+                        }
+                    }
+                }
+            }
+        }
 
         if (oneTwoTimer > 0f) {
             oneTwoTimer -= delta
@@ -1994,6 +2080,19 @@ class MatchScreen(private val game: UdlGame) : Screen {
                         aiCarrierMove(e, delta)
                     }
                 }
+                e.isGK && e.team == gkDiveTeam && gkDiveTimer > 0f -> {
+                    val dy = gkDiveTargetY - e.y
+                    val remaining = gkDiveTimer.coerceAtLeast(0.06f)
+                    val neededVy = (dy / remaining).coerceIn(-290f, 290f)
+                    val dir = attackDir(e.team)
+                    val ownGoalX = if (dir > 0f) fieldLeft else fieldRight
+                    val targetX = ownGoalX + dir * 20f
+                    val neededVx = ((targetX - e.x) / remaining).coerceIn(-90f, 90f)
+                    steerVelocity(e, neededVx, neededVy, 680f, delta)
+                    if (abs(dy) > 4f) {
+                        gkDiveDir = if (dy >= 0f) 1f else -1f
+                    }
+                }
                 e.isGK -> updateGK(e, delta)
                 e === oneTwoRunner && oneTwoTimer > 0f && e !== controlled -> {
                     val dir = attackDir(e.team)
@@ -2062,6 +2161,34 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
     }
 
+    private fun parryBallFromGoal(gk: Entity, ballSpeed: Float, isDivingSave: Boolean) {
+        val dir = attackDir(gk.team)
+        val outwardX = dir
+        val awayFromCenterY = if (ballY >= centerY) 1f else -1f
+        val altY = if ((gk.number % 2) == 0) 1f else -1f
+        val lateralY = if (abs(ballY - centerY) > 18f) awayFromCenterY else altY
+
+        val parrySpeed = (ballSpeed * if (isDivingSave) 0.62f else 0.45f).coerceIn(135f, 260f)
+        ballX = (gk.x + outwardX * (gk.radius + ballR + 8f)).coerceIn(fieldLeft + ballR, fieldRight - ballR)
+        ballY = (ballY + lateralY * 10f).coerceIn(fieldBottom + ballR, fieldTop - ballR)
+        ballVX = outwardX * parrySpeed * 0.88f
+        ballVY = lateralY * parrySpeed * 0.56f
+        ballZ = max(ballZ, if (isDivingSave) 14f else 8f)
+        ballVZ = if (isDivingSave) 95f else 55f
+
+        gk.noControlTimer = 0.42f
+        gk.kickCooldown = max(gk.kickCooldown, 0.55f)
+        lastKickerName = gk.name
+        lastKickerTeam = gk.team
+        possessor = null
+
+        if (ballSpeed >= 155f || isDivingSave) {
+            saveBannerTimer = saveBannerDuration
+            saveBannerKeeper = gk.name
+            saveBannerTeam = gk.team
+        }
+    }
+
     private fun updateFreeBall(delta: Float) {
         val speed = sqrt(ballVX * ballVX + ballVY * ballVY)
         if (speed > 0.01f) {
@@ -2099,6 +2226,18 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
 
         val ballSpeed = sqrt(ballVX * ballVX + ballVY * ballVY)
+        if (ballSpeed > 155f && ballZ < 58f && gkDiveTimer > 0f && gkDiveTeam != -1) {
+            val divingGK = entities.firstOrNull { it.isGK && it.team == gkDiveTeam }
+            if (divingGK != null) {
+                val towardOwnGoal = if (attackDir(divingGK.team) > 0f) ballVX < -60f else ballVX > 60f
+                val d = dist(divingGK.x, divingGK.y, ballX, ballY)
+                if (towardOwnGoal && d < divingGK.radius + ballR + 22f) {
+                    parryBallFromGoal(divingGK, ballSpeed, isDivingSave = true)
+                    return
+                }
+            }
+        }
+
         if (ballSpeed > 140f && ballZ < 42f) {
             for (e in entities) {
                 if (!e.isGK) continue
@@ -2106,19 +2245,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 if (!towardOwnGoal) continue
                 val d = dist(e.x, e.y, ballX, ballY)
                 if (d < 62f) {
-                    val speedOut = abs(ballVX) * 0.35f + 80f
-                    if (attackDir(e.team) > 0f) {
-                        ballVX = speedOut
-                        ballX = max(ballX, e.x + e.radius + ballR + 4f)
-                    } else {
-                        ballVX = -speedOut
-                        ballX = min(ballX, e.x - e.radius - ballR - 4f)
-                    }
-                    ballVY = (ballY - centerY) * 1.1f + (if ((e.number % 2) == 0) 60f else -60f)
-                    ballVZ = 45f
-                    e.noControlTimer = 0.5f
-                    lastKickerName = e.name
-                    lastKickerTeam = e.team
+                    parryBallFromGoal(e, ballSpeed, isDivingSave = false)
                     return
                 }
             }
@@ -2157,10 +2284,10 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.setColor(Palette.ACCENT_GOLD.r, Palette.ACCENT_GOLD.g, Palette.ACCENT_GOLD.b, 1f)
         when (game.matchContext) {
             MatchContext.LEAGUE -> {
-                shapes.rectLine(cx - 11f, cy + 12f, cx - 11f, cy - 6f, 2.5f)
-                shapes.rectLine(cx + 11f, cy + 12f, cx + 11f, cy - 6f, 2.5f)
-                shapes.rectLine(cx - 11f, cy - 6f, cx, cy - 16f, 2.5f)
-                shapes.rectLine(cx + 11f, cy - 6f, cx, cy - 16f, 2.5f)
+                shapes.rect(cx - 12.2f, cy - 6f, 2.5f, 18f)
+                shapes.rect(cx + 9.8f, cy - 6f, 2.5f, 18f)
+                shapes.rect(cx - 11f, cy - 8f, 12f, 2.5f)
+                shapes.rect(cx - 1f, cy - 16f, 12f, 2.5f)
                 shapes.triangle(cx - 12f, cy + 12f, cx - 5f, cy + 12f, cx - 8.5f, cy + 20f)
                 shapes.triangle(cx + 5f, cy + 12f, cx + 12f, cy + 12f, cx + 8.5f, cy + 20f)
                 shapes.triangle(cx - 4f, cy + 12f, cx + 4f, cy + 12f, cx, cy + 23f)
@@ -2262,6 +2389,22 @@ class MatchScreen(private val game: UdlGame) : Screen {
         roundedRect(shapes, possX - 1f, possY - 1f, possW + 2f, possH + 2f, 4f, Color(0f, 0f, 0f, 0.55f))
         roundedRect(shapes, possX, possY, possW * homePossFrac, possH, 3f, homeColor.cpy())
         roundedRect(shapes, possX + possW * homePossFrac, possY, possW * (1f - homePossFrac), possH, 3f, awayColor.cpy())
+
+        if (saveBannerTimer > 0f && resetTimer <= 0f && !paused && !halftimePaused && !gameOver) {
+            val alpha = (saveBannerTimer / saveBannerDuration).coerceIn(0f, 1f)
+            val bw = 270f
+            val bx = w / 2f - bw / 2f
+            val by = h - 166f
+            val bh = 32f
+            val accent = if (saveBannerTeam == 0) homeColor else awayColor
+
+            roundedRect(shapes, bx - 1.5f, by - 1.5f, bw + 3f, bh + 3f, 10f,
+                Color(accent.r, accent.g, accent.b, 0.75f * alpha))
+            roundedRect(shapes, bx, by, bw, bh, 9f,
+                Color(0.04f, 0.07f, 0.13f, 0.92f * alpha))
+            shapes.setColor(accent.r, accent.g, accent.b, 0.95f * alpha)
+            shapes.rect(bx + 4f, by + 5f, 5f, bh - 10f)
+        }
 
         val boostActive = speedBoost && stamina > 0f
         val boostBg = if (boostActive) Color(0.14f, 0.62f, 0.30f, 0.96f)
@@ -2437,6 +2580,15 @@ class MatchScreen(private val game: UdlGame) : Screen {
         drawRight("$hp%", possX - 8f, possY + 3f, 0.46f, Color(0.92f, 0.96f, 1f, 0.95f))
         drawLeft("${100 - hp}%", possX + possW + 8f, possY + 3f, 0.46f, Color(0.92f, 0.96f, 1f, 0.95f))
 
+        if (saveBannerTimer > 0f && resetTimer <= 0f && !paused && !halftimePaused && !gameOver) {
+            val alpha = (saveBannerTimer / saveBannerDuration).coerceIn(0f, 1f)
+            val by = h - 166f
+            val bh = 32f
+            val surname = saveBannerKeeper.trim().split(" ").lastOrNull()?.uppercase().orEmpty()
+            val label = if (surname.isNotEmpty()) "SAVE  •  $surname" else "SAVE"
+            drawCentered(label, w / 2f, by + bh / 2f, 0.62f, Color(1f, 0.96f, 0.75f, alpha))
+        }
+
         drawLeft("SPRINT", boostRect.x + 34f, boostRect.y + boostRect.height / 2f + 1f, 0.60f, Color.WHITE)
 
         val hasBall = possessor != null && possessor?.team == 0
@@ -2604,17 +2756,51 @@ class MatchScreen(private val game: UdlGame) : Screen {
             worldTo3D(e.x, e.y, p3)
             val angleDeg = MathUtils.atan2(e.faceX, -e.faceY) * MathUtils.radiansToDegrees
             val slideAmt = if (e === ctrlRender && slideTimer > 0f) (slideTimer / 0.42f).coerceIn(0f, 1f) else 0f
+            val isSprinting = e === ctrlRender && speedBoost && e.moveBlend > 0.45f
+            val sprintLean = if (isSprinting && slideAmt == 0f) -14f * e.moveBlend else 0f
+            val strideBounce = if (slideAmt == 0f) abs(sin(e.animPhase)) * 0.08f * e.moveBlend else 0f
 
-            mi.transform.setToTranslation(p3.x, 0.02f - 0.24f * slideAmt, p3.z)
+            val isDivingGK = e.isGK && e.team == gkDiveTeam && gkDiveTimer > 0f
+            val diveAmt = if (isDivingGK) {
+                val p = 1f - (gkDiveTimer / gkDiveDuration)
+                sin(p * PI.toFloat()).coerceIn(0f, 1f)
+            } else 0f
+            val diveLiftY = 0.42f * diveAmt
+            val diveRollDeg = -76f * gkDiveDir * diveAmt
+
+            mi.transform.setToTranslation(p3.x, 0.02f + strideBounce - 0.24f * slideAmt + diveLiftY, p3.z)
             mi.transform.rotate(Vector3.Y, angleDeg)
             mi.transform.scale(1.22f)
-            if (slideAmt > 0f) mi.transform.rotate(Vector3.X, -58f * slideAmt)
+            if (isDivingGK) {
+                mi.transform.rotate(Vector3.Z, diveRollDeg)
+            } else if (slideAmt > 0f) {
+                mi.transform.rotate(Vector3.X, -58f * slideAmt)
+            } else if (sprintLean != 0f) {
+                mi.transform.rotate(Vector3.X, sprintLean)
+            }
 
-            val swing = sin(e.animPhase) * 38f * e.moveBlend
-            val lLegRot = if (slideAmt > 0f) -65f * slideAmt else swing
-            val rLegRot = if (slideAmt > 0f) -65f * slideAmt else -swing
-            val lArmRot = if (slideAmt > 0f) 35f * slideAmt else -swing * 0.85f
-            val rArmRot = if (slideAmt > 0f) 35f * slideAmt else swing * 0.85f
+            val swingAmp = if (isSprinting) 48f else 38f
+            val swing = sin(e.animPhase) * swingAmp * e.moveBlend
+            val lLegRot = when {
+                isDivingGK -> 24f * diveAmt
+                slideAmt > 0f -> -65f * slideAmt
+                else -> swing
+            }
+            val rLegRot = when {
+                isDivingGK -> -18f * diveAmt
+                slideAmt > 0f -> -65f * slideAmt
+                else -> -swing
+            }
+            val lArmRot = when {
+                isDivingGK -> -95f * diveAmt
+                slideAmt > 0f -> 42f * slideAmt
+                else -> -swing * 0.85f
+            }
+            val rArmRot = when {
+                isDivingGK -> -95f * diveAmt
+                slideAmt > 0f -> 42f * slideAmt
+                else -> swing * 0.85f
+            }
 
             mi.getNode("leftLeg")?.rotation?.setFromAxis(Vector3.X, lLegRot)
             mi.getNode("rightLeg")?.rotation?.setFromAxis(Vector3.X, rLegRot)
@@ -2636,6 +2822,23 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 val rz = (offY * sin(angRD) + offZ * cos(angRD)).toFloat()
                 b.translation.set(0.15f, 0.82f + ry, rz)
                 b.rotation.setFromAxis(Vector3.X, rLegRot)
+            }
+
+            val gloveScale = if (e.isGK) 1.15f else 0.72f
+            val armOffY = -0.38
+            val angLA = lArmRot * PI / 180.0
+            val angRA = rArmRot * PI / 180.0
+            mi.getNode("leftGlove")?.let { g ->
+                val gy = (armOffY * cos(angLA)).toFloat()
+                val gz = (armOffY * sin(angLA)).toFloat()
+                g.translation.set(-0.37f, 1.56f + gy, gz)
+                g.scale.set(gloveScale, gloveScale, gloveScale)
+            }
+            mi.getNode("rightGlove")?.let { g ->
+                val gy = (armOffY * cos(angRA)).toFloat()
+                val gz = (armOffY * sin(angRA)).toFloat()
+                g.translation.set(0.37f, 1.56f + gy, gz)
+                g.scale.set(gloveScale, gloveScale, gloveScale)
             }
 
             mi.calculateTransforms()
