@@ -172,7 +172,7 @@ class MatchSetupScreen(private val game: UdlGame) : Screen {
         game.playerSquad = null
         game.currentTournament = null
         game.matchContext = MatchContext.QUICK
-        game.setScreen(MatchScreen(game))
+        game.setScreen(LineupScreen(game))
     }
 
     override fun render(delta: Float) {
