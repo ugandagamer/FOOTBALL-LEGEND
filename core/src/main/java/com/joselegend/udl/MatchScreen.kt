@@ -66,6 +66,7 @@ object Match3D {
     lateinit var pointerModel: Model
     lateinit var netModel: Model
     lateinit var trailModel: Model
+    lateinit var ringModel: Model
     val crowdInstances = mutableListOf<ModelInstance>()
     var initialized = false
 
@@ -99,6 +100,7 @@ object Match3D {
         pointerModel = buildPointerModel()
         netModel = buildNetModel()
         trailModel = buildTrailModel()
+        ringModel = buildRingModel()
 
         crowdInstances.clear()
         val sections = 8
@@ -224,6 +226,25 @@ object Match3D {
         mb.begin()
         val pb = mb.part("trail", GL20.GL_TRIANGLES, ATTRS, mat)
         pb.sphere(0.55f, 0.55f, 0.55f, 10, 8)
+        return mb.end()
+    }
+
+    private fun buildRingModel(): Model {
+        val mat = Material("ring", ColorAttribute.createDiffuse(Color(1f, 0.88f, 0.15f, 1f)))
+        val mb = ModelBuilder()
+        mb.begin()
+        val pb = mb.part("ring", GL20.GL_TRIANGLES, ATTRS, mat)
+        val radius = 1.35f
+        val segs = 32
+        val segLen = 2 * PI.toFloat() * radius / segs * 1.15f
+        for (i in 0 until segs) {
+            val a = i * (MathUtils.PI2 / segs)
+            val px = cos(a) * radius
+            val pz = sin(a) * radius
+            val deg = a * MathUtils.radiansToDegrees + 90f
+            pb.setVertexTransform(Matrix4().translate(px, 0f, pz).rotate(Vector3.Y, deg))
+            pb.box(segLen, 0.06f, 0.14f)
+        }
         return mb.end()
     }
 
@@ -465,12 +486,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var shootCharging = false
     private var shootCharge = 0f
 
-    private var btnAX = 1140f; private var btnAY = 130f; private val btnAR = 78f
-    private var btnBX = 960f; private var btnBY = 150f; private val btnBR = 62f
-    private var btnCX = 1090f; private var btnCY = 300f; private val btnCR = 62f
-    private var btnSX = 910f; private var btnSY = 280f; private val btnSR = 52f
-    private var btnTX = 830f; private var btnTY = 140f; private val btnTR = 58f
-    private var btnOX = 940f; private var btnOY = 420f; private val btnOR = 48f
+    private var btnAX = 1150f; private var btnAY = 145f; private val btnAR = 82f
+    private var btnBX = 1150f; private var btnBY = 305f; private val btnBR = 56f
+    private var btnCX = 985f; private var btnCY = 235f; private val btnCR = 56f
+    private var btnSX = 985f; private var btnSY = 395f; private val btnSR = 50f
+    private var btnTX = 830f; private var btnTY = 185f; private val btnTR = 54f
+    private var btnOX = 830f; private var btnOY = 345f; private val btnOR = 46f
 
     private val pauseRect = Rectangle()
     private val boostRect = Rectangle()
@@ -517,6 +538,11 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private var netRippleSideRight = true
     private var goalSideRight = true
 
+    private var goalToastTimer = 0f
+    private var goalToastText = ""
+    private var goalToastTeam = 0
+    private var goalFlashTimer = 0f
+
     private val trail = mutableListOf<Vector3>()
     private val trailInstances = mutableListOf<ModelInstance>()
 
@@ -535,6 +561,10 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private lateinit var pointerInstance: ModelInstance
     private lateinit var leftNetInstance: ModelInstance
     private lateinit var rightNetInstance: ModelInstance
+    private lateinit var selectionRingInstance: ModelInstance
+
+    private val scoreBarW = 460f
+    private val scoreBarH = 60f
 
     private val homeTeam: Team get() = game.playerTeam ?: Db.allTeams().first()
     private val awayTeam: Team get() = game.opponentTeam ?: Db.allTeams().last()
@@ -557,6 +587,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         pointerInstance = ModelInstance(Match3D.pointerModel)
         leftNetInstance = ModelInstance(Match3D.netModel)
         rightNetInstance = ModelInstance(Match3D.netModel)
+        selectionRingInstance = ModelInstance(Match3D.ringModel)
 
         ballInstance.materials.clear()
         ballInstance.materials.add(Material("ball_white", ColorAttribute.createDiffuse(game.settings.ballColor.cpy())))
@@ -591,15 +622,18 @@ class MatchScreen(private val game: UdlGame) : Screen {
         joyCenterX = 210f
         joyCenterY = 175f
 
-        btnAX = w - 125f; btnAY = 130f
-        btnBX = w - 295f; btnBY = 148f
-        btnCX = w - 165f; btnCY = 295f
-        btnSX = w - 370f; btnSY = 280f
-        btnTX = w - 450f; btnTY = 140f
-        btnOX = w - 340f; btnOY = 420f
+        btnAX = w - 130f; btnAY = 145f
+        btnBX = w - 130f; btnBY = 305f
+        btnCX = w - 295f; btnCY = 235f
+        btnSX = w - 295f; btnSY = 395f
+        btnTX = w - 450f; btnTY = 185f
+        btnOX = w - 450f; btnOY = 345f
 
-        pauseRect.set(20f, h - 64f, 48f, 44f)
-        boostRect.set(w - 74f, h - 64f, 54f, 44f)
+        pauseRect.set(20f, h - 68f, 48f, 44f)
+        boostRect.set(w - 110f, h - 72f, 96f, 44f)
+
+        pauseResumeRect.set(w / 2f - 160f, h / 2f - 30f, 320f, 68f)
+        pauseExitRect.set(w / 2f - 160f, h / 2f - 120f, 320f, 68f)
     }
 
     private fun worldTo3D(wx2d: Float, wy2d: Float, out: Vector3) {
@@ -777,6 +811,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         ballSpinDeg = 0f
         trail.clear()
         crowdTime = 0f
+        goalToastTimer = 0f; goalToastText = ""; goalToastTeam = 0; goalFlashTimer = 0f
 
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
@@ -1528,6 +1563,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
         if (shootCharging) shootCharge = (shootCharge + delta * 1.25f).coerceAtMost(1f)
         if (manualTimer > 0f) manualTimer -= delta
         if (slideCooldown > 0f) slideCooldown = max(0f, slideCooldown - delta)
+        if (goalToastTimer > 0f) goalToastTimer = max(0f, goalToastTimer - delta)
+        if (goalFlashTimer > 0f) goalFlashTimer = max(0f, goalFlashTimer - delta)
 
         if (gameOver) return
 
@@ -1725,25 +1762,35 @@ class MatchScreen(private val game: UdlGame) : Screen {
         if (ballX + ballR >= fieldRight && inGoalMouth && ballZ < 40f) {
             val scoringTeam = directTeam
             if (scoringTeam == 0) playerScore++ else opponentScore++
-            goals.add(GoalEvent(lastKickerName.ifEmpty { if (scoringTeam == 0) "Player" else "Opponent" }, scoringTeam, minute))
+            val scorer = lastKickerName.ifEmpty { if (scoringTeam == 0) "Player" else "Opponent" }
+            goals.add(GoalEvent(scorer, scoringTeam, minute))
             goalSideRight = true
             netRippleSideRight = true
             netRippleTimer = 1.2f
             resetTimer = 1.9f
             possessor = null
             if (ballVX < 40f) ballVX = 130f
+            goalToastTimer = 3.5f
+            goalToastText = "GOAL!  $minute' — $scorer"
+            goalToastTeam = scoringTeam
+            goalFlashTimer = 1.0f
             return
         }
         if (ballX - ballR <= fieldLeft && inGoalMouth && ballZ < 40f) {
             val scoringTeam = 1 - directTeam
             if (scoringTeam == 0) playerScore++ else opponentScore++
-            goals.add(GoalEvent(lastKickerName.ifEmpty { if (scoringTeam == 0) "Player" else "Opponent" }, scoringTeam, minute))
+            val scorer = lastKickerName.ifEmpty { if (scoringTeam == 0) "Player" else "Opponent" }
+            goals.add(GoalEvent(scorer, scoringTeam, minute))
             goalSideRight = false
             netRippleSideRight = false
             netRippleTimer = 1.2f
             resetTimer = 1.9f
             possessor = null
             if (ballVX > -40f) ballVX = -130f
+            goalToastTimer = 3.5f
+            goalToastText = "GOAL!  $minute' — $scorer"
+            goalToastTeam = scoringTeam
+            goalFlashTimer = 1.0f
             return
         }
     }
@@ -1832,16 +1879,47 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
     }
 
+    // ================= HELPERS =================
+
+    private fun arcRing(
+        shapes: ShapeRenderer, cx: Float, cy: Float, radius: Float,
+        startDeg: Float, sweepDeg: Float, thickness: Float, color: Color, segments: Int = 48
+    ) {
+        shapes.setColor(color)
+        val step = sweepDeg / segments
+        for (i in 0 until segments) {
+            val a1 = (startDeg + step * i) * PI.toFloat() / 180f
+            val a2 = (startDeg + step * (i + 1)) * PI.toFloat() / 180f
+            val x1 = cx + cos(a1) * radius
+            val y1 = cy + sin(a1) * radius
+            val x2 = cx + cos(a2) * radius
+            val y2 = cy + sin(a2) * radius
+            shapes.rectLine(x1, y1, x2, y2, thickness)
+        }
+    }
+
+    private fun btnLabelColor(enabled: Boolean): Color =
+        if (enabled) Color(0.98f, 0.98f, 1f, 0.95f)
+        else Color(0.55f, 0.60f, 0.70f, 0.55f)
+
     // ================= HUD =================
 
     private fun drawHudShapes(shapes: ShapeRenderer, proj: Matrix4, w: Float, h: Float) {
         shapes.projectionMatrix = proj
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        val barH = 44f
-        val barY = h - barH - 14f
-        val barW = 400f
+        val barW = scoreBarW
+        val barH = scoreBarH
         val barX = w / 2f - barW / 2f
+        val barY = h - barH - 20f
+
+        // ---- Vignette (top/bottom edges) ----
+        for (i in 0 until 3) {
+            val alpha = 0.28f * (1f - i / 3f)
+            shapes.setColor(0f, 0f, 0f, alpha)
+            shapes.rect(0f, h - 24f * (i + 1), w, 24f)
+            shapes.rect(0f, 24f * i, w, 24f)
+        }
 
         // ---- Pause button ----
         val pauseBg = if (paused) Color(0.16f, 0.26f, 0.44f, 0.96f)
@@ -1854,51 +1932,86 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.rect(pauseRect.x + 14f, pauseRect.y + 11f, 6f, 22f)
         shapes.rect(pauseRect.x + 26f, pauseRect.y + 11f, 6f, 22f)
 
-        // ---- Boost button ----
-        val boostActive = speedBoost && stamina > 0f
-        val boostBg = if (boostActive) Color(0.16f, 0.68f, 0.32f, 0.96f)
-                      else Color(0.06f, 0.10f, 0.18f, 0.88f)
-        val boostBorder = if (boostActive) Color(0.45f, 0.95f, 0.55f, 0.6f)
-                          else Color(1f, 1f, 1f, 0.18f)
-        roundedRect(shapes, boostRect.x - 1.5f, boostRect.y - 1.5f,
-            boostRect.width + 3f, boostRect.height + 3f, 9.5f, boostBorder)
-        roundedRect(shapes, boostRect.x, boostRect.y,
-            boostRect.width, boostRect.height, 8f, boostBg)
-
-        // Stamina bar under boost
-        val sbW = boostRect.width
-        val sbH = 8f
-        val sbX = boostRect.x
-        val sbY = boostRect.y - 13f
-        roundedRect(shapes, sbX - 1f, sbY - 1f, sbW + 2f, sbH + 2f, 4.5f, Color(0f, 0f, 0f, 0.55f))
-        roundedRect(shapes, sbX, sbY, sbW, sbH, 4f, Color(0.05f, 0.07f, 0.12f, 0.85f))
-        val frac = (stamina / 100f).coerceIn(0f, 1f)
-        val stCol = when {
-            frac > 0.5f -> Color(0.25f, 0.85f, 0.35f, 1f)
-            frac > 0.25f -> Color(0.95f, 0.80f, 0.20f, 1f)
+        // ---- Sprint pill with stamina fill ----
+        val sprintActive = speedBoost && stamina > 0f
+        val staminaFrac = (stamina / 100f).coerceIn(0f, 1f)
+        val sprintCol = when {
+            staminaFrac > 0.5f -> Color(0.25f, 0.85f, 0.35f, 1f)
+            staminaFrac > 0.25f -> Color(0.95f, 0.80f, 0.20f, 1f)
             else -> Color(0.95f, 0.25f, 0.20f, 1f)
         }
-        if (frac > 0.01f) roundedRect(shapes, sbX, sbY, max(5f, sbW * frac), sbH, 4f, stCol)
+        val sprintBorder = if (sprintActive) Color(0.45f, 0.95f, 0.55f, 0.7f)
+                           else Color(1f, 1f, 1f, 0.18f)
+        roundedRect(shapes, boostRect.x - 1.5f, boostRect.y - 1.5f,
+            boostRect.width + 3f, boostRect.height + 3f, 9.5f, sprintBorder)
+        roundedRect(shapes, boostRect.x, boostRect.y,
+            boostRect.width, boostRect.height, 8f, Color(0.06f, 0.10f, 0.18f, 0.92f))
+        if (staminaFrac > 0.01f) {
+            val fillH = boostRect.height * staminaFrac
+            roundedRect(shapes, boostRect.x, boostRect.y, boostRect.width, fillH, 8f,
+                Color(sprintCol.r, sprintCol.g, sprintCol.b, 0.55f))
+        }
 
         // ---- Scoreboard ----
-        roundedRect(shapes, barX - 3f, barY - 4f, barW + 6f, barH + 6f, 14f, Color(0f, 0f, 0f, 0.42f))
-        roundedRect(shapes, barX - 1f, barY - 1f, barW + 2f, barH + 2f, 12f, Color(1f, 1f, 1f, 0.14f))
+        roundedRect(shapes, barX - 4f, barY - 4f, barW + 8f, barH + 8f, 14f, Color(0f, 0f, 0f, 0.48f))
+        roundedRect(shapes, barX - 1f, barY - 1f, barW + 2f, barH + 2f, 12f, Color(1f, 1f, 1f, 0.16f))
         roundedRect(shapes, barX, barY, barW, barH, 11f, Color(0.05f, 0.08f, 0.14f, 0.95f))
-        roundedRect(shapes, barX + 6f, barY + 5f, 34f, barH - 10f, 6f, homeColor.cpy())
-        roundedRect(shapes, barX + 6f, barY + 5f, 34f, barH - 10f, 6f, Color(1f, 1f, 1f, 0.15f))
-        roundedRect(shapes, barX + barW - 40f, barY + 5f, 34f, barH - 10f, 6f, awayColor.cpy())
-        roundedRect(shapes, barX + barW - 40f, barY + 5f, 34f, barH - 10f, 6f, Color(1f, 1f, 1f, 0.15f))
-        roundedRect(shapes, barX + 140f, barY + 5f, 120f, barH - 10f, 6f, Color(0.94f, 0.96f, 1f, 1f))
-        roundedRect(shapes, barX + 140f, barY + 5f, 120f, 4f, 6f, Color(1f, 1f, 1f, 0.98f))
-        roundedRect(shapes, barX + barW + 6f, barY - 3f, 96f, barH + 6f, 12f, Color(0f, 0f, 0f, 0.42f))
-        roundedRect(shapes, barX + barW + 7f, barY - 1f, 94f, barH + 2f, 10f, Color(1f, 1f, 1f, 0.14f))
-        roundedRect(shapes, barX + barW + 8f, barY, 92f, barH, 9f, Color(0.05f, 0.08f, 0.14f, 0.95f))
+
+        // Home jersey gradient (left half)
+        val gradW = barW * 0.42f
+        val strips = 10
+        for (i in 0 until strips) {
+            val t = i / (strips - 1f)
+            val alpha = (1f - t) * 0.72f
+            val sx = barX + 5f + gradW * i / strips
+            val sw = gradW / strips + 1f
+            shapes.setColor(homeColor.r, homeColor.g, homeColor.b, alpha)
+            shapes.rect(sx, barY + 5f, sw, barH - 10f)
+        }
+        // Away jersey gradient (right half)
+        for (i in 0 until strips) {
+            val t = i / (strips - 1f)
+            val alpha = (1f - t) * 0.72f
+            val sx = barX + barW - 5f - gradW + gradW * i / strips
+            val sw = gradW / strips + 1f
+            shapes.setColor(awayColor.r, awayColor.g, awayColor.b, alpha)
+            shapes.rect(sx, barY + 5f, sw, barH - 10f)
+        }
+
+        // Score plate
+        roundedRect(shapes, barX + barW / 2f - 70f, barY + 8f, 140f, barH - 16f, 10f,
+            Color(0.94f, 0.96f, 1f, 1f))
+        roundedRect(shapes, barX + barW / 2f - 70f, barY + barH - 10f, 140f, 3f, 1.5f,
+            Color(1f, 1f, 1f, 0.98f))
+
+        // Timer pill (right of scoreboard)
+        val timerX = barX + barW + 12f
+        val timerY = barY
+        val timerW = 116f
+        val timerH = barH
+        roundedRect(shapes, timerX - 3f, timerY - 3f, timerW + 6f, timerH + 6f, 12f, Color(0f, 0f, 0f, 0.48f))
+        roundedRect(shapes, timerX - 1f, timerY - 1f, timerW + 2f, timerH + 2f, 10f, Color(1f, 1f, 1f, 0.16f))
+        roundedRect(shapes, timerX, timerY, timerW, timerH, 9f, Color(0.05f, 0.08f, 0.14f, 0.95f))
+
+        // Possession bar
+        val possBarX = barX + 6f
+        val possBarY = barY - 12f
+        val possBarW = barW - 12f
+        val possBarH = 6f
+        val totalPoss = homePossessionTime + awayPossessionTime
+        val homeFrac = if (totalPoss > 0.1f) (homePossessionTime / totalPoss).coerceIn(0.05f, 0.95f) else 0.5f
+        roundedRect(shapes, possBarX - 1f, possBarY - 1f, possBarW + 2f, possBarH + 2f, 4f, Color(0f, 0f, 0f, 0.55f))
+        roundedRect(shapes, possBarX, possBarY, possBarW, possBarH, 3f, Color(0.05f, 0.07f, 0.12f, 0.85f))
+        val homeW = possBarW * homeFrac
+        val awayW = possBarW - homeW
+        if (homeW > 1f) roundedRect(shapes, possBarX, possBarY, homeW, possBarH, 3f, homeColor.cpy())
+        if (awayW > 1f) roundedRect(shapes, possBarX + homeW, possBarY, awayW, possBarH, 3f, awayColor.cpy())
 
         // ---- Joystick ----
-        shapes.setColor(1f, 1f, 1f, 0.22f); shapes.circle(joyCenterX, joyCenterY, joyOuterR, 48)
+        shapes.setColor(1f, 1f, 1f, 0.20f); shapes.circle(joyCenterX, joyCenterY, joyOuterR, 48)
         shapes.setColor(1f, 1f, 1f, 0.05f); shapes.circle(joyCenterX, joyCenterY, joyOuterR - 6f, 48)
-        shapes.setColor(1f, 1f, 1f, 0.85f); shapes.circle(joyCenterX, joyCenterY, joyOuterR, 48)
-        shapes.setColor(0.12f, 0.16f, 0.24f, 0.5f); shapes.circle(joyCenterX, joyCenterY, joyOuterR - 4f, 48)
+        shapes.setColor(1f, 1f, 1f, 0.80f); shapes.circle(joyCenterX, joyCenterY, joyOuterR, 48)
+        shapes.setColor(0.10f, 0.14f, 0.22f, 0.55f); shapes.circle(joyCenterX, joyCenterY, joyOuterR - 4f, 48)
 
         shapes.setColor(1f, 1f, 1f, 0.85f)
         shapes.triangle(joyCenterX - 8f, joyCenterY + joyOuterR * 0.62f, joyCenterX + 8f, joyCenterY + joyOuterR * 0.62f, joyCenterX, joyCenterY + joyOuterR * 0.78f)
@@ -1908,101 +2021,210 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         val kx = joyCenterX + joyVectorX * (joyOuterR - joyKnobR * 0.55f)
         val ky = joyCenterY + joyVectorY * (joyOuterR - joyKnobR * 0.55f)
-        shapes.setColor(0.30f, 0.35f, 0.45f, 0.90f); shapes.circle(kx, ky, joyKnobR + 2f, 36)
-        shapes.setColor(if (joyActive) Color(0.40f, 0.50f, 0.65f, 0.98f) else Color(0.85f, 0.90f, 0.95f, 0.88f))
+        shapes.setColor(0.28f, 0.33f, 0.43f, 0.90f); shapes.circle(kx, ky, joyKnobR + 2f, 36)
+        shapes.setColor(if (joyActive) Color(0.42f, 0.52f, 0.68f, 0.98f) else Color(0.85f, 0.90f, 0.95f, 0.88f))
         shapes.circle(kx, ky, joyKnobR, 36)
         shapes.setColor(0.60f, 0.68f, 0.78f, 0.90f); shapes.circle(kx, ky, joyKnobR - 6f, 36)
 
-        // ---- Action buttons ----
-        fun drawActionBtn(cx: Float, cy: Float, r: Float, pressed: Boolean, accent: Color) {
+        // ---- Action buttons (contextual dimming) ----
+        val ctrlShape = controlledEntity()
+        val haveBallShape = possessor != null && possessor === ctrlShape
+        val enabledA = haveBallShape
+        val enabledB = haveBallShape
+        val enabledC = haveBallShape
+        val enabledO = haveBallShape
+        val enabledT = !haveBallShape
+        val enabledS = true
+
+        fun drawActionBtn(cx: Float, cy: Float, r: Float, pressed: Boolean, accent: Color, enabled: Boolean) {
+            val a = if (enabled) 1f else 0.4f
             val s = if (pressed) 0.94f else 1f
-            shapes.setColor(accent.r, accent.g, accent.b, if (pressed) 0.55f else 0.35f)
+            shapes.setColor(accent.r, accent.g, accent.b, (if (pressed) 0.55f else 0.35f) * a)
             shapes.circle(cx, cy, r * s, 40)
             shapes.setColor(
                 0.35f + accent.r * 0.18f, 0.40f + accent.g * 0.18f, 0.50f + accent.b * 0.18f,
-                if (pressed) 0.72f else 0.45f
+                (if (pressed) 0.72f else 0.45f) * a
             )
             shapes.circle(cx, cy, (r - 4f) * s, 40)
-            shapes.setColor(1f, 1f, 1f, 0.40f)
+            shapes.setColor(1f, 1f, 1f, 0.40f * a)
             shapes.circle(cx, cy, (r - 8f) * s, 40)
             shapes.setColor(
-                0.35f + accent.r * 0.18f, 0.40f + accent.g * 0.18f, 0.50f + accent.b * 0.18f, 0.50f
+                0.35f + accent.r * 0.18f, 0.40f + accent.g * 0.18f, 0.50f + accent.b * 0.18f, 0.50f * a
             )
             shapes.circle(cx, cy, (r - 12f) * s, 40)
         }
-        drawActionBtn(btnAX, btnAY, btnAR, shootCharging || btnAPointer != -1, Color(1f, 0.55f, 0.15f, 1f))
-        drawActionBtn(btnBX, btnBY, btnBR, btnBPointer != -1, Color(0.25f, 0.75f, 1f, 1f))
-        drawActionBtn(btnCX, btnCY, btnCR, btnCPointer != -1, Color(0.25f, 0.75f, 1f, 1f))
-        drawActionBtn(btnSX, btnSY, btnSR, btnSPointer != -1, Color(0.75f, 0.80f, 0.90f, 1f))
-        drawActionBtn(btnTX, btnTY, btnTR, btnTPointer != -1, Color(1f, 0.35f, 0.35f, 1f))
-        drawActionBtn(btnOX, btnOY, btnOR, btnOPointer != -1, Color(0.85f, 0.65f, 1f, 1f))
+        drawActionBtn(btnAX, btnAY, btnAR, shootCharging || btnAPointer != -1, Color(1f, 0.55f, 0.15f, 1f), enabledA)
+        drawActionBtn(btnBX, btnBY, btnBR, btnBPointer != -1, Color(0.25f, 0.75f, 1f, 1f), enabledB)
+        drawActionBtn(btnCX, btnCY, btnCR, btnCPointer != -1, Color(0.25f, 0.75f, 1f, 1f), enabledC)
+        drawActionBtn(btnSX, btnSY, btnSR, btnSPointer != -1, Color(0.75f, 0.80f, 0.90f, 1f), enabledS)
+        drawActionBtn(btnTX, btnTY, btnTR, btnTPointer != -1, Color(1f, 0.35f, 0.35f, 1f), enabledT)
+        drawActionBtn(btnOX, btnOY, btnOR, btnOPointer != -1, Color(0.85f, 0.65f, 1f, 1f), enabledO)
 
+        // Shoot charge ring around HARD KICK
         if (shootCharging) {
-            val barW2 = 130f
-            val barH2 = 12f
-            val bx = btnAX - barW2 / 2f
-            val by = btnAY + btnAR + 10f
-            roundedRect(shapes, bx - 2f, by - 2f, barW2 + 4f, barH2 + 4f, 8f, Color(0f, 0f, 0f, 0.55f))
-            roundedRect(shapes, bx, by, barW2, barH2, 6f, Color(0.10f, 0.12f, 0.16f, 0.9f))
-            val r = 0.25f + 0.75f * shootCharge
-            val g = 0.9f - 0.7f * shootCharge
-            roundedRect(shapes, bx, by, barW2 * shootCharge, barH2, 6f, Color(r, g, 0.2f, 1f))
+            val ringR = btnAR - 4f
+            arcRing(shapes, btnAX, btnAY, ringR, 0f, 360f, 3f, Color(1f, 1f, 1f, 0.25f), 40)
+            val charge = shootCharge
+            val col = Color(1f - charge * 0.65f, 0.9f - charge * 0.45f, 0.2f, 0.95f)
+            arcRing(shapes, btnAX, btnAY, ringR, 90f, -360f * charge, 9f, col, 40)
         }
 
-        // ---- Radar ----
-        val radarW = 170f
-        val radarH = 86f
+        // ---- Radar (upgraded) ----
+        val radarW = 220f
+        val radarH = 110f
         val radarX = w / 2f - radarW / 2f
-        val radarY = 54f
-        roundedRect(shapes, radarX - 2f, radarY - 2f, radarW + 4f, radarH + 4f, 7f, Color(0f, 0f, 0f, 0.42f))
-        roundedRect(shapes, radarX - 1f, radarY - 1f, radarW + 2f, radarH + 2f, 6f, Color(1f, 1f, 1f, 0.18f))
-        roundedRect(shapes, radarX, radarY, radarW, radarH, 5f, Color(0.06f, 0.14f, 0.09f, 0.88f))
-        shapes.setColor(1f, 1f, 1f, 0.55f)
-        shapes.rect(radarX + 6f, radarY + 6f, radarW - 12f, radarH - 12f)
-        shapes.rect(radarX + radarW / 2f - 0.7f, radarY + 6f, 1.4f, radarH - 12f)
+        val radarY = 44f
+        val pad = 10f
+        val pLeft = radarX + pad
+        val pRight = radarX + radarW - pad
+        val pTop = radarY + radarH - pad
+        val pBottom = radarY + pad
 
+        roundedRect(shapes, radarX - 3f, radarY - 3f, radarW + 6f, radarH + 6f, 12f, Color(0f, 0f, 0f, 0.55f))
+        roundedRect(shapes, radarX - 1.5f, radarY - 1.5f, radarW + 3f, radarH + 3f, 10f, Color(1f, 1f, 1f, 0.20f))
+        roundedRect(shapes, radarX, radarY, radarW, radarH, 8f, Color(0.06f, 0.18f, 0.10f, 0.92f))
+
+        shapes.setColor(1f, 1f, 1f, 0.55f)
+        shapes.rectLine(pLeft, pTop, pRight, pTop, 1.5f)
+        shapes.rectLine(pRight, pTop, pRight, pBottom, 1.5f)
+        shapes.rectLine(pRight, pBottom, pLeft, pBottom, 1.5f)
+        shapes.rectLine(pLeft, pBottom, pLeft, pTop, 1.5f)
+
+        val midX = radarX + radarW / 2f
+        val cyR = radarY + radarH / 2f
+        shapes.rectLine(midX, pTop, midX, pBottom, 1.2f)
+        arcRing(shapes, midX, cyR, 14f, 0f, 360f, 1.2f, Color(1f, 1f, 1f, 0.55f), 32)
+
+        val penW = 20f
+        val penH = 46f
+        shapes.setColor(1f, 1f, 1f, 0.55f)
+        shapes.rectLine(pLeft, cyR - penH / 2, pLeft + penW, cyR - penH / 2, 1.2f)
+        shapes.rectLine(pLeft + penW, cyR - penH / 2, pLeft + penW, cyR + penH / 2, 1.2f)
+        shapes.rectLine(pLeft + penW, cyR + penH / 2, pLeft, cyR + penH / 2, 1.2f)
+        shapes.rectLine(pRight, cyR - penH / 2, pRight - penW, cyR - penH / 2, 1.2f)
+        shapes.rectLine(pRight - penW, cyR - penH / 2, pRight - penW, cyR + penH / 2, 1.2f)
+        shapes.rectLine(pRight - penW, cyR + penH / 2, pRight, cyR + penH / 2, 1.2f)
+
+        // Attack direction arrow (at attack goal)
+        val atkDir = attackDir(0)
+        val arrowDir = if (atkDir > 0f) 1f else -1f
+        val arrowBaseX = if (atkDir > 0f) pRight + 3f else pLeft - 3f
+        shapes.setColor(0.25f, 0.95f, 0.45f, 0.9f)
+        shapes.triangle(
+            arrowBaseX + arrowDir * 10f, cyR,
+            arrowBaseX, cyR + 7f,
+            arrowBaseX, cyR - 7f
+        )
+
+        // Dots
         for (e in entities) {
             val nx = ((e.x - fieldLeft) / fieldW).coerceIn(0f, 1f)
             val ny = ((e.y - fieldBottom) / fieldH).coerceIn(0f, 1f)
-            val dx = radarX + 10f + nx * (radarW - 20f)
-            val dy = radarY + 10f + ny * (radarH - 20f)
-            shapes.setColor(if (e.team == 0) Color(0.30f, 0.85f, 1f, 1f) else Color(0.98f, 0.98f, 1f, 0.95f))
-            shapes.circle(dx, dy, 2.3f, 8)
+            val dx = pLeft + nx * (pRight - pLeft)
+            val dy = pBottom + ny * (pTop - pBottom)
+            val col = if (e.team == 0) homeColor else awayColor
+            shapes.setColor(0f, 0f, 0f, 0.55f)
+            shapes.circle(dx, dy, 3.6f, 10)
+            shapes.setColor(col.r, col.g, col.b, 1f)
+            shapes.circle(dx, dy, 2.6f, 10)
         }
         val bnx = ((ballX - fieldLeft) / fieldW).coerceIn(0f, 1f)
         val bny = ((ballY - fieldBottom) / fieldH).coerceIn(0f, 1f)
+        val bdx = pLeft + bnx * (pRight - pLeft)
+        val bdy = pBottom + bny * (pTop - pBottom)
         shapes.setColor(1f, 0.92f, 0.15f, 1f)
-        shapes.circle(radarX + 10f + bnx * (radarW - 20f), radarY + 10f + bny * (radarH - 20f), 3.2f, 10)
+        shapes.circle(bdx, bdy, 3.6f, 12)
 
-        // ---- Attacking/Defending banner ----
-        val attacking = isAttacking()
-        val bannerW = 170f
-        val bannerH = 28f
-        val bannerX = w / 2f - bannerW / 2f
-        val bannerY = radarY - 34f
-        val bannerBg = if (attacking) Color(0.08f, 0.14f, 0.30f, 0.94f)
-                       else Color(0.28f, 0.08f, 0.12f, 0.94f)
-        roundedRect(shapes, bannerX - 1f, bannerY - 1f, bannerW + 2f, bannerH + 2f, 15f, Color(1f, 1f, 1f, 0.18f))
-        roundedRect(shapes, bannerX, bannerY, bannerW, bannerH, 14f, bannerBg)
-        shapes.setColor(if (attacking) Color(0.35f, 0.75f, 1f, 1f) else Color(0.95f, 0.28f, 0.30f, 1f))
-        shapes.triangle(bannerX + 10f, bannerY + 6f, bannerX + 10f, bannerY + 22f, bannerX + 20f, bannerY + 14f)
-        shapes.triangle(bannerX + bannerW - 10f, bannerY + 6f, bannerX + bannerW - 10f, bannerY + 22f, bannerX + bannerW - 20f, bannerY + 14f)
+        // ---- Goal flash ----
+        if (goalFlashTimer > 0f) {
+            for (i in 0 until 2) {
+                val a = (goalFlashTimer / 1.0f) * 0.35f * (1f - i * 0.5f)
+                val band = 30f
+                shapes.setColor(1f, 1f, 1f, a)
+                shapes.rect(0f, h - band * (i + 1), w, band)
+                shapes.rect(0f, band * i, w, band)
+                shapes.rect(band * i, 0f, band, h)
+                shapes.rect(w - band * (i + 1), 0f, band, h)
+            }
+        }
+
+        // ---- GOAL! broadcast strip ----
+        if (resetTimer > 0f) {
+            val goal = goals.lastOrNull()
+            val goalTeam = goal?.team ?: 0
+            val teamCol = if (goalTeam == 0) homeColor else awayColor
+            val stripH = 96f
+            val stripY = h / 2f - stripH / 2f + 20f
+            val stripX = w / 2f - 400f
+            val stripW = 800f
+
+            roundedRect(shapes, stripX - 3f, stripY - 3f, stripW + 6f, stripH + 6f, 18f, Color(0f, 0f, 0f, 0.55f))
+            roundedRect(shapes, stripX, stripY, stripW, stripH, 16f, Color(0.04f, 0.06f, 0.12f, 0.92f))
+            for (i in 0 until 8) {
+                val t = i / 7f
+                val alpha = (1f - t) * 0.65f
+                val sx = stripX + stripW * 0.5f * i / 8f
+                val sw = stripW * 0.5f / 8f + 1f
+                shapes.setColor(teamCol.r, teamCol.g, teamCol.b, alpha)
+                shapes.rect(sx + 6f, stripY + 6f, sw, stripH - 12f)
+            }
+            roundedRect(shapes, stripX + 8f, stripY + 6f, stripW - 16f, 3f, 1.5f, Palette.ACCENT_GOLD)
+        }
+
+        // ---- Goal toast (top-right) ----
+        if (goalToastTimer > 0f) {
+            val alpha = (goalToastTimer / 0.5f).coerceIn(0f, 1f)
+            val toastW = 280f
+            val toastH = 44f
+            val toastX = w - toastW - 24f
+            val toastY = h - 130f
+            val teamCol = if (goalToastTeam == 0) homeColor else awayColor
+
+            roundedRect(shapes, toastX - 2f, toastY - 2f, toastW + 4f, toastH + 4f, 12f, Color(0f, 0f, 0f, 0.55f * alpha))
+            roundedRect(shapes, toastX, toastY, toastW, toastH, 10f, Color(0.06f, 0.10f, 0.18f, 0.92f * alpha))
+            roundedRect(shapes, toastX, toastY, 6f, toastH, 4f, Color(teamCol.r, teamCol.g, teamCol.b, alpha))
+            roundedRect(shapes, toastX + 6f, toastY + toastH - 2f, toastW - 6f, 2f, 1f,
+                Color(Palette.ACCENT_GOLD.r, Palette.ACCENT_GOLD.g, Palette.ACCENT_GOLD.b, alpha))
+        }
+
+        // ---- Controlled player name plate (behind number text drawn in batch pass) ----
+        val ctrlPlate = controlledEntity()
+        if (ctrlPlate != null && !gameOver) {
+            worldTo3D(ctrlPlate.x, ctrlPlate.y, p3)
+            p3.y = 2.85f
+            proj2d.set(p3)
+            cam3d.project(proj2d)
+            val surname = ctrlPlate.name.trim().split(" ").lastOrNull()?.uppercase() ?: ctrlPlate.name
+            val plateText = "${ctrlPlate.number}  $surname"
+            game.font.data.setScale(0.72f)
+            layout.setText(game.font, plateText)
+            val pw = layout.width + 26f
+            val ph = 28f
+            val px = proj2d.x - pw / 2f
+            val py = proj2d.y + 32f
+            roundedRect(shapes, px - 2f, py - 2f, pw + 4f, ph + 4f, 12f, Color(0f, 0f, 0f, 0.5f))
+            roundedRect(shapes, px, py, pw, ph, 10f, Color(0.06f, 0.10f, 0.18f, 0.88f))
+            roundedRect(shapes, px + 4f, py + ph - 2f, pw - 8f, 2f, 1f, Palette.ACCENT_GOLD)
+        }
 
         shapes.end()
     }
 
     private fun drawHudText(w: Float, h: Float) {
-        val barH = 44f
-        val barY = h - barH - 14f
-        val barW = 400f
+        val barW = scoreBarW
+        val barH = scoreBarH
         val barX = w / 2f - barW / 2f
+        val barY = h - barH - 20f
 
-        drawCentered("R+", boostRect.x + boostRect.width / 2f, boostRect.y + boostRect.height / 2f, 0.95f, Color.WHITE)
+        // Sprint label
+        drawCentered("SPRINT", boostRect.x + boostRect.width / 2f, boostRect.y + boostRect.height / 2f, 0.55f, Color.WHITE)
 
-        drawCentered(homeTeam.short, barX + 23f, barY + barH / 2f, 0.70f, Color.WHITE)
-        drawCentered(awayTeam.short, barX + barW - 23f, barY + barH / 2f, 0.70f, Color.WHITE)
-        drawCentered("$playerScore - $opponentScore", barX + 200f, barY + barH / 2f, 1.45f, Color(0.06f, 0.09f, 0.14f, 1f))
+        // Scoreboard
+        drawCentered(homeTeam.short, barX + 52f, barY + barH / 2f, 0.82f, Color.WHITE)
+        drawCentered(awayTeam.short, barX + barW - 52f, barY + barH / 2f, 0.82f, Color.WHITE)
+        drawCentered("$playerScore - $opponentScore", barX + barW / 2f, barY + barH / 2f, 1.55f, Color(0.06f, 0.09f, 0.14f, 1f))
 
+        // Timer pill
         val mins = (timeLeft / 60).toInt()
         val secs = (timeLeft % 60).toInt()
         val timeText = String.format(Locale.US, "%02d:%02d", mins, secs)
@@ -2011,54 +2233,69 @@ class MatchScreen(private val game: UdlGame) : Screen {
             timeLeft <= 30f -> Color(1f, 0.85f, 0.35f, 1f)
             else -> Color.WHITE
         }
-        drawCentered(timeText, barX + barW + 54f, barY + barH / 2f, 1.10f, timeCol)
+        val timerX = barX + barW + 12f
+        val timerW = 116f
+        val timerCX = timerX + timerW / 2f
+        drawCentered(timeText, timerCX, barY + barH / 2f + 10f, 1.05f, timeCol)
 
-        drawCentered("HARD KICK", btnAX, btnAY + 22f, 0.58f, Color(0.98f, 0.98f, 1f, 0.95f))
-        drawCentered("A", btnAX, btnAY - 10f, 1.75f, Color.WHITE)
+        val elapsed = totalSeconds - timeLeft
+        val matchMinute = (elapsed * 90f / totalSeconds).toInt().coerceIn(0, 90)
+        drawCentered("$matchMinute'", timerCX, barY + barH / 2f - 15f, 0.55f, Color(1f, 1f, 1f, 0.75f))
 
-        drawCentered("LOW", btnBX, btnBY + 18f, 0.50f, Color(0.98f, 0.98f, 1f, 0.95f))
-        drawCentered("B", btnBX, btnBY - 9f, 1.45f, Color.WHITE)
+        // Action button labels
+        val ctrlText = controlledEntity()
+        val haveBallText = possessor != null && possessor === ctrlText
+        val colA = btnLabelColor(haveBallText)
+        val colB = btnLabelColor(haveBallText)
+        val colC = btnLabelColor(haveBallText)
+        val colO = btnLabelColor(haveBallText)
+        val colT = btnLabelColor(!haveBallText)
+        val colS = btnLabelColor(true)
 
-        drawCentered("LOFTED", btnCX, btnCY + 18f, 0.46f, Color(0.98f, 0.98f, 1f, 0.95f))
-        drawCentered("C", btnCX, btnCY - 9f, 1.45f, Color.WHITE)
+        drawCentered("HARD KICK", btnAX, btnAY + 24f, 0.52f, colA)
+        drawCentered("A", btnAX, btnAY - 12f, 1.75f, if (haveBallText) Color.WHITE else Color(0.75f, 0.78f, 0.85f, 0.55f))
 
-        drawCentered("SWITCH", btnSX, btnSY + 14f, 0.38f, Color(0.98f, 0.98f, 1f, 0.95f))
+        drawCentered("LOW", btnBX, btnBY + 18f, 0.50f, colB)
+        drawCentered("B", btnBX, btnBY - 9f, 1.45f, if (haveBallText) Color.WHITE else Color(0.75f, 0.78f, 0.85f, 0.55f))
+
+        drawCentered("LOFTED", btnCX, btnCY + 18f, 0.44f, colC)
+        drawCentered("C", btnCX, btnCY - 9f, 1.45f, if (haveBallText) Color.WHITE else Color(0.75f, 0.78f, 0.85f, 0.55f))
+
+        drawCentered("SWITCH", btnSX, btnSY + 14f, 0.36f, colS)
         drawCentered("S", btnSX, btnSY - 9f, 1.10f, Color.WHITE)
 
-        drawCentered("TACKLE", btnTX, btnTY + 16f, 0.44f, Color(0.98f, 0.98f, 1f, 0.95f))
-        drawCentered("T", btnTX, btnTY - 10f, 1.30f, Color.WHITE)
+        drawCentered("TACKLE", btnTX, btnTY + 16f, 0.42f, colT)
+        drawCentered("T", btnTX, btnTY - 10f, 1.30f, if (!haveBallText) Color.WHITE else Color(0.75f, 0.78f, 0.85f, 0.55f))
 
-        drawCentered("1-2", btnOX, btnOY + 14f, 0.36f, Color(0.98f, 0.98f, 1f, 0.95f))
-        drawCentered("O", btnOX, btnOY - 8f, 1.10f, Color.WHITE)
+        drawCentered("1-2", btnOX, btnOY + 14f, 0.36f, colO)
+        drawCentered("O", btnOX, btnOY - 8f, 1.10f, if (haveBallText) Color.WHITE else Color(0.75f, 0.78f, 0.85f, 0.55f))
 
-        val attacking = isAttacking()
-        val radarY = 54f
-        val bannerY = radarY - 34f
-        drawCentered(if (attacking) "ATTACKING" else "DEFENDING", w / 2f, bannerY + 14f, 0.72f, Color.WHITE)
+        // Goal toast text
+        if (goalToastTimer > 0f) {
+            val alpha = (goalToastTimer / 0.5f).coerceIn(0f, 1f)
+            val toastW = 280f
+            val toastH = 44f
+            val toastX = w - toastW - 24f
+            val toastY = h - 130f
+            drawCentered(goalToastText, toastX + toastW / 2f, toastY + toastH / 2f, 0.65f, Color(1f, 1f, 1f, alpha))
+        }
     }
 
     private fun drawPlayerLabels(w: Float, h: Float) {
         val ctrl = controlledEntity()
-        for (e in entities) {
-            worldTo3D(e.x, e.y, p3)
-            p3.y = 2.75f
+        if (ctrl != null && !gameOver) {
+            worldTo3D(ctrl.x, ctrl.y, p3)
+            p3.y = 2.85f
             proj2d.set(p3)
             cam3d.project(proj2d)
             val sx = proj2d.x
             val sy = proj2d.y
 
-            drawCentered("${e.number}", sx, sy + 4f, 0.55f, Color(1f, 1f, 1f, 0.92f))
+            drawCentered("▼", sx, sy + 26f, 0.95f, Color(0.15f, 0.95f, 0.38f, 1f))
 
-            if (e === ctrl && !gameOver) {
-                drawCentered("▼", sx, sy + 26f, 0.95f, Color(0.15f, 0.95f, 0.38f, 1f))
-                val surname = e.name.trim().split(" ").lastOrNull()?.uppercase() ?: e.name
-                game.font.data.setScale(0.60f)
-                layout.setText(game.font, surname)
-                game.font.color = Color(0f, 0f, 0f, 0.85f)
-                game.font.draw(game.batch, layout, sx - layout.width / 2f + 1f, sy + 42f)
-                game.font.color = Color(1f, 0.96f, 0.75f, 1f)
-                game.font.draw(game.batch, layout, sx - layout.width / 2f, sy + 41f)
-            }
+            val surname = ctrl.name.trim().split(" ").lastOrNull()?.uppercase() ?: ctrl.name
+            val plateText = "${ctrl.number}  $surname"
+            drawCentered(plateText, sx, sy + 46f, 0.72f, Color(1f, 0.98f, 0.88f, 1f))
         }
     }
 
@@ -2134,7 +2371,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         mb.render(pitchInstance, env)
         mb.render(stadiumInstance, env)
 
-        // Animated crowd
         crowdTime += delta
         val celebratingCrowd = if (resetTimer > 0f && !gameOver) 1f else 0f
         val bobBase = 0.09f + 0.28f * celebratingCrowd
@@ -2163,6 +2399,13 @@ class MatchScreen(private val game: UdlGame) : Screen {
         mb.render(ballShadowInstance, env)
 
         val ctrlRender = controlledEntity()
+
+        if (ctrlRender != null && !gameOver) {
+            worldTo3D(ctrlRender.x, ctrlRender.y, p3)
+            selectionRingInstance.transform.setToTranslation(p3.x, 0.06f, p3.z)
+            selectionRingInstance.calculateTransforms()
+            mb.render(selectionRingInstance, env)
+        }
 
         for (e in entities) {
             val mi = e.modelInstance ?: continue
@@ -2206,7 +2449,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             mb.render(mi, env)
         }
 
-        // Ball with rolling spin
         worldTo3D(ballX, ballY, p3)
         val ballHeight3D = 0.62f + ballZ * 0.045f
         val bSpeed2 = sqrt(ballVX * ballVX + ballVY * ballVY)
@@ -2222,7 +2464,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         ballInstance.calculateTransforms()
         mb.render(ballInstance, env)
 
-        // Ball trail
         if (bSpeed2 > 70f || ballVZ > 20f) {
             trail.add(Vector3(p3.x, ballHeight3D, p3.z))
             while (trail.size > trailInstances.size) trail.removeAt(0)
@@ -2264,13 +2505,11 @@ class MatchScreen(private val game: UdlGame) : Screen {
         drawHudText(w, h)
 
         if (resetTimer > 0f) {
-            drawCentered("GOAL!", w / 2f + 4f, h / 2f + 44f, 3.4f, Color(0f, 0f, 0f, 0.55f))
-            drawCentered("GOAL!", w / 2f, h / 2f + 40f, 3.2f, Color(1f, 0.9f, 0.2f, 1f))
-        }
-
-        if (paused) {
-            pauseResumeRect.set(w / 2f - 180f, h / 2f - 20f, 360f, 68f)
-            pauseExitRect.set(w / 2f - 180f, h / 2f - 110f, 360f, 68f)
+            val goal = goals.lastOrNull()
+            val scorer = goal?.scorer ?: ""
+            val minute = goal?.minute ?: 0
+            drawCentered("GOAL!", w / 2f, h / 2f + 42f, 2.6f, Color(1f, 0.95f, 0.3f, 1f))
+            drawCentered("$minute' — ${scorer.uppercase()}", w / 2f, h / 2f - 12f, 1.0f, Color(1f, 1f, 1f, 0.95f))
         }
 
         game.batch.end()
@@ -2280,11 +2519,18 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(0f, 0f, 0f, 0.75f)
             game.shapes.rect(0f, 0f, w, h)
-            Ui.shadow(game.shapes, w / 2f - 220f, h / 2f - 210f, 440f, 380f, 20f, 0.5f)
-            Ui.roundedRectBordered(game.shapes, w / 2f - 220f, h / 2f - 210f, 440f, 380f, 20f,
-                Palette.SURFACE, Palette.BORDER, 2f)
-            game.shapes.setColor(Palette.ACCENT_GOLD)
-            game.shapes.rect(w / 2f - 220f, h / 2f + 152f, 440f, 4f)
+            val pW = 500f
+            val pH = 420f
+            val pX = w / 2f - pW / 2f
+            val pY = h / 2f - pH / 2f
+            Ui.shadow(game.shapes, pX - 4f, pY - 4f, pW + 8f, pH + 8f, 24f, 0.5f)
+            Ui.roundedRectBordered(game.shapes, pX, pY, pW, pH, 22f, Palette.SURFACE, Palette.BORDER, 2f)
+            val stripH = 6f
+            val stripY = pY + pH - stripH
+            game.shapes.setColor(homeColor)
+            game.shapes.rect(pX + 12f, stripY, pW / 2f - 12f, stripH)
+            game.shapes.setColor(awayColor)
+            game.shapes.rect(pX + pW / 2f, stripY, pW / 2f - 12f, stripH)
             Ui.roundedRectBordered(game.shapes, pauseResumeRect.x, pauseResumeRect.y,
                 pauseResumeRect.width, pauseResumeRect.height, 14f,
                 Color(0.18f, 0.68f, 0.30f, 1f), Color(0.4f, 0.95f, 0.55f, 0.4f), 2f)
@@ -2294,9 +2540,13 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.shapes.end()
 
             game.batch.begin()
-            drawCentered("PAUSED", w / 2f, h / 2f + 130f, 2.4f, Color.WHITE)
+            drawCentered("PAUSED", w / 2f, h / 2f + 150f, 2.4f, Color.WHITE)
             drawCentered("${homeTeam.short}  $playerScore - $opponentScore  ${awayTeam.short}",
-                w / 2f, h / 2f + 80f, 1.2f, Palette.TEXT_MUTED)
+                w / 2f, h / 2f + 100f, 1.2f, Color(1f, 0.9f, 0.3f, 1f))
+            val totalP = homePossessionTime + awayPossessionTime
+            val homePct = if (totalP > 0f) (homePossessionTime / totalP * 100f).toInt() else 50
+            drawCentered("POSSESSION  $homePct% - ${100 - homePct}%",
+                w / 2f, h / 2f + 62f, 0.85f, Palette.TEXT_MUTED)
             drawCentered("RESUME", pauseResumeRect.x + pauseResumeRect.width / 2f,
                 pauseResumeRect.y + pauseResumeRect.height / 2f, 1.3f, Color.WHITE)
             drawCentered("EXIT TO MENU", pauseExitRect.x + pauseExitRect.width / 2f,
@@ -2309,36 +2559,51 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(0f, 0f, 0f, 0.65f)
             game.shapes.rect(0f, 0f, w, h)
-            Ui.shadow(game.shapes, w / 2f - 260f, h / 2f - 80f, 520f, 160f, 20f, 0.5f)
-            Ui.roundedRectBordered(game.shapes, w / 2f - 260f, h / 2f - 80f, 520f, 160f, 20f,
-                Palette.SURFACE, Palette.BORDER, 2f)
-            game.shapes.setColor(Palette.ACCENT_GOLD)
-            game.shapes.rect(w / 2f - 260f, h / 2f + 78f, 520f, 4f)
+            val pW = 560f
+            val pH = 260f
+            val pX = w / 2f - pW / 2f
+            val pY = h / 2f - pH / 2f
+            Ui.shadow(game.shapes, pX - 4f, pY - 4f, pW + 8f, pH + 8f, 24f, 0.5f)
+            Ui.roundedRectBordered(game.shapes, pX, pY, pW, pH, 22f, Palette.SURFACE, Palette.BORDER, 2f)
+            val stripH = 6f
+            val stripY = pY + pH - stripH
+            game.shapes.setColor(homeColor)
+            game.shapes.rect(pX + 12f, stripY, pW / 2f - 12f, stripH)
+            game.shapes.setColor(awayColor)
+            game.shapes.rect(pX + pW / 2f, stripY, pW / 2f - 12f, stripH)
             game.shapes.end()
 
             game.batch.begin()
-            drawCentered("HALF TIME", w / 2f, h / 2f + 40f, 2.4f, Color.WHITE)
-            drawCentered("SWITCHING SIDES", w / 2f, h / 2f - 20f, 1.2f, Palette.TEXT_MUTED)
-            drawCentered("$playerScore - $opponentScore", w / 2f, h / 2f - 60f, 1.4f, Color(1f, 0.9f, 0.3f, 1f))
+            drawCentered("HALF TIME", w / 2f, h / 2f + 70f, 2.4f, Color.WHITE)
+            drawCentered("SWITCHING SIDES", w / 2f, h / 2f + 30f, 1.05f, Palette.TEXT_MUTED)
+            drawCentered("$playerScore - $opponentScore", w / 2f, h / 2f - 25f, 1.6f, Color(1f, 0.9f, 0.3f, 1f))
+            val totalP = homePossessionTime + awayPossessionTime
+            val homePct = if (totalP > 0f) (homePossessionTime / totalP * 100f).toInt() else 50
+            drawCentered("POSSESSION $homePct% - ${100 - homePct}%   SHOTS $homeShots - $awayShots",
+                w / 2f, h / 2f - 80f, 0.82f, Palette.TEXT_MUTED)
             game.batch.end()
         }
 
         if (gameOver) {
             game.shapes.projectionMatrix = proj
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-            game.shapes.setColor(0f, 0f, 0f, 0.78f)
+            game.shapes.setColor(0f, 0f, 0f, 0.82f)
             game.shapes.rect(0f, 0f, w, h)
-            Ui.shadow(game.shapes, w / 2f - 320f, h / 2f - 210f, 640f, 420f, 24f, 0.5f)
-            Ui.roundedRectBordered(game.shapes, w / 2f - 320f, h / 2f - 210f, 640f, 420f, 24f,
-                Palette.SURFACE, Palette.BORDER, 2f)
+            val pW = 680f
+            val pH = 460f
+            val pX = w / 2f - pW / 2f
+            val pY = h / 2f - pH / 2f
+            Ui.shadow(game.shapes, pX - 4f, pY - 4f, pW + 8f, pH + 8f, 26f, 0.5f)
+            Ui.roundedRectBordered(game.shapes, pX, pY, pW, pH, 24f, Palette.SURFACE, Palette.BORDER, 2f)
+
             val resultCol = when {
                 playerScore > opponentScore -> Color(0.25f, 0.85f, 0.35f, 1f)
                 playerScore < opponentScore -> Color(0.95f, 0.35f, 0.35f, 1f)
                 else -> Palette.ACCENT_GOLD
             }
             game.shapes.setColor(resultCol)
-            game.shapes.rect(w / 2f - 320f, h / 2f + 206f, 640f, 4f)
-            Ui.roundedRectFilled(game.shapes, w / 2f - 120f, h / 2f - 30f, 240f, 90f, 16f,
+            game.shapes.rect(pX + 12f, pY + pH - 6f, pW - 24f, 6f)
+            Ui.roundedRectFilled(game.shapes, w / 2f - 140f, h / 2f - 40f, 280f, 100f, 16f,
                 Color(0.08f, 0.12f, 0.20f, 1f))
             game.shapes.end()
 
@@ -2348,13 +2613,23 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 playerScore < opponentScore -> "YOU LOSE"
                 else -> "DRAW"
             }
-            drawCentered(result, w / 2f, h / 2f + 130f, 3.0f, resultCol)
-            drawCentered("$playerScore - $opponentScore", w / 2f, h / 2f + 15f, 2.6f, Color.WHITE)
-            drawCentered("TAP TO CONTINUE", w / 2f, h / 2f - 130f, 1.4f, Palette.TEXT_MUTED)
+            drawCentered(result, w / 2f, h / 2f + 150f, 3.0f, resultCol)
+            drawCentered("$playerScore - $opponentScore", w / 2f, h / 2f + 10f, 2.4f, Color.WHITE)
+
+            if (goals.isNotEmpty()) {
+                drawCentered("SCORERS", w / 2f, h / 2f - 60f, 0.78f, Palette.ACCENT_GOLD)
+                val displayed = goals.takeLast(4)
+                displayed.forEachIndexed { i, g ->
+                    val teamTag = if (g.team == 0) homeTeam.short else awayTeam.short
+                    drawCentered("${g.minute}'  ${g.scorer}  ($teamTag)",
+                        w / 2f, h / 2f - 90f - i * 22f, 0.72f, Color(1f, 1f, 1f, 0.88f))
+                }
+            }
+
+            drawCentered("TAP TO CONTINUE", w / 2f, h / 2f - 200f, 1.3f, Palette.TEXT_MUTED)
             game.batch.end()
         }
 
-        // Reset font state so other screens don't inherit scale/color
         game.font.data.setScale(1f)
         game.font.color = Color.WHITE
 
