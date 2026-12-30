@@ -2740,8 +2740,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(0f, 0f, 0f, 0.78f)
             game.shapes.rect(0f, 0f, w, h)
-            Ui.shadow(game.shapes, px, py, pw, ph, 22f, 0.55f, 0f, 0f)
-            Ui.roundedRectBordered(game.shapes, px, py, pw, ph, 20f, Palette.SURFACE, Palette.BORDER, 2f, 0f, 0f)
+            Ui.shadow(game.shapes, px, py, pw, ph, 22f, 0.55f)
+            Ui.roundedRectBordered(game.shapes, px, py, pw, ph, 20f, Palette.SURFACE, Palette.BORDER, 2f)
             game.shapes.setColor(Palette.ACCENT_GOLD)
             game.shapes.rect(px, py + ph - 5f, pw, 5f)
 
@@ -2762,10 +2762,10 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
             Ui.roundedRectBordered(game.shapes, pauseResumeRect.x, pauseResumeRect.y,
                 pauseResumeRect.width, pauseResumeRect.height, 12f,
-                Color(0.16f, 0.68f, 0.30f, 1f), Color(0.4f, 0.95f, 0.55f, 0.5f), 2f, 0f, 0f)
+                Color(0.16f, 0.68f, 0.30f, 1f), Color(0.4f, 0.95f, 0.55f, 0.5f), 2f)
             Ui.roundedRectBordered(game.shapes, pauseExitRect.x, pauseExitRect.y,
                 pauseExitRect.width, pauseExitRect.height, 12f,
-                Color(0.58f, 0.18f, 0.20f, 1f), Color(0.95f, 0.4f, 0.4f, 0.5f), 2f, 0f, 0f)
+                Color(0.58f, 0.18f, 0.20f, 1f), Color(0.95f, 0.4f, 0.4f, 0.5f), 2f)
             game.shapes.end()
 
             game.batch.begin()
@@ -2822,8 +2822,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(0f, 0f, 0f, 0.80f)
             game.shapes.rect(0f, 0f, w, h)
-            Ui.shadow(game.shapes, hpx, hpy, hpw, hph, 22f, 0.55f, 0f, 0f)
-            Ui.roundedRectBordered(game.shapes, hpx, hpy, hpw, hph, 20f, Palette.SURFACE, Palette.BORDER, 2f, 0f, 0f)
+            Ui.shadow(game.shapes, hpx, hpy, hpw, hph, 22f, 0.55f)
+            Ui.roundedRectBordered(game.shapes, hpx, hpy, hpw, hph, 20f, Palette.SURFACE, Palette.BORDER, 2f)
             game.shapes.setColor(Palette.ACCENT_GOLD)
             game.shapes.rect(hpx, hpy + hph - 5f, hpw, 5f)
 
@@ -2838,7 +2838,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
             Ui.roundedRectBordered(game.shapes, continueHalfRect.x, continueHalfRect.y,
                 continueHalfRect.width, continueHalfRect.height, 12f,
-                Color(0.16f, 0.68f, 0.30f, 1f), Color(0.45f, 0.96f, 0.58f, 0.6f), 2f, 0f, 0f)
+                Color(0.16f, 0.68f, 0.30f, 1f), Color(0.45f, 0.96f, 0.58f, 0.6f), 2f)
             game.shapes.end()
 
             game.batch.begin()
@@ -2910,13 +2910,13 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.shapes.begin(ShapeRenderer.ShapeType.Filled)
             game.shapes.setColor(0f, 0f, 0f, 0.82f)
             game.shapes.rect(0f, 0f, w, h)
-            Ui.shadow(game.shapes, gpx, gpy, gpw, gph, 24f, 0.55f, 0f, 0f)
-            Ui.roundedRectBordered(game.shapes, gpx, gpy, gpw, gph, 22f, Palette.SURFACE, Palette.BORDER, 2f, 0f, 0f)
+            Ui.shadow(game.shapes, gpx, gpy, gpw, gph, 24f, 0.55f)
+            Ui.roundedRectBordered(game.shapes, gpx, gpy, gpw, gph, 22f, Palette.SURFACE, Palette.BORDER, 2f)
             game.shapes.setColor(resultCol)
             game.shapes.rect(gpx, gpy + gph - 6f, gpw, 6f)
             Ui.roundedRectBordered(game.shapes, gameOverContinueRect.x, gameOverContinueRect.y,
                 gameOverContinueRect.width, gameOverContinueRect.height, 12f,
-                Color(0.16f, 0.68f, 0.30f, 1f), Color(0.45f, 0.96f, 0.58f, 0.6f), 2f, 0f, 0f)
+                Color(0.16f, 0.68f, 0.30f, 1f), Color(0.45f, 0.96f, 0.58f, 0.6f), 2f)
             game.shapes.end()
 
             game.batch.begin()
