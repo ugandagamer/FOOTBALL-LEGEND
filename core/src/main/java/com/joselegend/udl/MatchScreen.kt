@@ -734,7 +734,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         joyCenterX = 195f
         joyCenterY = 170f
 
-        // FC27-style ergonomic cluster (bottom-right)
         btnAX = w - 128f; btnAY = 122f
         btnBX = w - 292f; btnBY = 116f
         btnCX = w - 160f; btnCY = 296f
@@ -961,7 +960,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
     }
 
     private fun updateOverlayRects(w: Float, h: Float) {
-        // Pause overlay
         val px = w / 2f - 520f
         val py = h / 2f - 285f
         pauseResumeRect.set(px + 266f, py + 20f, 220f, 52f)
@@ -985,7 +983,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             pauseBenchRects.add(r)
         }
 
-        // Half-time overlay
         val hpx = w / 2f - 540f
         val hpy = h / 2f - 295f
         continueHalfRect.set(w / 2f - 165f, hpy + 22f, 330f, 54f)
@@ -994,7 +991,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             liveMatchRects.add(Rectangle(hpx + 498f, hpy + 312f - i * 48f, 544f, 42f))
         }
 
-        // Game over overlay
         val gpx = w / 2f - 480f
         val gpy = h / 2f - 270f
         gameOverContinueRect.set(w / 2f - 150f, gpy + 26f, 300f, 54f)
@@ -1276,8 +1272,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         return if (attackDir(0) > 0f) c.x > centerX - 70f else c.x < centerX + 70f
     }
 
-    // ================= MOVEMENT =================
-
     private fun steerVelocity(e: Entity, targetVx: Float, targetVy: Float, accel: Float, delta: Float) {
         val dvx = targetVx - e.vx
         val dvy = targetVy - e.vy
@@ -1370,8 +1364,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             e.y = e.y.coerceIn(fieldBottom + e.radius, fieldTop - e.radius)
         }
     }
-
-    // ================= BALL / POSSESSION =================
 
     private fun computePossessor(controlled: Entity?): Entity? {
         val speed = sqrt(ballVX * ballVX + ballVY * ballVY)
@@ -1522,8 +1514,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         return best
     }
 
-    // ================= USER ACTIONS =================
-
     private fun doHardKick(charge: Float) {
         val c = controlledEntity() ?: return
         if (possessor !== c) return
@@ -1664,8 +1654,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         oneTwoTimer = 2.2f
         oneTwoDelay = 0.25f
     }
-
-    // ================= AI =================
 
     private fun updateAIBallCarrier(e: Entity, delta: Float) {
         if (e.isGK) {
@@ -1829,8 +1817,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         steerToTarget(e, targetX, targetY, speed, accelFor(e), delta)
     }
 
-    // ================= UPDATE =================
-
     private fun updateCelebrationBall(delta: Float) {
         val decay = exp(-0.85 * delta.toDouble()).toFloat()
         ballVX *= decay
@@ -1867,7 +1853,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         if (slideCooldown > 0f) slideCooldown = max(0f, slideCooldown - delta)
 
         if (gameOver) return
-
         if (halftimePaused) return
 
         if (resetTimer > 0f) {
@@ -2161,8 +2146,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    // ================= HUD (PES BROADCAST + FC27 CONTROLS) =================
-
     private fun drawLeagueEmblem(shapes: ShapeRenderer, cx: Float, cy: Float, r: Float) {
         shapes.setColor(0f, 0f, 0f, 0.55f)
         shapes.circle(cx, cy, r + 4f, 36)
@@ -2216,7 +2199,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.projectionMatrix = proj
         shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        // ---- Pause button (top-left) ----
         val pauseBg = if (paused) Color(0.16f, 0.26f, 0.44f, 0.96f)
         else Color(0.05f, 0.08f, 0.14f, 0.90f)
         roundedRect(shapes, pauseRect.x - 1.5f, pauseRect.y - 1.5f,
@@ -2227,7 +2209,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.rect(pauseRect.x + 15f, pauseRect.y + 12f, 6.5f, 24f)
         shapes.rect(pauseRect.x + 29f, pauseRect.y + 12f, 6.5f, 24f)
 
-        // ---- PES Broadcast Scoreboard (top-center) ----
         val sbW = 560f
         val sbX = w / 2f - sbW / 2f
         val sbY = h - 78f
@@ -2661,7 +2642,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             mb.render(mi, env)
         }
 
-        // Ball with rolling spin
         worldTo3D(ballX, ballY, p3)
         val ballHeight3D = 0.80f + ballZ * 0.045f
         val bSpeed2 = sqrt(ballVX * ballVX + ballVY * ballVY)
@@ -2677,7 +2657,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         ballInstance.calculateTransforms()
         mb.render(ballInstance, env)
 
-        // Ball trail
         if (bSpeed2 > 70f || ballVZ > 20f) {
             trail.add(Vector3(p3.x, ballHeight3D, p3.z))
             while (trail.size > trailInstances.size) trail.removeAt(0)
@@ -2704,7 +2683,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         mb.end()
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST)
 
-        // ---------- 2D HUD PASS ----------
         Gdx.gl.glEnable(GL20.GL_BLEND)
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
 
@@ -2729,7 +2707,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
         game.batch.end()
 
-        // ---- PAUSE OVERLAY ----
         if (paused) {
             val px = w / 2f - 520f
             val py = h / 2f - 285f
@@ -2811,7 +2788,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.batch.end()
         }
 
-        // ---- HALF-TIME OVERLAY ----
         if (halftimePaused) {
             val hpx = w / 2f - 540f
             val hpy = h / 2f - 295f
@@ -2894,7 +2870,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
             game.batch.end()
         }
 
-        // ---- FULL TIME / GAME OVER OVERLAY ----
         if (gameOver) {
             val gpx = w / 2f - 480f
             val gpy = h / 2f - 270f
