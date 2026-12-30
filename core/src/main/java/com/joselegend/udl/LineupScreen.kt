@@ -26,14 +26,21 @@ class LineupScreen(private val game: UdlGame) : Screen {
     // ── Data ────────────────────────────────────────────────
     private val hTeam: Team = game.playerTeam ?: Db.allTeams().first()
     private val aTeam: Team = game.opponentTeam ?: Db.allTeams().last()
-    private val hForm: Formation = game.playerFormation ?: Db.formationByName("4-3-3") ?: Db.formations.first()
-    private val aForm: Formation = Db.formationByName("4-3-3") ?: Db.formations.first()
+
+    private val allFormations: List<Formation> =
+        runCatching { Db.formations }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: listOfNotNull(Db.formationByName("4-3-3"))
+
+    private var hForm: Formation = game.playerFormation ?: Db.formationByName("4-3-3") ?: allFormations.first()
+    private var aForm: Formation = Db.formationByName("4-3-3") ?: allFormations.first()
+
     private val hXI: List<Player> = SquadExtras.starters(hTeam, game.playerSquad)
     private val aXI: List<Player> = SquadExtras.starters(aTeam, null)
     private val hBench: List<Player> = SquadExtras.bench(hTeam, game.playerSquad)
     private val aBench: List<Player> = SquadExtras.bench(aTeam, null)
-    private val hPairs: List<Pair<FormPos, Player>> = assignToFormation(hForm, hXI)
-    private val aPairs: List<Pair<FormPos, Player>> = assignToFormation(aForm, aXI)
+
+    private var hPairs: List<Pair<FormPos, Player>> = assignToFormation(hForm, hXI)
+    private var aPairs: List<Pair<FormPos, Player>> = assignToFormation(aForm, aXI)
 
     private val competition: String = when (game.matchContext) {
         MatchContext.QUICK -> "QUICK MATCH"
@@ -45,27 +52,28 @@ class LineupScreen(private val game: UdlGame) : Screen {
     // ── 30s timeline (15s home / 15s away) ──────────────────
     private val T_PHASE_2 = 15.0f
     private val T_TOTAL = 30.0f
-    private val T_KICKOFF_START = 29.2f
-    private val T_KICKOFF_DUR = 0.8f
+    private val T_KICKOFF_START = 29.0f
+    private val T_KICKOFF_DUR = 1.0f
 
-    // team-relative schedule (tt = animTime - phaseStart)
-    private val R_BANNER_START = 0.25f; private val R_BANNER_DUR = 0.75f
-    private val R_CREST_START = 0.35f; private val R_CREST_DUR = 0.70f
-    private val R_MGR_START = 0.55f; private val R_MGR_DUR = 0.75f
-    private val R_LEAGUE_START = 0.75f; private val R_LEAGUE_DUR = 0.75f
-    private val R_PLAYER_START = 1.80f
-    private val R_PLAYER_STAGGER = 0.84f
+    // team-relative schedule
+    private val R_BANNER_START = 0.25f; private val R_BANNER_DUR = 0.70f
+    private val R_CREST_START = 0.30f; private val R_CREST_DUR = 0.70f
+    private val R_MGR_START = 0.50f; private val R_MGR_DUR = 0.70f
+    private val R_LEAGUE_START = 0.65f; private val R_LEAGUE_DUR = 0.70f
+    private val R_PLAYER_START = 1.70f
+    private val R_PLAYER_STAGGER = 0.82f
     private val R_PLAYER_DUR = 1.45f
-    private val R_BENCH_HDR_START = 10.55f; private val R_BENCH_HDR_DUR = 0.45f
+    private val R_BENCH_HDR_START = 10.50f; private val R_BENCH_HDR_DUR = 0.45f
     private val R_BENCH_START = 10.85f
     private val R_BENCH_STAGGER = 0.30f
     private val R_BENCH_DUR = 0.45f
-    private val R_SUMMARY_START = 12.0f; private val R_SUMMARY_END = 14.0f
-    private val R_FADE_OUT_START = 14.55f; private val R_FADE_OUT_END = 15.0f
+    private val R_SUMMARY_START = 12.1f; private val R_SUMMARY_END = 14.1f
+    private val R_FADE_OUT_START = 14.60f; private val R_FADE_OUT_END = 15.0f
 
-    // ── Animation state ─────────────────────────────────────
+    // ── State ───────────────────────────────────────────────
     private var animTime = 0f
     private var skipped = false
+    private var formSwitchFlash = 0f
 
     // ── Input ───────────────────────────────────────────────
     private var downX = 0f; private var downY = 0f
@@ -96,17 +104,17 @@ class LineupScreen(private val game: UdlGame) : Screen {
     private val gkCollar = Color(0.10f, 0.16f, 0.06f, 1f)
     private val gkSleeve = Color(0.48f, 0.78f, 0.18f, 1f)
 
-    private val rateGold = Color(0.96f, 0.80f, 0.28f, 1f)
-    private val rateGreen = Color(0.22f, 0.82f, 0.48f, 1f)
-    private val rateCyan = Color(0.22f, 0.70f, 0.95f, 1f)
-    private val rateSlate = Color(0.52f, 0.58f, 0.68f, 1f)
+    private val rateGold = Color(0.98f, 0.82f, 0.26f, 1f)
+    private val rateGreen = Color(0.20f, 0.84f, 0.48f, 1f)
+    private val rateCyan = Color(0.22f, 0.72f, 0.96f, 1f)
+    private val rateSlate = Color(0.55f, 0.60f, 0.70f, 1f)
     private val rateDark = Color(0.13f, 0.09f, 0.02f, 1f)
     private val rateWhite = Color(1f, 1f, 1f, 1f)
 
     // ── Layout constants ───────────────────────────────────
-    private val HEADER_H = 42f
-    private val SIDEBAR_W = 228f
-    private val BANNER_H = 62f
+    private val HEADER_H = 50f
+    private val LEFT_W = 316f
+    private val RIGHT_W = 292f
 
     // ═══════════════════════════════════════════════════════
     // LIFECYCLE
@@ -114,6 +122,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
     override fun show() {
         animTime = 0f
         skipped = false
+        formSwitchFlash = 0f
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
@@ -122,18 +131,46 @@ class LineupScreen(private val game: UdlGame) : Screen {
                 downAction = null
                 pressedId = null
                 val w = viewport.worldWidth
-                val skipRect = Rectangle(w - 140f, 10f, 128f, 38f)
+                val h = viewport.worldHeight
+
+                // SKIP button
+                val skipRect = Rectangle(w - 148f, 10f, 136f, 40f)
                 if (animTime < T_TOTAL && skipRect.contains(tmp.x, tmp.y)) {
                     downAction = { skipped = true; animTime = T_TOTAL }
                     pressedId = "skip"
                     return true
                 }
+
+                // KICK OFF button (bottom of right sidebar)
                 if (animTime >= T_TOTAL) {
-                    val bw = 280f; val bh = 58f
-                    val bx = (w - bw) / 2f; val by = 16f
-                    if (tmp.x >= bx && tmp.x <= bx + bw && tmp.y >= by && tmp.y <= by + bh) {
+                    val kr = kickoffRect(w, h)
+                    if (kr.contains(tmp.x, tmp.y)) {
                         downAction = { goToMatch() }
                         pressedId = "kick"
+                        return true
+                    }
+                }
+
+                // Right sidebar formation chips / cycle button
+                val rightRect = rightSideRect(w, h)
+                if (rightRect.contains(tmp.x, tmp.y)) {
+                    val isAway = animTime >= T_PHASE_2
+                    val chips = formationChipRects(w, h)
+                    chips.forEachIndexed { idx, (rect, form) ->
+                        if (rect.contains(tmp.x, tmp.y)) {
+                            downAction = {
+                                applyFormation(idx, form, isAway)
+                                formSwitchFlash = 1f
+                            }
+                            pressedId = "form_$idx"
+                            return true
+                        }
+                    }
+                    val cycleRect = cycleFormationRect(w, h)
+                    if (cycleRect.contains(tmp.x, tmp.y)) {
+                        downAction = { cycleFormation(isAway); formSwitchFlash = 1f }
+                        pressedId = "form_cycle"
+                        return true
                     }
                 }
                 return true
@@ -164,6 +201,30 @@ class LineupScreen(private val game: UdlGame) : Screen {
     override fun resize(w: Int, h: Int) { viewport.update(w, h, true) }
 
     private fun goToMatch() { game.setScreen(MatchScreen(game)) }
+
+    private fun applyFormation(index: Int, form: Formation, isAway: Boolean) {
+        if (isAway) {
+            aForm = form
+            aPairs = assignToFormation(aForm, aXI)
+        } else {
+            hForm = form
+            hPairs = assignToFormation(hForm, hXI)
+        }
+    }
+
+    private fun cycleFormation(isAway: Boolean) {
+        if (allFormations.isEmpty()) return
+        val cur = if (isAway) aForm else hForm
+        val idx = allFormations.indexOfFirst { it === cur || it == cur }.coerceAtLeast(0)
+        val next = allFormations[(idx + 1) % allFormations.size]
+        if (isAway) {
+            aForm = next
+            aPairs = assignToFormation(aForm, aXI)
+        } else {
+            hForm = next
+            hPairs = assignToFormation(hForm, hXI)
+        }
+    }
 
     // ═══════════════════════════════════════════════════════
     // EASING / TIMELINE HELPERS
@@ -248,32 +309,79 @@ class LineupScreen(private val game: UdlGame) : Screen {
         return out
     }
 
+    private fun rightThemeFor(team: Team, isAway: Boolean): Color {
+        // blue, green, red, or black depending on team/primary/phase
+        val p = team.primary
+        if (isAway) return Color(0.68f, 0.11f, 0.14f, 1f) // red away
+        return when {
+            p.b > p.r && p.b > p.g -> Color(0.08f, 0.26f, 0.62f, 1f)   // blue
+            p.g > p.r && p.g > p.b -> Color(0.07f, 0.42f, 0.24f, 1f)   // green
+            p.r > p.g + 0.15f -> Color(0.58f, 0.12f, 0.16f, 1f)       // red
+            else -> Color(0.07f, 0.17f, 0.38f, 1f)                    // default blue/black
+        }
+    }
+
     // ═══════════════════════════════════════════════════════
     // LAYOUT BOUNDS
     // ═══════════════════════════════════════════════════════
     private data class Bounds(
         val headerY: Float, val headerH: Float,
-        val sidebarX: Float, val sidebarY: Float, val sidebarW: Float, val sidebarH: Float,
-        val bannerX: Float, val bannerY: Float, val bannerW: Float, val bannerH: Float,
+        val leftX: Float, val leftY: Float, val leftW: Float, val leftH: Float,
+        val rightX: Float, val rightY: Float, val rightW: Float, val rightH: Float,
         val pitchX: Float, val pitchY: Float, val pitchW: Float, val pitchH: Float
     )
 
     private fun bounds(): Bounds {
-        val w = viewport.worldWidth; val h = viewport.worldHeight
+        val w = viewport.worldWidth
+        val h = viewport.worldHeight
         val headerY = h - HEADER_H
-        val bannerX = SIDEBAR_W + 12f
-        val bannerW = w - bannerX - 12f
-        val bannerY = headerY - BANNER_H - 6f
-        val pitchX = SIDEBAR_W + 12f
-        val pitchW = w - pitchX - 12f
-        val pitchY = 84f
-        val pitchH = bannerY - pitchY - 8f
+        val leftW = LEFT_W
+        val rightW = RIGHT_W
+        val gap = 10f
+        val pitchX = leftW + gap
+        val rightX = w - rightW
+        val pitchW = rightX - pitchX - gap
+        val pitchY = 14f
+        val pitchH = headerY - pitchY - 10f
         return Bounds(
             headerY, HEADER_H,
-            0f, 0f, SIDEBAR_W, headerY,
-            bannerX, bannerY, bannerW, BANNER_H,
+            0f, 0f, leftW, headerY,
+            rightX, 0f, rightW, headerY,
             pitchX, pitchY, pitchW, pitchH
         )
+    }
+
+    private fun rightSideRect(w: Float, h: Float): Rectangle {
+        val b = bounds()
+        return Rectangle(b.rightX, 0f, b.rightW, b.headerY)
+    }
+
+    private fun kickoffRect(w: Float, h: Float): Rectangle {
+        val b = bounds()
+        val bh = 62f
+        return Rectangle(b.rightX + 14f, 14f, b.rightW - 28f, bh)
+    }
+
+    private fun cycleFormationRect(w: Float, h: Float): Rectangle {
+        val b = bounds()
+        val y = b.headerY - 246f
+        return Rectangle(b.rightX + 16f, y, b.rightW - 32f, 40f)
+    }
+
+    private fun formationChipRects(w: Float, h: Float): List<Pair<Rectangle, Formation>> {
+        val b = bounds()
+        val list = allFormations.take(4)
+        if (list.isEmpty()) return emptyList()
+        val y0 = b.headerY - 292f
+        val chipW = (b.rightW - 32f - 8f) / 2f
+        val chipH = 32f
+        return list.mapIndexed { i, f ->
+            val col = i % 2
+            val row = i / 2
+            val x = b.rightX + 16f + col * (chipW + 8f)
+            val y = y0 - row * (chipH + 6f)
+            Rectangle(x, y, chipW, chipH) to f
+        }
     }
 
     private data class SideMetrics(
@@ -281,31 +389,27 @@ class LineupScreen(private val game: UdlGame) : Screen {
         val crestY: Float, val crestH: Float,
         val mgrY: Float, val mgrH: Float,
         val subHdrY: Float, val subHdrH: Float,
-        val rowTop: Float, val rowH: Float, val rowGap: Float,
-        val leagueY: Float, val leagueH: Float
+        val rowTop: Float, val rowH: Float, val rowGap: Float
     )
 
     private fun sideMetrics(): SideMetrics {
         val h = viewport.worldHeight
         val top = h - HEADER_H
-        val x = 0f; val w = SIDEBAR_W
-        val pad = 10f
-        val crestH = 126f
+        val x = 0f; val w = LEFT_W
+        val pad = 12f
+        val crestH = 122f
         val crestY = top - pad - crestH
-        val mgrH = 74f
+        val mgrH = 92f
         val mgrY = crestY - 8f - mgrH
-        val subHdrH = 28f
-        val subHdrY = mgrY - 8f - subHdrH
-        val rowH = 31f; val rowGap = 3f
-        val rowTop = subHdrY - 5f
-        val rowsBottom = rowTop - 7f * rowH - 6f * rowGap
-        val leagueY = 12f
-        val leagueH = (rowsBottom - 10f - leagueY).coerceAtLeast(118f)
-        return SideMetrics(x, w, top, crestY, crestH, mgrY, mgrH, subHdrY, subHdrH, rowTop, rowH, rowGap, leagueY, leagueH)
+        val subHdrH = 36f
+        val subHdrY = mgrY - 10f - subHdrH
+        val rowH = 44f; val rowGap = 5f
+        val rowTop = subHdrY - 6f
+        return SideMetrics(x, w, top, crestY, crestH, mgrY, mgrH, subHdrY, subHdrH, rowTop, rowH, rowGap)
     }
 
     private fun playerPos(pitch: Rectangle, slot: FormPos): Pair<Float, Float> {
-        val padX = 96f; val padY = 88f
+        val padX = 108f; val padY = 92f
         val sx = pitch.x + padX + slot.y * (pitch.width - padX * 2f)
         val sy = pitch.y + pitch.height - padY - slot.x * (pitch.height - padY * 2f)
         return sx to sy
@@ -317,6 +421,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
     override fun render(delta: Float) {
         if (!skipped) animTime += delta else animTime = T_TOTAL
         if (animTime > T_TOTAL) animTime = T_TOTAL
+        if (formSwitchFlash > 0f) formSwitchFlash = (formSwitchFlash - delta * 1.8f).coerceAtLeast(0f)
 
         Gdx.gl.glClearColor(0.03f, 0.04f, 0.06f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
@@ -348,6 +453,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
         val showingBench = if (isAway) aBench else hBench
         val teamIndexLabel = if (isAway) "TEAM 2 OF 2" else "TEAM 1 OF 2"
         val captain = showingPairs.maxByOrNull { it.second.effectiveRating }?.second
+        val rightTheme = rightThemeFor(showingTeam, isAway)
 
         val pulse = if (tt >= R_SUMMARY_START && tt <= R_SUMMARY_END) {
             val u = (tt - R_SUMMARY_START) / (R_SUMMARY_END - R_SUMMARY_START)
@@ -355,35 +461,36 @@ class LineupScreen(private val game: UdlGame) : Screen {
         } else 0f
 
         val chromeEase = easeOutCubic(local(animTime, 0f, 0.70f))
-        val sidebarOffX = -(1f - easeOutCubic(local(animTime, 0f, 0.65f))) * SIDEBAR_W
+        val sidebarOffX = -(1f - easeOutCubic(local(animTime, 0f, 0.65f))) * LEFT_W
+        val rightOffX = (1f - easeOutCubic(local(animTime, 0.08f, 0.65f))) * RIGHT_W
         val pitchRect = Rectangle(b.pitchX, b.pitchY, b.pitchW, b.pitchH)
 
         // ═════ FILLED PASS ═════
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
         drawBackground(w, h)
-        drawPitchBoardFill(pitchRect, chromeEase)
-        drawSidebarPanel(side, sidebarOffX, chromeEase)
-        drawSidebarFills(side, sidebarOffX, showingTeam, showingBench, tt, teamAlpha)
-        drawBannerFills(b, showingTeam, showingForm, tt, teamAlpha)
-        drawConnectors(pitchRect, showingPairs, showingTeam, tt, teamAlpha, pulse)
-        drawPlayersFills(pitchRect, showingPairs, showingTeam, tt, teamAlpha, pulse, captain)
-        drawHeaderFills(w, h, competition)
-        drawKickoffFills(w)
+        drawPitchStadiumFill(pitchRect, showingTeam, chromeEase)
+        drawLeftPanel(side, sidebarOffX, chromeEase)
+        drawLeftSideFills(side, sidebarOffX, showingTeam, showingBench, tt, teamAlpha)
+        drawRightPanel(b, rightOffX, rightTheme, showingTeam, showingForm, tt, teamAlpha, isAway)
+        drawConnectors(pitchRect, showingPairs, showingTeam, tt, teamAlpha, pulse + formSwitchFlash)
+        drawPlayersFills(pitchRect, showingPairs, showingTeam, tt, teamAlpha, pulse + formSwitchFlash, captain)
+        drawHeaderFills(w, h)
+        drawKickoffFills(b, rightOffX, rightTheme, teamAlpha)
         drawSkipFills(w)
         game.shapes.end()
 
         // ═════ LINE PASS ═════
         game.shapes.begin(ShapeRenderer.ShapeType.Line)
-        drawPitchLines(pitchRect, chromeEase)
+        drawPitchStadiumLines(pitchRect, chromeEase)
         game.shapes.end()
 
         // ═════ TEXT PASS ═════
         game.batch.begin()
-        drawHeaderTexts(w, h, competition, teamIndexLabel)
-        drawSidebarTexts(side, sidebarOffX, showingTeam, showingBench, tt, teamAlpha)
-        drawBannerTexts(b, showingTeam, showingForm, tt, teamAlpha)
+        drawHeaderTexts(w, h, teamIndexLabel)
+        drawLeftSideTexts(side, sidebarOffX, showingTeam, showingBench, tt, teamAlpha)
+        drawRightSideTexts(b, rightOffX, rightTheme, showingTeam, showingForm, showingPairs, tt, teamAlpha, isAway)
         drawPlayersTexts(pitchRect, showingPairs, tt, teamAlpha, captain)
-        drawKickoffTexts(w)
+        drawKickoffTexts(b, rightOffX, rightTheme, teamAlpha)
         drawSkipTexts(w)
         game.batch.end()
     }
@@ -394,11 +501,9 @@ class LineupScreen(private val game: UdlGame) : Screen {
     private fun roundRect(x: Float, y: Float, w: Float, h: Float, r: Float) {
         if (w <= 0.01f || h <= 0.01f) return
         val rad = r.coerceAtMost(min(w, h) / 2f).coerceAtLeast(0.01f)
-        // non-overlapping body strips
         game.shapes.rect(x, y + rad, w, h - 2f * rad)
         game.shapes.rect(x + rad, y, w - 2f * rad, rad)
         game.shapes.rect(x + rad, y + h - rad, w - 2f * rad, rad)
-        // corner sectors (filled arcs)
         game.shapes.arc(x + rad, y + rad, rad, 180f, 90f, 8)
         game.shapes.arc(x + w - rad, y + rad, rad, 270f, 90f, 8)
         game.shapes.arc(x + w - rad, y + h - rad, rad, 0f, 90f, 8)
@@ -410,200 +515,163 @@ class LineupScreen(private val game: UdlGame) : Screen {
         br: Float, bg: Float, bb: Float, alpha: Float, shadow: Float
     ) {
         if (alpha <= 0.004f) return
-        // shadow
         game.shapes.color.set(0f, 0f, 0f, shadow * alpha)
         roundRect(x, y - 3f, w, h, rad)
-        // body
         game.shapes.color.set(br, bg, bb, alpha)
         roundRect(x, y, w, h, rad)
-        // top sheen
         game.shapes.color.set(1f, 1f, 1f, 0.10f * alpha)
         game.shapes.rect(x + rad, y + h - 3f, w - 2f * rad, 2f)
-        // rim highlight
         game.shapes.color.set(1f, 1f, 1f, 0.30f * alpha)
-        game.shapes.rect(x + rad, y + h - 1.2f, w - 2f * rad, 1.2f)
-        // bottom shadow line
+        game.shapes.rect(x + rad, y + h - 1.3f, w - 2f * rad, 1.3f)
         game.shapes.color.set(0f, 0f, 0f, 0.14f * alpha)
         game.shapes.rect(x + rad, y, w - 2f * rad, 1.2f)
     }
 
     // ═══════════════════════════════════════════════════════
-    // BACKGROUND / HEADER / BANNER / PITCH
+    // BACKGROUND / HEADER
     // ═══════════════════════════════════════════════════════
     private fun drawBackground(w: Float, h: Float) {
         val steps = 12
         for (i in 0 until steps) {
             val t = i / (steps - 1f)
-            val r = 0.038f + 0.018f * t
-            val g = 0.095f - 0.030f * t
-            val bl = 0.062f + 0.020f * t
+            val r = 0.035f + 0.016f * t
+            val g = 0.080f - 0.022f * t
+            val bl = 0.055f + 0.018f * t
             game.shapes.color.set(r, g, bl, 1f)
             game.shapes.rect(0f, h * i / steps, w, h / steps + 1f)
         }
     }
 
-    private fun drawHeaderFills(w: Float, h: Float, competition: String) {
+    private fun drawHeaderFills(w: Float, h: Float) {
         val headerY = h - HEADER_H
         val steps = 8
         for (i in 0 until steps) {
             val t = i / (steps - 1f)
-            val r = 0.042f + 0.032f * t
-            val g = 0.052f + 0.038f * t
-            val b = 0.078f + 0.048f * t
+            val r = 0.042f + 0.030f * t
+            val g = 0.052f + 0.036f * t
+            val b = 0.078f + 0.046f * t
             game.shapes.color.set(r, g, b, 1f)
             game.shapes.rect(0f, headerY + HEADER_H * i / steps, w, HEADER_H / steps + 1f)
         }
         val cy = h - HEADER_H / 2f
         val gold = Palette.ACCENT_GOLD
         game.shapes.color.set(gold.r, gold.g, gold.b, 1f)
-        game.shapes.rect(14f, cy - 9f, 3.2f, 18f)
+        game.shapes.rect(14f, cy - 11f, 4f, 22f)
 
-        val pillTextW = measureText(competition, 0.46f)
-        val pillW = pillTextW + 30f; val pillH = 24f
+        val pillTextW = measureText(competition, 0.68f)
+        val pillW = pillTextW + 36f; val pillH = 30f
         val pillX = w / 2f - pillW / 2f; val pillY = cy - pillH / 2f
-        drawGlassPanel(pillX, pillY, pillW, pillH, 12f, 1f, 1f, 1f, 0.065f, 0.12f)
+        drawGlassPanel(pillX, pillY, pillW, pillH, 14f, 1f, 1f, 1f, 0.075f, 0.14f)
 
         game.shapes.color.set(1f, 1f, 1f, 0.08f)
-        game.shapes.rect(0f, h - 1.2f, w, 1.2f)
-
-        game.shapes.color.set(1f, 1f, 1f, 0.08f)
-        game.shapes.rect(0f, headerY, w, 2.6f)
+        game.shapes.rect(0f, headerY, w, 3f)
         val prog = (animTime / T_TOTAL).coerceIn(0f, 1f)
-        game.shapes.color.set(gold.r, gold.g, gold.b, 0.95f)
-        game.shapes.rect(0f, headerY, w * prog, 2.6f)
+        game.shapes.color.set(gold.r, gold.g, gold.b, 0.96f)
+        game.shapes.rect(0f, headerY, w * prog, 3f)
     }
 
-    private fun drawHeaderTexts(w: Float, h: Float, competition: String, teamIndex: String) {
+    private fun drawHeaderTexts(w: Float, h: Float, teamIndex: String) {
         val cy = h - HEADER_H / 2f
         val gold = Palette.ACCENT_GOLD
-        drawLeft("PRE-MATCH LINEUP", 24f, cy + 5f, 0.50f, Color(gold.r, gold.g, gold.b, 1f))
-        drawCentered(competition, w / 2f, cy + 5f, 0.46f, Color(1f, 1f, 1f, 0.92f))
-        drawRight(teamIndex, w - 18f, cy + 5f, 0.45f, Color(1f, 1f, 1f, 0.70f))
+        drawLeft("PRE-MATCH LINEUP", 26f, cy + 7f, 0.74f, Color(gold.r, gold.g, gold.b, 1f))
+        drawCentered(competition, w / 2f, cy + 7f, 0.68f, Color(1f, 1f, 1f, 0.94f))
+        drawRight(teamIndex, w - 20f, cy + 7f, 0.64f, Color(1f, 1f, 1f, 0.78f))
     }
 
-    private fun drawBannerFills(b: Bounds, team: Team, form: Formation, tt: Float, teamAlpha: Float) {
-        val t = local(tt, R_BANNER_START, R_BANNER_DUR)
-        if (t <= 0f) return
-        val e = easeOutCubic(t)
-        val a = e * teamAlpha
-        if (a <= 0.004f) return
-        val offY = (1f - e) * 22f
-        val x = b.bannerX; val w = b.bannerW; val h = b.bannerH
-        val y = b.bannerY + offY
-        val p = team.primary
-
-        val steps = 10
-        for (i in 0 until steps) {
-            val f = i / (steps - 1f)
-            val mul = 0.32f + 0.22f * f
-            game.shapes.color.set(p.r * mul, p.g * mul, p.b * mul, a)
-            game.shapes.rect(x, y + h * i / steps, w, h / steps + 1f)
-        }
-        // diagonal sheen
-        game.shapes.color.set(1f, 1f, 1f, 0.055f * a)
-        game.shapes.triangle(x, y, x + w * 0.35f, y + h, x + w * 0.55f, y + h)
-        game.shapes.color.set(1f, 1f, 1f, 0.035f * a)
-        game.shapes.triangle(x + w * 0.45f, y, x + w * 0.75f, y + h, x + w * 0.62f, y)
-
-        val gold = Palette.ACCENT_GOLD
-        game.shapes.color.set(gold.r, gold.g, gold.b, 0.95f * a)
-        game.shapes.rect(x, y, 3.5f, h)
-        game.shapes.color.set(1f, 1f, 1f, 0.14f * a)
-        game.shapes.rect(x, y + h - 1.5f, w, 1.5f)
-        game.shapes.color.set(0f, 0f, 0f, 0.25f * a)
-        game.shapes.rect(x, y, w, 2f)
-
-        val cy = y + h / 2f
-        val ovrText = "OVR ${team.overall}"
-        val formText = formationLabel(form)
-        val ovrW = measureText(ovrText, 0.44f) + 24f
-        val formW = measureText(formText, 0.44f) + 22f
-        val pillH = 26f
-        val pillY = cy - pillH / 2f
-        val ovrX = x + w - 14f - ovrW
-        val formX = ovrX - 8f - formW
-
-        drawGlassPanel(ovrX, pillY, ovrW, pillH, 9f, 0f, 0f, 0f, 0.32f * a, 0.12f)
-        game.shapes.color.set(gold.r, gold.g, gold.b, 0.55f * a)
-        game.shapes.rect(ovrX + 6f, pillY + 2.2f, ovrW - 12f, 1.4f)
-        drawGlassPanel(formX, pillY, formW, pillH, 9f, 1f, 1f, 1f, 0.13f * a, 0.10f)
-    }
-
-    private fun drawBannerTexts(b: Bounds, team: Team, form: Formation, tt: Float, teamAlpha: Float) {
-        val t = local(tt, R_BANNER_START, R_BANNER_DUR)
-        if (t <= 0f) return
-        val e = easeOutCubic(t); val a = e * teamAlpha
-        if (a <= 0.004f) return
-        val offY = (1f - e) * 22f
-        val x = b.bannerX; val w = b.bannerW; val h = b.bannerH
-        val y = b.bannerY + offY
-        val cy = y + h / 2f
-
-        val ovrText = "OVR ${team.overall}"
-        val formText = formationLabel(form)
-        val ovrW = measureText(ovrText, 0.44f) + 24f
-        val formW = measureText(formText, 0.44f) + 22f
-        val ovrX = x + w - 14f - ovrW
-        val formX = ovrX - 8f - formW
-
-        val maxNameW = formX - (x + 22f) - 14f
-        drawLeft(fitText(team.name.uppercase(), maxNameW, 0.80f), x + 22f, cy + 10f, 0.80f, Color(1f, 1f, 1f, a))
-
-        val gold = Palette.ACCENT_GOLD
-        drawCentered(ovrText, ovrX + ovrW / 2f, cy + 5.2f, 0.44f, Color(gold.r, gold.g, gold.b, a))
-        drawCentered(formText, formX + formW / 2f, cy + 5.2f, 0.44f, Color(1f, 1f, 1f, 0.92f * a))
-    }
-
-    private fun drawPitchBoardFill(r: Rectangle, chromeEase: Float) {
+    // ═══════════════════════════════════════════════════════
+    // CENTER: STADIUM PITCH WITH CLUB JERSEY GRADIENT
+    // ═══════════════════════════════════════════════════════
+    private fun drawPitchStadiumFill(r: Rectangle, team: Team, chromeEase: Float) {
         if (chromeEase <= 0.004f) return
         val a = chromeEase
-        // shadow
-        game.shapes.color.set(0f, 0f, 0f, 0.45f * a)
-        game.shapes.rect(r.x - 2f, r.y - 6f, r.width + 4f, r.height + 6f)
-        // white frame
+        val p = team.primary
+        val s = team.secondary
+
+        // outer shadow
+        game.shapes.color.set(0f, 0f, 0f, 0.55f * a)
+        roundRect(r.x - 4f, r.y - 7f, r.width + 8f, r.height + 10f, 12f)
+        // frame
         game.shapes.color.set(0.94f, 0.95f, 0.97f, a)
-        game.shapes.rect(r.x - 4f, r.y - 4f, r.width + 8f, r.height + 8f)
-        // base grey board
-        game.shapes.color.set(0.865f, 0.875f, 0.905f, a)
-        game.shapes.rect(r.x, r.y, r.width, r.height)
-        // subtle vertical sheen
-        val steps = 8
+        roundRect(r.x - 4f, r.y - 4f, r.width + 8f, r.height + 8f, 10f)
+
+        // stadium base gradient derived from club colors + turf green
+        val steps = 16
         for (i in 0 until steps) {
             val t = i / (steps - 1f)
-            game.shapes.color.set(1f, 1f, 1f, 0.022f * t * a)
+            // Mix dark stadium grass with club primary/secondary
+            val mix = 0.24f + 0.20f * sin(t * PI.toFloat())
+            val rC = (p.r * 0.45f + s.r * 0.15f + 0.06f) * 0.75f + mix * 0.10f
+            val gC = (p.g * 0.45f + s.g * 0.15f + 0.24f) * 0.75f + mix * 0.22f
+            val bC = (p.b * 0.45f + s.b * 0.15f + 0.10f) * 0.75f + mix * 0.08f
+            game.shapes.color.set(rC, gC, bC, a)
             game.shapes.rect(r.x, r.y + r.height * i / steps, r.width, r.height / steps + 1f)
         }
-        // diagonal sheen bands
-        game.shapes.color.set(1f, 1f, 1f, 0.030f * a)
-        game.shapes.triangle(r.x, r.y, r.x + r.width * 0.42f, r.y + r.height, r.x + r.width * 0.58f, r.y + r.height)
-        game.shapes.color.set(0f, 0f, 0f, 0.018f * a)
-        game.shapes.triangle(r.x + r.width, r.y + r.height, r.x + r.width * 0.58f, r.y, r.x + r.width * 0.42f, r.y)
 
-        // box fills
+        // mowed vertical turf stripes
+        val bands = 10
+        val bw = r.width / bands
+        for (i in 0 until bands) {
+            val odd = i % 2 == 1
+            game.shapes.color.set(1f, 1f, 1f, (if (odd) 0.040f else 0.015f) * a)
+            game.shapes.rect(r.x + i * bw, r.y, bw, r.height)
+        }
+
+        // diagonal club jersey sheen
+        game.shapes.color.set(
+            min(1f, p.r + 0.15f),
+            min(1f, p.g + 0.15f),
+            min(1f, p.b + 0.15f),
+            0.10f * a
+        )
+        game.shapes.triangle(r.x, r.y, r.x + r.width * 0.45f, r.y + r.height, r.x + r.width * 0.60f, r.y + r.height)
+        game.shapes.color.set(
+            min(1f, s.r + 0.15f),
+            min(1f, s.g + 0.15f),
+            min(1f, s.b + 0.15f),
+            0.08f * a
+        )
+        game.shapes.triangle(r.x + r.width, r.y + r.height, r.x + r.width * 0.55f, r.y, r.x + r.width * 0.40f, r.y)
+
+        // penalty & goal box translucent fills
         val pbW = r.width * 0.40f
         val pbH = r.height * 0.17f
         val pbX = r.x + (r.width - pbW) / 2f
-        game.shapes.color.set(0.925f, 0.935f, 0.955f, 0.85f * a)
+        game.shapes.color.set(1f, 1f, 1f, 0.09f * a)
         game.shapes.rect(pbX, r.y + r.height - pbH, pbW, pbH)
         game.shapes.rect(pbX, r.y, pbW, pbH)
         val gbW = r.width * 0.17f
         val gbH = r.height * 0.065f
         val gbX = r.x + (r.width - gbW) / 2f
-        game.shapes.color.set(0.945f, 0.952f, 0.968f, 0.9f * a)
+        game.shapes.color.set(1f, 1f, 1f, 0.13f * a)
         game.shapes.rect(gbX, r.y + r.height - gbH, gbW, gbH)
         game.shapes.rect(gbX, r.y, gbW, gbH)
 
-        // white line strips
-        val la = 0.96f * a
-        val th = 2.4f
-        game.shapes.color.set(1f, 1f, 1f, la)
-        game.shapes.rect(r.x + 1.2f, r.y + r.height - th - 1.2f, r.width - 2.4f, th)
-        game.shapes.rect(r.x + 1.2f, r.y + 1.2f, r.width - 2.4f, th)
-        game.shapes.rect(r.x + 1.2f, r.y + 1.2f, th, r.height - 2.4f)
-        game.shapes.rect(r.x + r.width - th - 1.2f, r.y + 1.2f, th, r.height - 2.4f)
-        game.shapes.rect(r.x + 1.2f, r.y + r.height / 2f - th / 2f, r.width - 2.4f, th)
+        // floodlight cones from top corners
+        game.shapes.color.set(1f, 1f, 1f, 0.055f * a)
+        game.shapes.triangle(r.x, r.y + r.height, r.x + r.width * 0.35f, r.y, r.x, r.y + r.height * 0.45f)
+        game.shapes.triangle(r.x + r.width, r.y + r.height, r.x + r.width * 0.65f, r.y, r.x + r.width, r.y + r.height * 0.45f)
 
-        val tth = 2.2f
+        // stadium edge vignette
+        for (i in 0 until 4) {
+            game.shapes.color.set(0f, 0f, 0f, 0.09f * (1f - i / 4f) * a)
+            val th = 4f + i * 3f
+            game.shapes.rect(r.x, r.y, r.width, th)
+            game.shapes.rect(r.x, r.y + r.height - th, r.width, th)
+            game.shapes.rect(r.x, r.y, th, r.height)
+            game.shapes.rect(r.x + r.width - th, r.y, th, r.height)
+        }
+
+        // white pitch lines (thick & crisp)
+        val la = 0.95f * a
+        val th = 3.2f
+        game.shapes.color.set(1f, 1f, 1f, la)
+        game.shapes.rect(r.x + 2f, r.y + r.height - th - 2f, r.width - 4f, th)
+        game.shapes.rect(r.x + 2f, r.y + 2f, r.width - 4f, th)
+        game.shapes.rect(r.x + 2f, r.y + 2f, th, r.height - 4f)
+        game.shapes.rect(r.x + r.width - th - 2f, r.y + 2f, th, r.height - 4f)
+        game.shapes.rect(r.x + 2f, r.y + r.height / 2f - th / 2f, r.width - 4f, th)
+
+        val tth = 2.8f
         game.shapes.rect(pbX, r.y + r.height - pbH, tth, pbH)
         game.shapes.rect(pbX + pbW - tth, r.y + r.height - pbH, tth, pbH)
         game.shapes.rect(pbX, r.y + r.height - pbH, pbW, tth)
@@ -611,7 +679,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
         game.shapes.rect(pbX + pbW - tth, r.y, tth, pbH)
         game.shapes.rect(pbX, r.y + pbH - tth, pbW, tth)
 
-        val gth = 2.0f
+        val gth = 2.4f
         game.shapes.rect(gbX, r.y + r.height - gbH, gth, gbH)
         game.shapes.rect(gbX + gbW - gth, r.y + r.height - gbH, gth, gbH)
         game.shapes.rect(gbX, r.y + r.height - gbH, gbW, gth)
@@ -619,23 +687,24 @@ class LineupScreen(private val game: UdlGame) : Screen {
         game.shapes.rect(gbX + gbW - gth, r.y, gth, gbH)
         game.shapes.rect(gbX, r.y + gbH - gth, gbW, gth)
 
+        // spots
         game.shapes.color.set(1f, 1f, 1f, la)
-        game.shapes.circle(r.x + r.width / 2f, r.y + r.height / 2f, 3.8f, 12)
-        game.shapes.circle(r.x + r.width / 2f, r.y + r.height - pbH * 0.66f, 2.6f, 10)
-        game.shapes.circle(r.x + r.width / 2f, r.y + pbH * 0.66f, 2.6f, 10)
+        game.shapes.circle(r.x + r.width / 2f, r.y + r.height / 2f, 4.5f, 12)
+        game.shapes.circle(r.x + r.width / 2f, r.y + r.height - pbH * 0.66f, 3.2f, 10)
+        game.shapes.circle(r.x + r.width / 2f, r.y + pbH * 0.66f, 3.2f, 10)
     }
 
-    private fun drawPitchLines(r: Rectangle, chromeEase: Float) {
+    private fun drawPitchStadiumLines(r: Rectangle, chromeEase: Float) {
         if (chromeEase <= 0.004f) return
-        val a = 0.92f * chromeEase
+        val a = 0.90f * chromeEase
         game.shapes.color.set(1f, 1f, 1f, a)
         val cx = r.x + r.width / 2f
         val cy = r.y + r.height / 2f
-        game.shapes.circle(cx, cy, 58f, 48)
+        game.shapes.circle(cx, cy, 64f, 48)
         val pbH = r.height * 0.17f
-        game.shapes.arc(cx, r.y + r.height - pbH, 50f, 200f, 140f, 20)
-        game.shapes.arc(cx, r.y + pbH, 50f, 20f, 140f, 20)
-        val cr = 14f
+        game.shapes.arc(cx, r.y + r.height - pbH, 52f, 200f, 140f, 20)
+        game.shapes.arc(cx, r.y + pbH, 52f, 20f, 140f, 20)
+        val cr = 16f
         game.shapes.arc(r.x, r.y, cr, 0f, 90f, 8)
         game.shapes.arc(r.x + r.width, r.y, cr, 90f, 90f, 8)
         game.shapes.arc(r.x + r.width, r.y + r.height, cr, 180f, 90f, 8)
@@ -643,36 +712,43 @@ class LineupScreen(private val game: UdlGame) : Screen {
     }
 
     // ═══════════════════════════════════════════════════════
-    // SIDEBAR
+    // LEFT SIDEBAR: CREST, MANAGER, SUBS (CLUB JERSEY GRADIENT)
     // ═══════════════════════════════════════════════════════
-    private fun drawSidebarPanel(side: SideMetrics, offX: Float, chromeEase: Float) {
+    private fun drawLeftPanel(side: SideMetrics, offX: Float, chromeEase: Float) {
         if (chromeEase <= 0.004f) return
         val x = side.x + offX
         for (i in 0 until 4) {
-            game.shapes.color.set(0f, 0f, 0f, (0.20f - i * 0.045f) * chromeEase)
+            game.shapes.color.set(0f, 0f, 0f, (0.22f - i * 0.05f) * chromeEase)
             game.shapes.rect(x + side.w + i * 2.2f, 0f, 2.4f, side.top)
         }
-        val steps = 10
+        // Club jersey gradient base
+        val team = if (animTime >= T_PHASE_2) aTeam else hTeam
+        val p = team.primary
+        val s = team.secondary
+        val steps = 14
         for (i in 0 until steps) {
             val t = i / (steps - 1f)
-            val r = 0.90f + 0.07f * t
-            val g = 0.91f + 0.065f * t
-            val b = 0.94f + 0.055f * t
-            game.shapes.color.set(r, g, b, chromeEase)
+            val rC = (p.r * 0.55f + s.r * 0.20f + 0.08f) * (0.55f + 0.35f * t)
+            val gC = (p.g * 0.55f + s.g * 0.20f + 0.08f) * (0.55f + 0.35f * t)
+            val bC = (p.b * 0.55f + s.b * 0.20f + 0.08f) * (0.55f + 0.35f * t)
+            game.shapes.color.set(rC, gC, bC, chromeEase)
             game.shapes.rect(x, side.top * i / steps, side.w, side.top / steps + 1f)
         }
-        game.shapes.color.set(1f, 1f, 1f, 0.75f * chromeEase)
-        game.shapes.rect(x + side.w - 1.5f, 0f, 1.5f, side.top)
+        // subtle sheen band
+        game.shapes.color.set(1f, 1f, 1f, 0.08f * chromeEase)
+        game.shapes.rect(x + side.w - 2f, 0f, 2f, side.top)
     }
 
-    private fun drawSidebarFills(
+    private fun drawLeftSideFills(
         side: SideMetrics, offX: Float, team: Team,
         bench: List<Player>, tt: Float, teamAlpha: Float
     ) {
         val x0 = side.x + offX
         val w = side.w
+        val p = team.primary
+        val s = team.secondary
 
-        // crest
+        // crest card
         run {
             val t = local(tt, R_CREST_START, R_CREST_DUR)
             if (t > 0f) {
@@ -680,10 +756,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
                 val sc = 0.65f + 0.35f * easeOutBack(t)
                 val cx = x0 + w / 2f; val cy = side.crestY + side.crestH / 2f
                 if (a > 0.004f) {
-                    val p = team.primary
-                    game.shapes.color.set(p.r, p.g, p.b, 0.10f * a)
-                    game.shapes.circle(cx, cy, 58f * sc, 40)
-                    drawClubCrest(cx, cy, 44f * sc, team, a)
+                    drawClubCrest(cx, cy, 46f * sc, team, a)
                 }
             }
         }
@@ -695,13 +768,14 @@ class LineupScreen(private val game: UdlGame) : Screen {
                 val e = easeOutCubic(t); val a = e * teamAlpha
                 val slide = -(1f - e) * 18f
                 val x = x0 + 10f + slide; val ww = w - 20f
-                val p = team.primary
-                drawGlassPanel(x, side.mgrY, ww, side.mgrH, 10f,
-                    p.r * 0.30f + 0.035f, p.g * 0.30f + 0.038f, p.b * 0.30f + 0.045f, 0.94f * a, 0.30f)
-                val bx = x + 36f; val by = side.mgrY + side.mgrH / 2f + 1f
-                game.shapes.color.set(1f, 1f, 1f, 0.10f * a)
-                game.shapes.circle(bx, by, 25f, 32)
-                drawManagerBust(bx, by, 1.0f, team, a)
+                drawGlassPanel(x, side.mgrY, ww, side.mgrH, 12f,
+                    p.r * 0.28f + 0.04f, p.g * 0.28f + 0.04f, p.b * 0.28f + 0.05f, 0.94f * a, 0.34f)
+                val bx = x + 46f; val by = side.mgrY + side.mgrH / 2f + 2f
+                game.shapes.color.set(1f, 1f, 1f, 0.14f * a)
+                game.shapes.circle(bx, by, 31f, 32)
+                game.shapes.color.set(s.r, s.g, s.b, 0.28f * a)
+                game.shapes.circle(bx, by, 28f, 32)
+                drawManagerBust(bx, by, 1.25f, team, a)
             }
         }
 
@@ -711,12 +785,12 @@ class LineupScreen(private val game: UdlGame) : Screen {
             if (t > 0f) {
                 val e = easeOutCubic(t); val a = e * teamAlpha
                 val slide = -(1f - e) * 14f
-                drawGlassPanel(x0 + 10f + slide, side.subHdrY, w - 20f, side.subHdrH, 7f,
-                    0.11f, 0.80f, 0.42f, 0.95f * a, 0.18f)
+                drawGlassPanel(x0 + 10f + slide, side.subHdrY, w - 20f, side.subHdrH, 9f,
+                    0.11f, 0.80f, 0.42f, 0.96f * a, 0.22f)
             }
         }
 
-        // bench rows
+        // bench rows with jersey-tinted gradient
         for (i in 0 until min(7, bench.size)) {
             val t = local(tt, R_BENCH_START + i * R_BENCH_STAGGER, R_BENCH_DUR)
             if (t <= 0f) continue
@@ -725,45 +799,27 @@ class LineupScreen(private val game: UdlGame) : Screen {
             val slide = -(1f - e) * 12f
             val rowY = side.rowTop - (i + 1) * side.rowH - i * side.rowGap
             val rx = x0 + 10f + slide; val rw = w - 20f
-            drawGlassPanel(rx, rowY, rw, side.rowH, 6f, 1f, 1f, 1f, 0.88f * a, 0.12f)
-            val p = bench[i]
-            val rc = ratingColor(p.effectiveRating)
-            val bw = 27f; val bh = 17f
-            val bx = rx + rw - 8f - bw; val by = rowY + (side.rowH - bh) / 2f
-            game.shapes.color.set(rc.r, rc.g, rc.b, a)
-            roundRect(bx, by, bw, bh, 5f)
-            game.shapes.color.set(1f, 1f, 1f, 0.22f * a)
-            game.shapes.rect(bx + 3f, by + bh - 2.6f, bw - 6f, 1.4f)
-        }
+            // gradient from jersey primary/secondary + white mix
+            val mixR = 0.72f + 0.28f * p.r
+            val mixG = 0.72f + 0.28f * p.g
+            val mixB = 0.72f + 0.28f * p.b
+            drawGlassPanel(rx, rowY, rw, side.rowH, 8f, mixR, mixG, mixB, 0.92f * a, 0.18f)
+            // left accent stripe in secondary color
+            game.shapes.color.set(s.r, s.g, s.b, 0.95f * a)
+            roundRect(rx + 4f, rowY + 7f, 4.5f, side.rowH - 14f, 2f)
 
-        // league card
-        run {
-            val t = local(tt, R_LEAGUE_START, R_LEAGUE_DUR)
-            if (t > 0f) {
-                val e = easeOutCubic(t); val a = e * teamAlpha
-                if (a > 0.004f) {
-                    val slideY = -(1f - e) * 14f
-                    val lx = x0 + 10f; val lw = w - 20f
-                    val ly = side.leagueY + slideY
-                    drawGlassPanel(lx, ly, lw, side.leagueH, 10f, 1f, 1f, 1f, 0.88f * a, 0.16f)
-                    val cx = lx + lw / 2f
-                    val cy = ly + side.leagueH * 0.60f
-                    drawLeagueEmblem(cx, cy, 44f * (0.85f + 0.15f * e), team, a)
-                    val rw = 92f; val rh = 22f
-                    val rx = cx - rw / 2f; val ry = ly + 20f
-                    game.shapes.color.set(0f, 0f, 0f, 0.20f * a)
-                    roundRect(rx, ry - 2.5f, rw, rh, 6f)
-                    game.shapes.color.set(0.06f, 0.08f, 0.17f, a)
-                    roundRect(rx, ry, rw, rh, 6f)
-                    val g = Palette.ACCENT_GOLD
-                    game.shapes.color.set(g.r, g.g, g.b, 0.75f * a)
-                    game.shapes.rect(rx + 8f, ry + rh - 1.8f, rw - 16f, 1.4f)
-                }
-            }
+            val pl = bench[i]
+            val rc = ratingColor(pl.effectiveRating)
+            val bw = 38f; val bh = 24f
+            val bx = rx + rw - 10f - bw; val by = rowY + (side.rowH - bh) / 2f
+            game.shapes.color.set(rc.r, rc.g, rc.b, a)
+            roundRect(bx, by, bw, bh, 6f)
+            game.shapes.color.set(1f, 1f, 1f, 0.25f * a)
+            game.shapes.rect(bx + 4f, by + bh - 3f, bw - 8f, 1.6f)
         }
     }
 
-    private fun drawSidebarTexts(
+    private fun drawLeftSideTexts(
         side: SideMetrics, offX: Float, team: Team,
         bench: List<Player>, tt: Float, teamAlpha: Float
     ) {
@@ -777,38 +833,40 @@ class LineupScreen(private val game: UdlGame) : Screen {
                 val e = easeOutCubic(t); val a = e * teamAlpha
                 val sc = 0.65f + 0.35f * easeOutBack(t)
                 val cx = x0 + w / 2f; val cy = side.crestY + side.crestH / 2f
-                if (a > 0.004f) drawCentered(team.short, cx, cy + 7f * sc, 0.82f * sc, Color(1f, 1f, 1f, a))
+                if (a > 0.004f) {
+                    drawCentered(team.short, cx, cy + 10f * sc, 1.10f * sc, Color(1f, 1f, 1f, a))
+                }
             }
         }
 
-        // manager
+        // manager text
         run {
             val t = local(tt, R_MGR_START, R_MGR_DUR)
             if (t > 0f) {
                 val e = easeOutCubic(t); val a = e * teamAlpha
                 val slide = -(1f - e) * 18f
-                val tx = x0 + 10f + slide + 66f
-                val maxW = (w - 20f) - 66f - 12f
+                val tx = x0 + 10f + slide + 86f
+                val maxW = (w - 20f) - 86f - 12f
                 val g = Palette.ACCENT_GOLD
-                drawLeft("MANAGER", tx, side.mgrY + side.mgrH - 22f, 0.30f, Color(g.r, g.g, g.b, 0.95f * a))
-                drawLeft(fitText(team.manager, maxW, 0.52f), tx, side.mgrY + 25f, 0.52f, Color(1f, 1f, 1f, a))
+                drawLeft("MANAGER", tx, side.mgrY + side.mgrH - 20f, 0.50f, Color(g.r, g.g, g.b, 0.98f * a))
+                drawLeft(fitText(team.manager, maxW, 0.82f), tx, side.mgrY + 38f, 0.82f, Color(1f, 1f, 1f, a))
             }
         }
 
-        // subs header
+        // subs header text
         run {
             val t = local(tt, R_BENCH_HDR_START, R_BENCH_HDR_DUR)
             if (t > 0f) {
                 val e = easeOutCubic(t); val a = e * teamAlpha
                 val slide = -(1f - e) * 14f
                 val hx = x0 + 10f + slide
-                drawLeft("SUBSTITUTES", hx + 12f, side.subHdrY + 18.5f, 0.42f, Color(0.02f, 0.09f, 0.05f, a))
-                drawRight(min(7, bench.size).toString(), hx + w - 20f - 12f, side.subHdrY + 18.5f, 0.40f,
-                    Color(0.02f, 0.09f, 0.05f, 0.85f * a))
+                drawLeft("SUBSTITUTES", hx + 14f, side.subHdrY + 24f, 0.64f, Color(0.02f, 0.09f, 0.05f, a))
+                drawRight(min(7, bench.size).toString(), hx + w - 20f - 14f, side.subHdrY + 24f, 0.62f,
+                    Color(0.02f, 0.09f, 0.05f, 0.88f * a))
             }
         }
 
-        // bench rows
+        // bench rows text (large & readable)
         for (i in 0 until min(7, bench.size)) {
             val t = local(tt, R_BENCH_START + i * R_BENCH_STAGGER, R_BENCH_DUR)
             if (t <= 0f) continue
@@ -818,34 +876,158 @@ class LineupScreen(private val game: UdlGame) : Screen {
             val rowY = side.rowTop - (i + 1) * side.rowH - i * side.rowGap
             val rx = x0 + 10f + slide; val rw = w - 20f
             val p = bench[i]
-            val baseline = rowY + 20f
-            drawLeft(p.number.toString(), rx + 10f, baseline, 0.38f, Color(0.33f, 0.36f, 0.44f, a))
-            drawLeft(fitText(surname(p.name), rw - 32f - 34f - 10f, 0.42f), rx + 32f, baseline, 0.42f,
-                Color(0.07f, 0.08f, 0.12f, a))
-            val rT = local(t, 0.12f, 0.5f)
+            val baseline = rowY + 28f
+            drawLeft(p.number.toString(), rx + 15f, baseline, 0.62f, Color(0.22f, 0.24f, 0.30f, a))
+            drawLeft(fitText(surname(p.name), rw - 44f - 48f - 14f, 0.74f), rx + 46f, baseline, 0.74f,
+                Color(0.06f, 0.07f, 0.11f, a))
+            val rT = local(t, 0.10f, 0.50f)
             val shown = (p.effectiveRating * easeOutCubic(rT)).roundToInt()
-            val bw = 27f; val bh = 17f
-            val bx = rx + rw - 8f - bw; val by = rowY + (side.rowH - bh) / 2f
+            val bw = 38f; val bh = 24f
+            val bx = rx + rw - 10f - bw; val by = rowY + (side.rowH - bh) / 2f
             val tc = ratingTextColor(p.effectiveRating)
-            drawCentered(shown.toString(), bx + bw / 2f, by + bh / 2f + 4.4f, 0.35f, Color(tc.r, tc.g, tc.b, a))
+            drawCentered(shown.toString(), bx + bw / 2f, by + bh / 2f + 7f, 0.60f, Color(tc.r, tc.g, tc.b, a))
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // RIGHT SIDEBAR: FORMATION SWITCH, TEAM INFO, LEAGUE, KICK OFF
+    // ═══════════════════════════════════════════════════════
+    private fun drawRightPanel(
+        b: Bounds, offX: Float, theme: Color,
+        team: Team, form: Formation, tt: Float, teamAlpha: Float, isAway: Boolean
+    ) {
+        val x = b.rightX + offX
+        val y = 0f
+        val w = b.rightW
+        val h = b.headerY
+        if (h <= 0f) return
+
+        // panel shadow
+        game.shapes.color.set(0f, 0f, 0f, 0.35f)
+        game.shapes.rect(x - 4f, 0f, 4f, h)
+
+        // gradient theme (blue/green/red/black)
+        val steps = 14
+        for (i in 0 until steps) {
+            val t = i / (steps - 1f)
+            val rC = theme.r * (0.38f + 0.42f * t)
+            val gC = theme.g * (0.38f + 0.42f * t)
+            val bC = theme.b * (0.38f + 0.42f * t)
+            game.shapes.color.set(rC, gC, bC, 0.96f)
+            game.shapes.rect(x, h * i / steps, w, h / steps + 1f)
+        }
+        game.shapes.color.set(1f, 1f, 1f, 0.20f)
+        game.shapes.rect(x, 0f, 2f, h)
+
+        // header card: team name + overall rating
+        drawGlassPanel(x + 14f, b.headerY - 112f, w - 28f, 96f, 12f,
+            0f, 0f, 0f, 0.38f, 0.25f)
+        // league emblem card
+        drawGlassPanel(x + 14f, b.headerY - 448f, w - 28f, 118f, 12f,
+            0f, 0f, 0f, 0.34f, 0.22f)
+        // formation section card
+        drawGlassPanel(x + 14f, b.headerY - 322f, w - 28f, 122f, 12f,
+            0f, 0f, 0f, 0.34f, 0.22f)
+
+        val e = easeOutCubic(local(tt, R_BANNER_START, R_BANNER_DUR)) * teamAlpha
+        if (e <= 0.004f) return
+
+        // cycle formation button
+        val cr = cycleFormationRect(viewport.worldWidth, viewport.worldHeight)
+        val cycleX = cr.x + offX
+        val pressedCycle = pressedId == "form_cycle"
+        drawGlassPanel(cycleX, cr.y - if (pressedCycle) 2f else 0f, cr.width, cr.height, 8f,
+            0.10f, 0.14f, 0.22f, 0.90f * e, 0.20f)
+
+        // formation chips
+        val chips = formationChipRects(viewport.worldWidth, viewport.worldHeight)
+        chips.forEachIndexed { idx, (rect, f) ->
+            val cx = rect.x + offX
+            val pressed = pressedId == "form_$idx"
+            val selected = formationLabel(f) == formationLabel(form)
+            val bg = if (selected) {
+                Color(0.98f, 0.80f, 0.24f, 0.95f * e)
+            } else {
+                Color(0.95f, 0.96f, 1f, 0.16f * e)
+            }
+            val yOff = if (pressed) -2f else 0f
+            game.shapes.color.set(bg.r, bg.g, bg.b, bg.a)
+            roundRect(cx, rect.y + yOff, rect.width, rect.height, 7f)
+            if (selected) {
+                game.shapes.color.set(1f, 1f, 1f, 0.35f * e)
+                game.shapes.rect(cx + 6f, rect.y + yOff + rect.height - 3f, rect.width - 12f, 1.6f)
+            }
+        }
+    }
+
+    private fun drawRightSideTexts(
+        b: Bounds, offX: Float, theme: Color,
+        team: Team, form: Formation, pairs: List<Pair<FormPos, Player>>,
+        tt: Float, teamAlpha: Float, isAway: Boolean
+    ) {
+        val x = b.rightX + offX
+        val w = b.rightW
+        val e = easeOutCubic(local(tt, R_BANNER_START, R_BANNER_DUR)) * teamAlpha
+        if (e <= 0.004f) return
+        val gold = Palette.ACCENT_GOLD
+
+        // TEAM NAME & RATINGS (top card)
+        val cardY = b.headerY - 112f
+        val displayName = fitText(team.name.uppercase(), w - 56f, 1.02f)
+        drawCentered(displayName, x + w / 2f, cardY + 74f, 1.02f, Color(1f, 1f, 1f, e))
+
+        // overall rating pill
+        val ovrLabel = "OVR ${team.overall}"
+        val ovrTextW = measureText(ovrLabel, 0.80f)
+        val pillW = ovrTextW + 30f
+        val pillH = 28f
+        val px = x + w / 2f - pillW / 2f
+        val py = cardY + 34f
+        game.shapes.color.set(gold.r, gold.g, gold.b, 0.92f * e)
+        // pill is drawn here? already in text pass; fill was not drawn for this pill, draw small box
+        // (we'll rely on text color contrast with dark card, plus a gold underline)
+        game.shapes.color.set(gold.r, gold.g, gold.b, 0.95f * e)
+        game.shapes.rect(x + 34f, cardY + 22f, w - 68f, 2.4f)
+        drawCentered(ovrLabel, x + w / 2f, cardY + 56f, 0.80f, Color(gold.r, gold.g, gold.b, e))
+
+        // FORMATION CARD (cycle button + chips)
+        val formCardY = b.headerY - 322f
+        drawCentered("FORMATION", x + w / 2f, formCardY + 104f, 0.56f, Color(1f, 1f, 1f, 0.75f * e))
+        drawCentered(formationLabel(form), x + w / 2f, formCardY + 78f, 1.05f, Color(1f, 1f, 1f, e))
+
+        val cr = cycleFormationRect(viewport.worldWidth, viewport.worldHeight)
+        val pressedCycle = pressedId == "form_cycle"
+        drawCentered("SWITCH FORMATION", cr.x + offX + cr.width / 2f,
+            cr.y - (if (pressedCycle) 2f else 0f) + 26f, 0.62f, Color(1f, 1f, 1f, 0.95f * e))
+
+        val chips = formationChipRects(viewport.worldWidth, viewport.worldHeight)
+        chips.forEachIndexed { idx, (rect, f) ->
+            val cx = rect.x + offX
+            val pressed = pressedId == "form_$idx"
+            val selected = formationLabel(f) == formationLabel(form)
+            val yOff = if (pressed) -2f else 0f
+            val label = formationLabel(f)
+            val tc = if (selected) Color(0.10f, 0.08f, 0.02f, e) else Color(1f, 1f, 1f, 0.90f * e)
+            drawCentered(label, cx + rect.width / 2f, rect.y + yOff + 22f, 0.68f, tc)
         }
 
-        // league ribbon code
-        run {
-            val t = local(tt, R_LEAGUE_START, R_LEAGUE_DUR)
-            if (t > 0f) {
-                val e = easeOutCubic(t); val a = e * teamAlpha
-                if (a > 0.004f) {
-                    val slideY = -(1f - e) * 14f
-                    val lx = x0 + 10f; val lw = w - 20f
-                    val ly = side.leagueY + slideY
-                    val cx = lx + lw / 2f
-                    val rw = 92f; val rh = 22f
-                    val rx = cx - rw / 2f; val ry = ly + 20f
-                    val code = team.league.uppercase().take(3)
-                    drawCentered(code, cx, ry + 15f, 0.40f, Color(1f, 1f, 1f, 0.95f * a))
-                }
-            }
+        // LEAGUE CARD (new vector emblem + code)
+        val lY = b.headerY - 448f
+        val lcx = x + w / 2f
+        val lcy = lY + 72f
+        drawLeagueEmblem(lcx, lcy, 42f, team, e)
+        val code = team.league.uppercase().take(3)
+        drawCentered(code, lcx, lY + 22f, 0.72f, Color(1f, 1f, 1f, 0.92f * e))
+
+        // KICK OFF button text (always anchored at bottom; appears at end)
+        val raw = local(animTime, T_KICKOFF_START, T_KICKOFF_DUR)
+        if (raw > 0.001f) {
+            val ke = easeOutCubic(raw)
+            val kr = kickoffRect(viewport.worldWidth, viewport.worldHeight)
+            val kx = kr.x + offX
+            val pressed = pressedId == "kick" && animTime >= T_TOTAL
+            val ky = kr.y - (1f - ke) * 14f - if (pressed) 2f else 0f
+            drawCentered("KICK OFF", kx + kr.width / 2f, ky + kr.height / 2f + 10f, 0.96f, Color(1f, 1f, 1f, ke))
         }
     }
 
@@ -854,26 +1036,26 @@ class LineupScreen(private val game: UdlGame) : Screen {
     // ═══════════════════════════════════════════════════════
     private fun drawClubCrest(cx: Float, cy: Float, r: Float, team: Team, alpha: Float) {
         if (alpha <= 0.004f || r <= 1f) return
-        game.shapes.color.set(0f, 0f, 0f, 0.20f * alpha)
-        game.shapes.circle(cx, cy - 2.5f, r + 2f, 40)
+        game.shapes.color.set(0f, 0f, 0f, 0.25f * alpha)
+        game.shapes.circle(cx, cy - 3f, r + 3f, 44)
         game.shapes.color.set(1f, 1f, 1f, alpha)
-        game.shapes.circle(cx, cy, r + 4f, 44)
+        game.shapes.circle(cx, cy, r + 5f, 48)
         val sec = team.secondary
         game.shapes.color.set(sec.r, sec.g, sec.b, alpha)
-        game.shapes.circle(cx, cy, r, 44)
+        game.shapes.circle(cx, cy, r, 48)
         val pri = team.primary
         game.shapes.color.set(pri.r, pri.g, pri.b, alpha)
-        game.shapes.circle(cx, cy, r - 7f, 44)
+        game.shapes.circle(cx, cy, r - 8f, 48)
         game.shapes.color.set(1f, 1f, 1f, 0.95f * alpha)
-        game.shapes.circle(cx, cy, r - 12.5f, 44)
+        game.shapes.circle(cx, cy, r - 14f, 48)
         game.shapes.color.set(pri.r * 0.88f, pri.g * 0.88f, pri.b * 0.88f, alpha)
-        game.shapes.circle(cx, cy, r - 16.5f, 44)
+        game.shapes.circle(cx, cy, r - 18f, 48)
         for (i in 0 until 12) {
             val ang = PI * 2.0 * i / 12.0
-            val dx = cx + cos(ang).toFloat() * (r - 3.5f)
-            val dy = cy + sin(ang).toFloat() * (r - 3.5f)
+            val dx = cx + cos(ang).toFloat() * (r - 4f)
+            val dy = cy + sin(ang).toFloat() * (r - 4f)
             game.shapes.color.set(1f, 1f, 1f, 0.80f * alpha)
-            game.shapes.circle(dx, dy, 1.7f * (r / 44f), 8)
+            game.shapes.circle(dx, dy, 2.0f * (r / 46f), 8)
         }
     }
 
@@ -891,32 +1073,26 @@ class LineupScreen(private val game: UdlGame) : Screen {
         val suitG = sec.g * 0.35f + 0.07f
         val suitB = sec.b * 0.35f + 0.09f
 
-        val bw = 30f * scale
-        val bh = 13f * scale
-        val baseY = cy - 16f * scale
+        val bw = 32f * scale
+        val bh = 14f * scale
+        val baseY = cy - 17f * scale
 
-        // shoulders
         game.shapes.color.set(suitR, suitG, suitB, alpha)
         roundRect(cx - bw / 2f, baseY, bw, bh, 6f * scale)
-        // shirt V
         game.shapes.color.set(0.95f, 0.96f, 0.98f, alpha)
-        game.shapes.triangle(cx - 4.5f * scale, baseY + bh, cx + 4.5f * scale, baseY + bh, cx, baseY + bh - 7f * scale)
-        // tie
+        game.shapes.triangle(cx - 5f * scale, baseY + bh, cx + 5f * scale, baseY + bh, cx, baseY + bh - 7.5f * scale)
         val pri = team.primary
         game.shapes.color.set(pri.r, pri.g, pri.b, alpha)
-        game.shapes.triangle(cx - 1.6f * scale, baseY + bh - 1f * scale, cx + 1.6f * scale, baseY + bh - 1f * scale, cx, baseY + 2.2f * scale)
-        // neck
+        game.shapes.triangle(cx - 1.7f * scale, baseY + bh - 1f * scale, cx + 1.7f * scale, baseY + bh - 1f * scale, cx, baseY + 2.2f * scale)
         game.shapes.color.set(skin.r, skin.g, skin.b, alpha)
-        game.shapes.rect(cx - 3.2f * scale, baseY + bh - 1f * scale, 6.4f * scale, 5f * scale)
-        // head
-        val headR = 10.5f * scale
+        game.shapes.rect(cx - 3.4f * scale, baseY + bh - 1f * scale, 6.8f * scale, 5.2f * scale)
+        val headR = 11f * scale
         val headCy = baseY + bh + headR * 0.72f
         game.shapes.color.set(skin.r, skin.g, skin.b, alpha)
         game.shapes.circle(cx, headCy, headR, 22)
-        game.shapes.circle(cx - headR * 0.98f, headCy, 2.1f * scale, 8)
-        game.shapes.circle(cx + headR * 0.98f, headCy, 2.1f * scale, 8)
+        game.shapes.circle(cx - headR * 0.98f, headCy, 2.2f * scale, 8)
+        game.shapes.circle(cx + headR * 0.98f, headCy, 2.2f * scale, 8)
 
-        // hair cap above forehead
         game.shapes.color.set(hair.r, hair.g, hair.b, alpha)
         val hairCy = headCy + headR * 0.30f
         when (style) {
@@ -929,28 +1105,25 @@ class LineupScreen(private val game: UdlGame) : Screen {
             }
             else -> game.shapes.arc(cx, hairCy + 1f * scale, headR * 1.08f, 0f, 180f, 14)
         }
-        // beard
         if (hasBeard && style != 1) {
             game.shapes.color.set(hair.r, hair.g, hair.b, 0.80f * alpha)
             game.shapes.arc(cx, headCy - 1.2f * scale, headR * 0.88f, 180f, 180f, 14)
         }
-        // brows
         game.shapes.color.set(hair.r * 0.8f, hair.g * 0.8f, hair.b * 0.8f, 0.85f * alpha)
-        game.shapes.rect(cx - 5.6f * scale, headCy + 2.6f * scale, 4.2f * scale, 1.1f * scale)
-        game.shapes.rect(cx + 1.4f * scale, headCy + 2.6f * scale, 4.2f * scale, 1.1f * scale)
-        // eyes / glasses
+        game.shapes.rect(cx - 5.8f * scale, headCy + 2.7f * scale, 4.4f * scale, 1.2f * scale)
+        game.shapes.rect(cx + 1.4f * scale, headCy + 2.7f * scale, 4.4f * scale, 1.2f * scale)
         if (hasGlasses) {
             game.shapes.color.set(0.05f, 0.05f, 0.08f, alpha)
-            game.shapes.circle(cx - 4.0f * scale, headCy + 0.8f * scale, 3.0f * scale, 10)
-            game.shapes.circle(cx + 4.0f * scale, headCy + 0.8f * scale, 3.0f * scale, 10)
-            game.shapes.rect(cx - 1.4f * scale, headCy + 0.4f * scale, 2.8f * scale, 0.9f * scale)
+            game.shapes.circle(cx - 4.2f * scale, headCy + 0.8f * scale, 3.2f * scale, 10)
+            game.shapes.circle(cx + 4.2f * scale, headCy + 0.8f * scale, 3.2f * scale, 10)
+            game.shapes.rect(cx - 1.5f * scale, headCy + 0.4f * scale, 3f * scale, 1f * scale)
             game.shapes.color.set(skin.r * 0.88f, skin.g * 0.88f, skin.b * 0.88f, alpha)
-            game.shapes.circle(cx - 4.0f * scale, headCy + 0.8f * scale, 1.6f * scale, 8)
-            game.shapes.circle(cx + 4.0f * scale, headCy + 0.8f * scale, 1.6f * scale, 8)
+            game.shapes.circle(cx - 4.2f * scale, headCy + 0.8f * scale, 1.7f * scale, 8)
+            game.shapes.circle(cx + 4.2f * scale, headCy + 0.8f * scale, 1.7f * scale, 8)
         } else {
             game.shapes.color.set(0.07f, 0.07f, 0.09f, alpha)
-            game.shapes.circle(cx - 3.6f * scale, headCy + 0.8f * scale, 1.2f * scale, 8)
-            game.shapes.circle(cx + 3.6f * scale, headCy + 0.8f * scale, 1.2f * scale, 8)
+            game.shapes.circle(cx - 3.8f * scale, headCy + 0.8f * scale, 1.3f * scale, 8)
+            game.shapes.circle(cx + 3.8f * scale, headCy + 0.8f * scale, 1.3f * scale, 8)
         }
     }
 
@@ -976,18 +1149,18 @@ class LineupScreen(private val game: UdlGame) : Screen {
     private fun drawLeagueEmblem(cx: Float, cy: Float, r: Float, team: Team, alpha: Float) {
         if (alpha <= 0.004f || r <= 1f) return
         val gold = Palette.ACCENT_GOLD
-        game.shapes.color.set(0f, 0f, 0f, 0.22f * alpha)
-        game.shapes.circle(cx, cy - 2.5f, r + 2f, 40)
+        game.shapes.color.set(0f, 0f, 0f, 0.25f * alpha)
+        game.shapes.circle(cx, cy - 3f, r + 3f, 44)
         game.shapes.color.set(gold.r, gold.g, gold.b, alpha)
-        game.shapes.circle(cx, cy, r, 44)
+        game.shapes.circle(cx, cy, r, 48)
         game.shapes.color.set(gold.r * 0.55f, gold.g * 0.50f, gold.b * 0.28f, alpha)
-        game.shapes.circle(cx, cy, r * 0.94f, 44)
+        game.shapes.circle(cx, cy, r * 0.94f, 48)
         game.shapes.color.set(0.09f, 0.11f, 0.22f, alpha)
-        game.shapes.circle(cx, cy, r * 0.87f, 44)
+        game.shapes.circle(cx, cy, r * 0.87f, 48)
         game.shapes.color.set(gold.r, gold.g, gold.b, alpha * 0.95f)
-        game.shapes.circle(cx, cy, r * 0.80f, 44)
+        game.shapes.circle(cx, cy, r * 0.80f, 48)
         game.shapes.color.set(0.075f, 0.09f, 0.19f, alpha)
-        game.shapes.circle(cx, cy, r * 0.76f, 44)
+        game.shapes.circle(cx, cy, r * 0.76f, 48)
 
         for (i in 0 until 10) {
             val ang = PI * 2.0 * i / 10.0 - PI / 2.0
@@ -997,7 +1170,6 @@ class LineupScreen(private val game: UdlGame) : Screen {
             game.shapes.circle(dx, dy, r * 0.045f, 8)
         }
 
-        // shield
         val sw = r * 0.56f
         val yTop = cy + r * 0.34f
         val yMid = cy - r * 0.08f
@@ -1015,7 +1187,6 @@ class LineupScreen(private val game: UdlGame) : Screen {
         game.shapes.rect(cx - sw / 2f, yMid, sw, yTop - yMid)
         game.shapes.triangle(cx - sw / 2f, yMid, cx + sw / 2f, yMid, cx, yBot)
 
-        // team band
         val pri = team.primary
         game.shapes.color.set(pri.r * 0.8f, pri.g * 0.8f, pri.b * 0.8f, alpha)
         game.shapes.rect(cx - sw / 2f + 3f, cy - r * 0.02f, sw - 6f, r * 0.07f)
@@ -1039,7 +1210,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
             layers[i] = roleLayer(pair.first.role)
             val (cx, by) = playerPos(pitch, pair.first)
             xs[i] = cx
-            ys[i] = by + 30f
+            ys[i] = by + 34f
         }
         for (i in 0 until n) {
             val L = layers[i]
@@ -1056,14 +1227,14 @@ class LineupScreen(private val game: UdlGame) : Screen {
             val lt = local(tt, R_PLAYER_START + i * R_PLAYER_STAGGER, R_PLAYER_DUR)
             val e = easeOutCubic(lt)
             if (e <= 0f) continue
-            val a = (0.22f + 0.20f * pulse) * e * teamAlpha
+            val a = (0.30f + 0.25f * pulse) * e * teamAlpha
             game.shapes.color.set(
-                0.30f + team.primary.r * 0.25f,
-                0.36f + team.primary.g * 0.25f,
-                0.52f + team.primary.b * 0.25f,
+                0.90f,
+                0.93f,
+                0.98f,
                 a
             )
-            game.shapes.rectLine(xs[bestJ], ys[bestJ], xs[i], ys[i], 2.2f + pulse * 0.8f)
+            game.shapes.rectLine(xs[bestJ], ys[bestJ], xs[i], ys[i], 2.6f + pulse * 0.8f)
         }
     }
 
@@ -1076,20 +1247,20 @@ class LineupScreen(private val game: UdlGame) : Screen {
 
     private fun cardGeo(cx: Float, baseY: Float, p: Player, isCaptain: Boolean): CardGeo {
         val label = "${p.number} ${surname(p.name)}"
-        val textW = measureText(label, 0.46f)
-        val padL = if (isCaptain) 25f else 10f
-        val badgeW = 27f; val badgeH = 18f
-        val cardH = 25f
-        val cardW = padL + textW + 8f + badgeW + 4f
+        val textW = measureText(label, 0.66f)
+        val padL = if (isCaptain) 32f else 12f
+        val badgeW = 38f; val badgeH = 25f
+        val cardH = 34f
+        val cardW = padL + textW + 8f + badgeW + 6f
         val cardX = cx - cardW / 2f
-        val cardY = baseY - cardH - 7f
-        val badgeX = cardX + cardW - badgeW - 3f
+        val cardY = baseY - cardH - 8f
+        val badgeX = cardX + cardW - badgeW - 4f
         val badgeY = cardY + (cardH - badgeH) / 2f
         return CardGeo(
             cardX, cardY, cardW, cardH,
-            cardX + padL, cardY + 18.2f,
+            cardX + padL, cardY + 24.5f,
             badgeX, badgeY, badgeW, badgeH,
-            cardX + 12.2f, cardY + cardH / 2f
+            cardX + 15f, cardY + cardH / 2f
         )
     }
 
@@ -1103,7 +1274,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
             if (lt <= 0f) return@forEachIndexed
             val eased = easeOutCubic(lt)
             val bounce = easeOutBack(lt.coerceIn(0f, 1f))
-            val scale = 0.50f + 0.50f * bounce
+            val scale = 0.55f + 0.45f * bounce
             val alphaP = eased * teamAlpha
             if (alphaP <= 0.004f) return@forEachIndexed
             val yOff = (1f - eased) * -26f
@@ -1120,30 +1291,30 @@ class LineupScreen(private val game: UdlGame) : Screen {
             if (cardA > 0.004f) {
                 val slide = (1f - cardE) * 6f
                 val g = cardGeo(cx, py - slide, p, isCap)
-                game.shapes.color.set(0f, 0f, 0f, 0.22f * cardA)
-                roundRect(g.x, g.y - 2.5f, g.w, g.h, 6.5f)
+                game.shapes.color.set(0f, 0f, 0f, 0.28f * cardA)
+                roundRect(g.x, g.y - 3f, g.w, g.h, 8f)
                 if (isCap) {
                     val gold = Palette.ACCENT_GOLD
                     game.shapes.color.set(gold.r, gold.g, gold.b, (0.80f + 0.20f * pulse) * cardA)
-                    roundRect(g.x - 1.8f, g.y - 1.8f, g.w + 3.6f, g.h + 3.6f, 8f)
+                    roundRect(g.x - 2.2f, g.y - 2.2f, g.w + 4.4f, g.h + 4.4f, 10f)
                 }
-                game.shapes.color.set(1f, 1f, 1f, 0.95f * cardA)
-                roundRect(g.x, g.y, g.w, g.h, 6.5f)
+                game.shapes.color.set(1f, 1f, 1f, 0.96f * cardA)
+                roundRect(g.x, g.y, g.w, g.h, 8f)
                 game.shapes.color.set(0f, 0f, 0f, 0.10f * cardA)
-                game.shapes.rect(g.x + 4f, g.y, g.w - 8f, 1.2f)
+                game.shapes.rect(g.x + 4f, g.y, g.w - 8f, 1.4f)
 
                 val rc = ratingColor(p.effectiveRating)
                 game.shapes.color.set(rc.r, rc.g, rc.b, cardA)
-                roundRect(g.badgeX, g.badgeY, g.badgeW, g.badgeH, 5.5f)
+                roundRect(g.badgeX, g.badgeY, g.badgeW, g.badgeH, 6.5f)
                 game.shapes.color.set(1f, 1f, 1f, 0.25f * cardA)
-                game.shapes.rect(g.badgeX + 3f, g.badgeY + g.badgeH - 2.6f, g.badgeW - 6f, 1.3f)
+                game.shapes.rect(g.badgeX + 4f, g.badgeY + g.badgeH - 3f, g.badgeW - 8f, 1.5f)
                 game.shapes.color.set(0f, 0f, 0f, 0.10f * cardA)
-                game.shapes.rect(g.badgeX - 4f, g.y + 4f, 1.2f, g.h - 8f)
+                game.shapes.rect(g.badgeX - 5f, g.y + 5f, 1.4f, g.h - 10f)
 
                 if (isCap) {
                     val gold = Palette.ACCENT_GOLD
                     game.shapes.color.set(gold.r, gold.g, gold.b, cardA)
-                    game.shapes.circle(g.cX, g.cY, 8f, 16)
+                    game.shapes.circle(g.cX, g.cY, 10f, 16)
                 }
             }
         }
@@ -1169,14 +1340,14 @@ class LineupScreen(private val game: UdlGame) : Screen {
             val slide = (1f - cardE) * 6f
             val g = cardGeo(cx, py - slide, p, isCap)
             val label = "${p.number} ${surname(p.name)}"
-            drawLeft(label, g.textX, g.textBaselineY, 0.46f, Color(0.07f, 0.08f, 0.12f, cardA))
+            drawLeft(label, g.textX, g.textBaselineY, 0.66f, Color(0.06f, 0.07f, 0.11f, cardA))
             val rT = local(lt, 0.30f, 0.75f)
             val shown = (p.effectiveRating * easeOutCubic(rT)).roundToInt()
             val tc = ratingTextColor(p.effectiveRating)
-            drawCentered(shown.toString(), g.badgeX + g.badgeW / 2f, g.badgeY + g.badgeH / 2f + 4.6f, 0.38f,
+            drawCentered(shown.toString(), g.badgeX + g.badgeW / 2f, g.badgeY + g.badgeH / 2f + 6.5f, 0.56f,
                 Color(tc.r, tc.g, tc.b, cardA))
             if (isCap) {
-                drawCentered("C", g.cX, g.cY + 4f, 0.36f, Color(0.12f, 0.09f, 0.02f, cardA))
+                drawCentered("C", g.cX, g.cY + 5.5f, 0.52f, Color(0.12f, 0.09f, 0.02f, cardA))
             }
         }
     }
@@ -1196,127 +1367,121 @@ class LineupScreen(private val game: UdlGame) : Screen {
         val collar: Color = if (isGK) gkCollar else team.secondary
         val sleeve: Color = if (isGK) gkSleeve else team.primary
 
-        val bodyW = 46f * scale
-        val bodyH = 24f * scale
-        val headR = 15.5f * scale
+        val bodyW = 52f * scale
+        val bodyH = 27f * scale
+        val headR = 17.5f * scale
 
-        // shadow
-        game.shapes.color.set(0f, 0f, 0f, 0.20f * alpha)
-        game.shapes.ellipse(cx - bodyW * 0.68f, baseY - 6f * scale, bodyW * 1.36f, 11f * scale, 20)
+        game.shapes.color.set(0f, 0f, 0f, 0.25f * alpha)
+        game.shapes.ellipse(cx - bodyW * 0.68f, baseY - 6f * scale, bodyW * 1.36f, 12f * scale, 20)
 
-        // captain glow
         if (isCaptain) {
             val g = Palette.ACCENT_GOLD
-            game.shapes.color.set(g.r, g.g, g.b, (0.20f + 0.25f * pulse) * alpha)
-            game.shapes.ellipse(cx - bodyW * 0.85f, baseY - 8f * scale, bodyW * 1.70f, 14f * scale, 20)
+            game.shapes.color.set(g.r, g.g, g.b, (0.22f + 0.25f * pulse) * alpha)
+            game.shapes.ellipse(cx - bodyW * 0.85f, baseY - 8f * scale, bodyW * 1.70f, 15f * scale, 20)
         }
 
-        // sleeves
-        val slW = 8f * scale
+        val slW = 9f * scale
         val slY = baseY + bodyH * 0.36f
         val slH = bodyH * 0.48f
         game.shapes.color.set(sleeve.r * 0.92f, sleeve.g * 0.92f, sleeve.b * 0.92f, alpha)
         roundRect(cx - bodyW / 2f - slW + 0.5f, slY, slW, slH, 3f * scale)
         roundRect(cx + bodyW / 2f - 0.5f, slY, slW, slH, 3f * scale)
 
-        // body
         game.shapes.color.set(jersey.r, jersey.g, jersey.b, alpha)
-        roundRect(cx - bodyW / 2f, baseY, bodyW, bodyH, 8f * scale)
+        roundRect(cx - bodyW / 2f, baseY, bodyW, bodyH, 9f * scale)
         game.shapes.color.set(0f, 0f, 0f, 0.10f * alpha)
         game.shapes.rect(cx - bodyW / 2f + 4f * scale, baseY, bodyW - 8f * scale, bodyH * 0.22f)
         game.shapes.color.set(1f, 1f, 1f, 0.12f * alpha)
-        game.shapes.rect(cx - bodyW / 2f + 5f * scale, baseY + bodyH - 4f * scale, bodyW - 10f * scale, 2.2f * scale)
+        game.shapes.rect(cx - bodyW / 2f + 5f * scale, baseY + bodyH - 4f * scale, bodyW - 10f * scale, 2.4f * scale)
 
-        // sleeve cuffs
         game.shapes.color.set(collar.r, collar.g, collar.b, alpha)
-        game.shapes.rect(cx - bodyW / 2f - slW + 1f, slY + 1f * scale, slW - 2f, 2.4f * scale)
-        game.shapes.rect(cx + bodyW / 2f + 1f, slY + 1f * scale, slW - 2f, 2.4f * scale)
+        game.shapes.rect(cx - bodyW / 2f - slW + 1f, slY + 1f * scale, slW - 2f, 2.6f * scale)
+        game.shapes.rect(cx + bodyW / 2f + 1f, slY + 1f * scale, slW - 2f, 2.6f * scale)
+        game.shapes.triangle(cx - 6.5f * scale, baseY + bodyH, cx + 6.5f * scale, baseY + bodyH, cx, baseY + bodyH - 8.5f * scale)
 
-        // collar V
-        game.shapes.color.set(collar.r, collar.g, collar.b, alpha)
-        game.shapes.triangle(cx - 6f * scale, baseY + bodyH, cx + 6f * scale, baseY + bodyH, cx, baseY + bodyH - 8f * scale)
-
-        // neck
         game.shapes.color.set(skin.r, skin.g, skin.b, alpha)
-        game.shapes.rect(cx - 4.5f * scale, baseY + bodyH - 2f * scale, 9f * scale, 8f * scale)
+        game.shapes.rect(cx - 5f * scale, baseY + bodyH - 2f * scale, 10f * scale, 8.5f * scale)
 
-        // head
         val headCy = baseY + bodyH + headR * 0.90f + 2.5f * scale
         game.shapes.color.set(skin.r, skin.g, skin.b, alpha)
         game.shapes.circle(cx, headCy, headR, 24)
-        game.shapes.circle(cx - headR * 0.98f, headCy, 3f * scale, 8)
-        game.shapes.circle(cx + headR * 0.98f, headCy, 3f * scale, 8)
+        game.shapes.circle(cx - headR * 0.98f, headCy, 3.2f * scale, 8)
+        game.shapes.circle(cx + headR * 0.98f, headCy, 3.2f * scale, 8)
 
-        // hair cap (lifted so face stays visible)
         game.shapes.color.set(hair.r, hair.g, hair.b, alpha)
         val hairCy = headCy + headR * 0.30f
         when (style) {
             0 -> game.shapes.arc(cx, hairCy, headR * 0.98f, 0f, 180f, 14)
-            1 -> {} // bald
+            1 -> {}
             2 -> game.shapes.arc(cx, hairCy + 1f * scale, headR * 1.12f, 10f, 160f, 16)
             3 -> {
                 game.shapes.arc(cx, hairCy, headR * 1.0f, 0f, 180f, 14)
-                game.shapes.rect(cx - headR, hairCy - 4f * scale, 4f * scale, 11f * scale)
-                game.shapes.rect(cx + headR - 4f * scale, hairCy - 4f * scale, 4f * scale, 11f * scale)
+                game.shapes.rect(cx - headR, hairCy - 4f * scale, 4.5f * scale, 12f * scale)
+                game.shapes.rect(cx + headR - 4.5f * scale, hairCy - 4f * scale, 4.5f * scale, 12f * scale)
             }
             4 -> game.shapes.arc(cx, hairCy + 1f * scale, headR * 0.96f, 0f, 180f, 14)
             else -> game.shapes.arc(cx, hairCy + 2f * scale, headR * 1.26f, 0f, 180f, 16)
         }
 
-        // beard
         if (hasBeard && style != 1) {
             game.shapes.color.set(hair.r, hair.g, hair.b, 0.80f * alpha)
             game.shapes.arc(cx, headCy - 1.2f * scale, headR * 0.88f, 180f, 180f, 14)
         }
 
-        // brows
         game.shapes.color.set(hair.r * 0.8f, hair.g * 0.8f, hair.b * 0.8f, 0.85f * alpha)
-        game.shapes.rect(cx - 7.2f * scale, headCy + 3.0f * scale, 5.2f * scale, 1.2f * scale)
-        game.shapes.rect(cx + 2.0f * scale, headCy + 3.0f * scale, 5.2f * scale, 1.2f * scale)
+        game.shapes.rect(cx - 8f * scale, headCy + 3.4f * scale, 5.8f * scale, 1.4f * scale)
+        game.shapes.rect(cx + 2.2f * scale, headCy + 3.4f * scale, 5.8f * scale, 1.4f * scale)
 
-        // eyes
         game.shapes.color.set(0.07f, 0.07f, 0.09f, alpha)
-        game.shapes.circle(cx - 4.6f * scale, headCy + 0.7f * scale, 1.45f * scale, 8)
-        game.shapes.circle(cx + 4.6f * scale, headCy + 0.7f * scale, 1.45f * scale, 8)
+        game.shapes.circle(cx - 5.2f * scale, headCy + 0.8f * scale, 1.6f * scale, 8)
+        game.shapes.circle(cx + 5.2f * scale, headCy + 0.8f * scale, 1.6f * scale, 8)
 
-        // captain armband
         if (isCaptain) {
             val g = Palette.ACCENT_GOLD
             game.shapes.color.set(g.r, g.g, g.b, alpha)
-            game.shapes.rect(cx - bodyW / 2f - slW + 1f, slY + slH * 0.45f, slW - 2f, 3.2f * scale)
+            game.shapes.rect(cx - bodyW / 2f - slW + 1f, slY + slH * 0.45f, slW - 2f, 3.6f * scale)
         }
     }
 
     // ═══════════════════════════════════════════════════════
     // KICK OFF / SKIP
     // ═══════════════════════════════════════════════════════
-    private fun drawKickoffFills(w: Float) {
+    private fun drawKickoffFills(b: Bounds, rightOffX: Float, theme: Color, teamAlpha: Float) {
         val raw = local(animTime, T_KICKOFF_START, T_KICKOFF_DUR)
         if (raw <= 0.001f) return
         val e = easeOutCubic(raw)
         val a = e
         val pressed = pressedId == "kick" && animTime >= T_TOTAL
-        val bw = 280f; val bh = 58f
-        val bx = (w - bw) / 2f
-        val by = 16f - (1f - e) * 16f - if (pressed) 2f else 0f
-        val cy = by + bh / 2f
+        val kr = kickoffRect(viewport.worldWidth, viewport.worldHeight)
+        val bx = kr.x + rightOffX
+        val bw = kr.width; val bh = kr.height
+        val by = kr.y - (1f - e) * 14f - if (pressed) 2f else 0f
         val pulse = 0.5f + 0.5f * sin(animTime * 3.2f)
 
         for (i in 0 until 3) {
             val grow = 4f + i * 4f
-            game.shapes.color.set(0.20f, 0.95f, 0.50f, 0.10f * (1f - i / 3f) * (0.6f + 0.4f * pulse) * a)
+            game.shapes.color.set(
+                min(1f, theme.r + 0.25f),
+                min(1f, theme.g + 0.35f),
+                min(1f, theme.b + 0.20f),
+                0.12f * (1f - i / 3f) * (0.6f + 0.4f * pulse) * a
+            )
             roundRect(bx - grow, by - grow, bw + grow * 2f, bh + grow * 2f, 16f + grow)
         }
-        game.shapes.color.set(0f, 0f, 0f, 0.35f * a)
+        game.shapes.color.set(0f, 0f, 0f, 0.38f * a)
         roundRect(bx, by - 4f, bw, bh, 14f)
 
-        game.shapes.color.set(0.10f, 0.56f, 0.26f, a)
+        // button base theme color
+        val rC = (theme.r * 0.55f + 0.12f).coerceIn(0f, 1f)
+        val gC = (theme.g * 0.55f + 0.42f).coerceIn(0f, 1f)
+        val bC = (theme.b * 0.55f + 0.18f).coerceIn(0f, 1f)
+        game.shapes.color.set(rC * 0.75f, gC * 0.75f, bC * 0.75f, a)
         roundRect(bx, by, bw, bh, 14f)
 
         val upH = bh * 0.55f
         val topY = by + bh - 14f
         val cutY = by + bh - upH
-        game.shapes.color.set(0.26f, 0.88f, 0.46f, a)
+        game.shapes.color.set(rC, gC, bC, a)
         game.shapes.rect(bx, cutY, bw, topY - cutY)
         game.shapes.rect(bx + 14f, topY, bw - 28f, 14f)
         game.shapes.arc(bx + 14f, topY, 14f, 90f, 90f, 8)
@@ -1329,44 +1494,39 @@ class LineupScreen(private val game: UdlGame) : Screen {
             game.shapes.color.set(0f, 0f, 0f, 0.14f * a)
             roundRect(bx, by, bw, bh, 14f)
         }
-
-        val tw = measureText("KICK OFF", 0.78f)
-        val tx = w / 2f - tw / 2f - 20f
-        game.shapes.color.set(1f, 1f, 1f, a)
-        game.shapes.triangle(tx, cy - 7f, tx, cy + 9f, tx + 12f, cy + 1f)
     }
 
-    private fun drawKickoffTexts(w: Float) {
+    private fun drawKickoffTexts(b: Bounds, rightOffX: Float, theme: Color, teamAlpha: Float) {
         val raw = local(animTime, T_KICKOFF_START, T_KICKOFF_DUR)
         if (raw <= 0.001f) return
-        val e = easeOutCubic(raw); val a = e
+        val e = easeOutCubic(raw)
         val pressed = pressedId == "kick" && animTime >= T_TOTAL
-        val bw = 280f; val bh = 58f
-        val bx = (w - bw) / 2f
-        val by = 16f - (1f - e) * 16f - if (pressed) 2f else 0f
-        drawCentered("KICK OFF", w / 2f, by + bh / 2f + 9f, 0.78f, Color(1f, 1f, 1f, a))
+        val kr = kickoffRect(viewport.worldWidth, viewport.worldHeight)
+        val kx = kr.x + rightOffX
+        val ky = kr.y - (1f - e) * 14f - if (pressed) 2f else 0f
+        drawCentered("KICK OFF", kx + kr.width / 2f, ky + kr.height / 2f + 10f, 0.96f, Color(1f, 1f, 1f, e))
     }
 
     private fun drawSkipFills(w: Float) {
         if (animTime >= T_TOTAL) return
         val pressed = pressedId == "skip"
-        val x = w - 140f; val y = 10f - if (pressed) 2f else 0f
-        val bw = 128f; val bh = 38f
-        drawGlassPanel(x, y, bw, bh, 10f, 0.07f, 0.09f, 0.14f, 0.88f, 0.30f)
+        val x = w - 148f; val y = 10f - if (pressed) 2f else 0f
+        val bw = 136f; val bh = 40f
+        drawGlassPanel(x, y, bw, bh, 11f, 0.07f, 0.09f, 0.14f, 0.90f, 0.32f)
         val prog = (animTime / T_TOTAL).coerceIn(0f, 1f)
         if (prog > 0.01f) {
             val g = Palette.ACCENT_GOLD
-            game.shapes.color.set(g.r, g.g, g.b, 0.85f)
-            game.shapes.rect(x + 6f, y + 4f, (bw - 12f) * prog, 2.5f)
+            game.shapes.color.set(g.r, g.g, g.b, 0.88f)
+            game.shapes.rect(x + 6f, y + 4f, (bw - 12f) * prog, 2.8f)
         }
     }
 
     private fun drawSkipTexts(w: Float) {
         if (animTime >= T_TOTAL) return
         val pressed = pressedId == "skip"
-        val x = w - 140f; val y = 10f - if (pressed) 2f else 0f
-        val bw = 128f; val bh = 38f
-        drawCentered("SKIP >>", x + bw / 2f, y + bh / 2f + 5f, 0.46f, Color(1f, 1f, 1f, 0.92f))
+        val x = w - 148f; val y = 10f - if (pressed) 2f else 0f
+        val bw = 136f; val bh = 40f
+        drawCentered("SKIP >>", x + bw / 2f, y + bh / 2f + 6.5f, 0.68f, Color(1f, 1f, 1f, 0.95f))
     }
 
     // ═══════════════════════════════════════════════════════
