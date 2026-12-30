@@ -5,707 +5,631 @@ import com.badlogic.gdx.InputAdapter
 import com.badlogic.gdx.Screen
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
-import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
+import com.badlogic.gdx.utils.GlyphLayout
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 class LineupScreen(private val game: UdlGame) : Screen {
+
     private val viewport = ExtendViewport(1280f, 720f, game.camera)
     private val layout = GlyphLayout()
     private val tmp = Vector3()
 
-    private val kickoffRect = Rectangle()
-    private var downX = 0f
-    private var downY = 0f
-    private var downAction: (() -> Unit)? = null
-    private var touchMoved = false
-    private var pressed: String? = null
+    // ── Data ────────────────────────────────────────────────
+    private val hTeam: Team = game.playerTeam ?: Db.allTeams().first()
+    private val aTeam: Team = game.opponentTeam ?: Db.allTeams().last()
+    private val hForm: Formation = game.playerFormation ?: Db.formationByName("4-3-3") ?: Db.formations.first()
+    private val aForm: Formation = Db.formationByName("4-3-3") ?: Db.formations.first()
+    private val hXI: List<Player> = SquadExtras.starters(hTeam, game.playerSquad)
+    private val aXI: List<Player> = SquadExtras.starters(aTeam, null)
+    private val hBench: List<Player> = SquadExtras.bench(hTeam, game.playerSquad)
+    private val aBench: List<Player> = SquadExtras.bench(aTeam, null)
+    private val hPairs: List<Pair<FormPos, Player>> = assignToFormation(hForm, hXI)
+    private val aPairs: List<Pair<FormPos, Player>> = assignToFormation(aForm, aXI)
+    private val hAvg: Int = if (hXI.isEmpty()) 0 else hXI.map { it.effectiveRating }.average().toInt()
+    private val aAvg: Int = if (aXI.isEmpty()) 0 else aXI.map { it.effectiveRating }.average().toInt()
 
-    // ==================== ANIMATION TIMELINE (seconds) ====================
+    private val competition: String = when (game.matchContext) {
+        MatchContext.QUICK -> "QUICK MATCH"
+        MatchContext.LEAGUE -> game.leagueState?.name ?: "LEAGUE"
+        MatchContext.TOURNAMENT -> game.currentTournament?.name ?: "TOURNAMENT"
+        MatchContext.MASTER_LEAGUE -> game.masterLeague?.userLeagueName ?: "MASTER LEAGUE"
+    }
+
+    // ── Animation timeline (seconds) ────────────────────────
     private var animTime = 0f
+    private var skipped = false
+    private val T_BANNER = 0.00f;  private val T_BANNER_DUR = 0.35f
+    private val T_VS_START = 0.30f; private val T_VS_DUR = 0.45f
+    private val T_RATING_START = 0.50f; private val T_RATING_DUR = 0.30f
+    private val T_DOTS_HOME = 0.65f; private val T_DOTS_AWAY = 0.72f
+    private val T_DOT_STAGGER = 0.05f; private val T_DOT_DUR = 0.30f
+    private val T_NUMBERS_START = 0.90f; private val T_NUMBERS_DUR = 0.25f
+    private val T_SUBS_START = 1.10f; private val T_SUBS_DUR = 0.30f
+    private val T_KICKOFF_START = 1.20f; private val T_KICKOFF_DUR = 0.35f
+    private val T_REVEAL_TOTAL = 1.60f
 
-    private val T_BANNER_START = 0.00f
-    private val T_BANNER_DUR = 0.35f
-    private val T_HOME_BANNER_START = 0.05f
-    private val T_AWAY_BANNER_START = 0.10f
-    private val T_BANNER_SLIDE_DUR = 0.40f
-    private val T_INFO_START = 0.30f
-    private val T_INFO_DUR = 0.30f
-    private val T_VS_START = 0.35f
-    private val T_VS_DUR = 0.40f
-    private val T_HOME_DOTS_START = 0.55f
-    private val T_AWAY_DOTS_START = 0.62f
-    private val T_DOT_STAGGER = 0.06f
-    private val T_DOT_DUR = 0.35f
-    private val T_SUBS_START = 1.05f
-    private val T_SUBS_DUR = 0.30f
-    private val T_KICKOFF_START = 1.15f
-    private val T_KICKOFF_DUR = 0.35f
-    private val T_REVEAL_TOTAL = 1.65f
+    // ── Input ──────────────────────────────────────────────
+    private var downX = 0f; private var downY = 0f
+    private var touchMoved = false
+    private var downAction: (() -> Unit)? = null
+    private var pressedId: String? = null
 
-    private val DOT_R = 14f
+    // ── Palette (precomputed) ──────────────────────────────
+    private val cGK = Color(1f, 0.85f, 0.15f, 1f)
+    private val cDEF = Color(0.25f, 0.55f, 1f, 1f)
+    private val cMID = Color(0.25f, 0.85f, 0.45f, 1f)
+    private val cATT = Color(1f, 0.30f, 0.30f, 1f)
+    private val cGold = Color(1f, 0.85f, 0.25f, 1f)
+    private val cSilver = Color(0.75f, 0.80f, 0.88f, 1f)
+    private val cBronze = Color(0.85f, 0.55f, 0.30f, 1f)
+
+    // ── Layout constants ───────────────────────────────────
+    private val HEADER_H = 30f
+    private val BANNER_H = 92f
+    private val DOT_R = 15f
+    private val PAD_X = 26f
+    private val PAD_Y = 26f
+    private val SUBS_H = 46f
 
     override fun show() {
         animTime = 0f
-        pressed = null
-        downAction = null
-
+        skipped = false
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
-                // Skip animation on any tap during reveal
+                downX = tmp.x; downY = tmp.y
+                touchMoved = false
+                downAction = null
+                pressedId = null
                 if (animTime < T_REVEAL_TOTAL) {
-                    animTime = T_REVEAL_TOTAL + 0.05f
+                    downAction = { skipped = true; animTime = T_REVEAL_TOTAL }
                     return true
                 }
-                downX = tmp.x; downY = tmp.y; touchMoved = false
-                downAction = null; pressed = null
-                if (kickoffRect.contains(tmp.x, tmp.y)) {
-                    downAction = { game.setScreen(MatchScreen(game)) }
-                    pressed = "kickoff"
+                val w = viewport.worldWidth
+                val bw = 300f; val bh = 54f
+                val bx = (w - bw) / 2f; val by = 26f
+                if (tmp.x >= bx && tmp.x <= bx + bw && tmp.y >= by && tmp.y <= by + bh) {
+                    downAction = { goToMatch() }
+                    pressedId = "kick"
                 }
                 return true
             }
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
                 if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) {
-                    touchMoved = true; pressed = null
+                    touchMoved = true
+                    pressedId = null
                 }
                 return true
             }
             override fun touchUp(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 if (!touchMoved) downAction?.invoke()
-                downAction = null; pressed = null
+                downAction = null
+                pressedId = null
                 return true
             }
         }
     }
 
-    // ==================== EASING ====================
-    private fun easeOutCubic(t: Float): Float {
-        val x = t.coerceIn(0f, 1f)
-        return 1f - (1f - x) * (1f - x) * (1f - x)
+    override fun hide() {}
+    override fun pause() {}
+    override fun resume() {}
+    override fun dispose() {}
+    override fun resize(w: Int, h: Int) { viewport.update(w, h, true) }
+
+    private fun goToMatch() {
+        game.setScreen(MatchScreen(game))
     }
 
+    // ── Easing ─────────────────────────────────────────────
+    private fun local(t: Float, start: Float, dur: Float): Float {
+        if (t <= start) return 0f
+        if (t >= start + dur) return 1f
+        return (t - start) / dur
+    }
+    private fun easeOutCubic(t: Float): Float = 1f - (1f - t) * (1f - t) * (1f - t)
     private fun easeOutBack(t: Float): Float {
-        val x = t.coerceIn(0f, 1f) - 1f
-        val c1 = 1.70158f
-        val c3 = c1 + 1f
+        val c1 = 1.70158f; val c3 = c1 + 1f; val x = t - 1f
         return 1f + c3 * x * x * x + c1 * x * x
     }
 
-    private fun local(animTime: Float, start: Float, dur: Float): Float =
-        ((animTime - start) / dur).coerceIn(0f, 1f)
-
-    // ==================== HELPERS ====================
+    // ── Role / rating helpers ──────────────────────────────
+    private fun roleOf(s: String): String = when (s.uppercase()) {
+        "GK" -> "GK"
+        "CB", "RB", "LB", "LWB", "RWB" -> "DEF"
+        "CDM", "CM", "CAM", "LM", "RM" -> "MID"
+        "LW", "RW", "ST", "CF" -> "ATT"
+        else -> "MID"
+    }
     private fun roleColor(role: String): Color = when (role) {
-        "GK" -> Color(1f, 0.82f, 0.25f, 1f)
-        "CB", "RB", "LB", "LWB", "RWB" -> Color(0.30f, 0.62f, 1f, 1f)
-        "CDM", "CM", "CAM", "LM", "RM" -> Color(0.30f, 0.85f, 0.45f, 1f)
-        else -> Color(1f, 0.35f, 0.35f, 1f)
+        "GK" -> cGK; "DEF" -> cDEF; "MID" -> cMID; else -> cATT
+    }
+    private fun ratingColor(r: Int): Color = when {
+        r >= 85 -> cGold; r >= 75 -> cSilver; else -> cBronze
+    }
+    private fun shortName(name: String): String {
+        val parts = name.trim().split(" ").filter { it.isNotEmpty() }
+        return when {
+            parts.size >= 2 -> "${parts.first().first().uppercase()}. ${parts.last().take(11)}"
+            parts.size == 1 -> parts[0].take(11)
+            else -> name.take(11)
+        }
     }
 
+    // ── Formation assignment ───────────────────────────────
     private fun assignToFormation(formation: Formation, starters: List<Player>): List<Pair<FormPos, Player>> {
-        val remaining = starters.sortedByDescending { it.rating }.toMutableList()
-        val assigned = mutableListOf<Pair<FormPos, Player>>()
-        fun pick(prefer: (Player) -> Boolean, fallback: (Player) -> Boolean): Player? {
-            val p = remaining.firstOrNull(prefer)
-                ?: remaining.firstOrNull(fallback)
-                ?: remaining.maxByOrNull { it.rating }
-            if (p != null) remaining.remove(p)
-            return p
+        if (starters.isEmpty()) return emptyList()
+        val remaining = starters.toMutableList()
+        val slots = formation.positions.sortedBy { pos ->
+            when (roleOf(pos.role)) { "GK" -> 0; "DEF" -> 1; "MID" -> 2; else -> 3 }
         }
-        val sorted = formation.positions.sortedBy { pos ->
-            when (pos.role) {
-                "GK" -> 0
-                "CB", "LB", "RB", "LWB", "RWB" -> 1
-                "CDM", "CM", "CAM", "LM", "RM" -> 2
-                else -> 3
-            }
+        val out = mutableListOf<Pair<FormPos, Player>>()
+        for (slot in slots) {
+            if (remaining.isEmpty()) break
+            val role = roleOf(slot.role)
+            val pick = remaining.maxByOrNull {
+                if (roleOf(it.position) == role) it.effectiveRating + 100 else it.effectiveRating
+            } ?: break
+            out.add(slot to pick)
+            remaining.remove(pick)
         }
-        for (pos in sorted) {
-            val player = when {
-                pos.role == "GK" -> pick({ it.position == "GK" }, { true })
-                pos.role in setOf("CB", "LB", "RB", "LWB", "RWB") -> pick(
-                    { it.position == pos.role },
-                    { it.position in setOf("CB", "LB", "RB", "LWB", "RWB") }
-                )
-                pos.role in setOf("CDM", "CM", "CAM", "LM", "RM") -> pick(
-                    { it.position == pos.role },
-                    { it.position in setOf("CDM", "CM", "CAM", "LM", "RM") }
-                )
-                else -> pick(
-                    { it.position == pos.role },
-                    { it.position in setOf("LW", "RW", "ST", "CF", "CAM") }
-                )
-            }
-            if (player != null) assigned.add(pos to player)
-        }
-        return assigned
+        return out
     }
 
-    private fun shortName(name: String, max: Int): String {
-        if (name.length <= max) return name
-        val parts = name.split(" ")
-        if (parts.size >= 2) {
-            val s = "${parts[0].first()}. ${parts.drop(1).joinToString(" ")}"
-            if (s.length <= max) return s
-        }
-        return name.take(max - 2) + ".."
+    // ── Layout ─────────────────────────────────────────────
+    private data class PB(
+        val homeX: Float, val homeY: Float, val homeW: Float, val homeH: Float,
+        val awayX: Float, val awayY: Float, val awayW: Float, val awayH: Float,
+        val centerX: Float
+    )
+    private fun panelBounds(): PB {
+        val w = viewport.worldWidth; val h = viewport.worldHeight
+        val bottom = 90f
+        val top = h - HEADER_H - 8f
+        val panelH = top - bottom
+        val gap = 14f
+        val sideW = (w - 40f - gap) / 2f
+        return PB(
+            20f, bottom, sideW, panelH,
+            w - 20f - sideW, bottom, sideW, panelH,
+            w / 2f
+        )
     }
-
-    private fun dotCenter(px: Float, py: Float, pw: Float, ph: Float, pos: FormPos, mirror: Boolean): Pair<Float, Float> {
-        val padX = 26f
-        val padY = 32f
-        val usableW = pw - padX * 2f
-        val usableH = ph - padY * 2f
-        val cx = if (mirror) px + pw - padX - pos.x * usableW else px + padX + pos.x * usableW
-        val cy = py + padY + pos.y * usableH
+    private fun pitchRect(panelX: Float, panelY: Float, panelW: Float, panelH: Float): Rectangle {
+        val padX = 16f; val topPad = BANNER_H + 44f; val bottomPad = 80f
+        return Rectangle(panelX + padX, panelY + bottomPad, panelW - padX * 2f, panelH - topPad - bottomPad)
+    }
+    private fun dotPos(rect: Rectangle, slot: FormPos, away: Boolean): Pair<Float, Float> {
+        val fx = slot.x; val fy = slot.y
+        val cx = rect.x + PAD_X + (if (away) 1f - fy else fy) * (rect.width - PAD_X * 2f)
+        val cy = if (!away) rect.y + PAD_Y + fx * (rect.height - PAD_Y * 2f)
+                 else rect.y + rect.height - PAD_Y - fx * (rect.height - PAD_Y * 2f)
         return cx to cy
     }
 
-    // ==================== RENDER ====================
+    // ═══════════════════════════════════════════════════════
+    // RENDER
+    // ═══════════════════════════════════════════════════════
     override fun render(delta: Float) {
-        animTime += delta
+        if (!skipped) animTime += delta else animTime = T_REVEAL_TOTAL
 
-        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
+        Gdx.gl.glClearColor(0.02f, 0.03f, 0.05f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        Gdx.gl.glEnable(GL20.GL_BLEND)
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
 
         game.camera.update()
         val proj = game.camera.combined
+        game.shapes.projectionMatrix = proj
+        game.batch.projectionMatrix = proj
+
         val w = viewport.worldWidth
         val h = viewport.worldHeight
+        val pb = panelBounds()
 
-        // ---------- DATA ----------
-        val hTeam: Team = game.playerTeam ?: Db.allTeams().first()
-        val aTeam: Team = game.opponentTeam ?: Db.allTeams().last()
-        val hForm: Formation = game.playerFormation
-            ?: Db.formations.firstOrNull { it.name == "4-3-3" }
-            ?: Db.formations.first()
-        val aForm: Formation = Db.formations.firstOrNull { it.name == "4-3-3" } ?: Db.formations.first()
-
-        val hXI = SquadExtras.starters(hTeam, game.playerSquad)
-        val hBench = SquadExtras.bench(hTeam, game.playerSquad)
-        val aXI = SquadExtras.starters(aTeam, null)
-        val aBench = SquadExtras.bench(aTeam, null)
-        val hAvg = if (hXI.isNotEmpty()) hXI.map { it.rating }.average().toInt() else 0
-        val aAvg = if (aXI.isNotEmpty()) aXI.map { it.rating }.average().toInt() else 0
-
-        val hAssigned = assignToFormation(hForm, hXI)
-        val aAssigned = assignToFormation(aForm, aXI)
-
-        val compName = when (game.matchContext) {
-            MatchContext.QUICK -> "QUICK MATCH"
-            MatchContext.LEAGUE -> game.leagueState?.name?.uppercase() ?: "LEAGUE"
-            MatchContext.TOURNAMENT -> game.currentTournament?.name?.uppercase() ?: "TOURNAMENT"
-            MatchContext.MASTER_LEAGUE -> game.masterLeague?.userLeagueName?.uppercase() ?: "MASTER LEAGUE"
-        }
-
-        // ---------- GEOMETRY ----------
-        val topStripH = 30f
-        val bannerH = 78f
-        val infoStripH = 30f
-        val subsH = 46f
-        val kickoffH = 54f
-        val bottomMargin = 14f
-        val gap = 6f
-        val marginX = 20f
-        val colGap = 14f
-
-        val topStripY = h - topStripH
-        val bannerY = topStripY - bannerH
-        val infoStripY = bannerY - infoStripH
-        val pitchTop = infoStripY
-        val subsY = bottomMargin + kickoffH + gap
-        val subsTop = subsY + subsH
-        val pitchBottom = subsTop + gap
-        val pitchH = pitchTop - pitchBottom
-        val kickoffY = bottomMargin
-
-        val halfW = (w - marginX * 2f - colGap) / 2f
-        val homeX = marginX
-        val awayX = marginX + halfW + colGap
-        kickoffRect.set(w / 2f - 150f, kickoffY, 300f, kickoffH)
-
-        // ---------- ANIMATION LOCAL VALUES ----------
-        val bannerSlideT = easeOutCubic(local(animTime, T_BANNER_START, T_BANNER_DUR))
-        val homeBannerT = easeOutCubic(local(animTime, T_HOME_BANNER_START, T_BANNER_SLIDE_DUR))
-        val awayBannerT = easeOutCubic(local(animTime, T_AWAY_BANNER_START, T_BANNER_SLIDE_DUR))
-        val infoT = easeOutCubic(local(animTime, T_INFO_START, T_INFO_DUR))
-        val vsT = easeOutBack(local(animTime, T_VS_START, T_VS_DUR))
-        val vsAlpha = local(animTime, T_VS_START, T_VS_DUR)
-        val subsT = easeOutCubic(local(animTime, T_SUBS_START, T_SUBS_DUR))
-        val kickoffT = easeOutCubic(local(animTime, T_KICKOFF_START, T_KICKOFF_DUR))
-
-        val topStripOffsetY = (1f - bannerSlideT) * 30f
-        val bannerOffsetY = (1f - bannerSlideT) * 60f
-        val homeBannerOffsetX = (1f - homeBannerT) * -420f
-        val awayBannerOffsetX = (1f - awayBannerT) * 420f
-        val infoOffsetY = (1f - infoT) * 12f
-
-        // ============================================================
-        //                       SHAPES PASS
-        // ============================================================
-        game.shapes.projectionMatrix = proj
+        // ── FILLED pass ──
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-
-        // Background gradient
-        roundedGradient(
-            game.shapes, 0f, 0f, w, h, 0f,
-            Color(0.11f, 0.16f, 0.26f, 1f), Color(0.04f, 0.06f, 0.11f, 1f), 18
-        )
-
-        // ---- Top strip ----
-        game.shapes.setColor(0.02f, 0.03f, 0.06f, 0.95f)
-        game.shapes.rect(0f, topStripY + topStripOffsetY, w, topStripH)
-        game.shapes.setColor(Palette.ACCENT_GOLD)
-        game.shapes.rect(0f, topStripY + topStripOffsetY, w, 1.5f)
-
-        // ---- Banner base ----
-        val bY = bannerY + bannerOffsetY
-        game.shapes.setColor(0.05f, 0.07f, 0.12f, 0.98f)
-        game.shapes.rect(0f, bY, w, bannerH)
-
-        // Banner team color splashes (diagonal-ish bands via offset rects)
-        // Home color block on left
-        val homeBandW = w * 0.42f
-        for (i in 0 until 14) {
-            val t = i / 14f
-            val c = Color(
-                hTeam.primary.r * (1f - t * 0.55f),
-                hTeam.primary.g * (1f - t * 0.55f),
-                hTeam.primary.b * (1f - t * 0.55f),
-                0.85f
-            )
-            game.shapes.setColor(c)
-            game.shapes.rect(i * (homeBandW / 14f), bY, homeBandW / 14f + 1f, bannerH)
-        }
-        // Away color block on right
-        for (i in 0 until 14) {
-            val t = 1f - i / 14f
-            val c = Color(
-                aTeam.primary.r * (1f - t * 0.55f),
-                aTeam.primary.g * (1f - t * 0.55f),
-                aTeam.primary.b * (1f - t * 0.55f),
-                0.85f
-            )
-            game.shapes.setColor(c)
-            game.shapes.rect(w - homeBandW + i * (homeBandW / 14f), bY, homeBandW / 14f + 1f, bannerH)
-        }
-        // Dark overlay so text is readable over colors
-        game.shapes.setColor(0.03f, 0.05f, 0.09f, 0.35f)
-        game.shapes.rect(0f, bY, w, bannerH)
-        // Center dark region behind VS
-        game.shapes.setColor(0.03f, 0.05f, 0.09f, 0.85f)
-        val centerW = 190f
-        game.shapes.rect(w / 2f - centerW / 2f, bY, centerW, bannerH)
-
-        // Banner top & bottom hairlines
-        game.shapes.setColor(1f, 1f, 1f, 0.08f)
-        game.shapes.rect(0f, bY + bannerH - 1f, w, 1f)
-        game.shapes.rect(0f, bY, w, 1f)
-
-        // ---- Home badge (short code) ----
-        val badgeW = 74f
-        val badgeH = 32f
-        val homeBadgeX = 24f + homeBannerOffsetX
-        val homeBadgeY = bY + (bannerH - badgeH) / 2f
-        Ui.roundedRectBordered(game.shapes, homeBadgeX, homeBadgeY, badgeW, badgeH, 8f,
-            hTeam.primary.cpy().lerp(Color.BLACK, 0.15f), Color(1f, 1f, 1f, 0.85f), 2f)
-
-        // ---- Away badge ----
-        val awayBadgeX = w - 24f - badgeW + awayBannerOffsetX
-        val awayBadgeY = homeBadgeY
-        Ui.roundedRectBordered(game.shapes, awayBadgeX, awayBadgeY, badgeW, badgeH, 8f,
-            aTeam.primary.cpy().lerp(Color.BLACK, 0.15f), Color(1f, 1f, 1f, 0.85f), 2f)
-
-        // ---- VS badge ----
-        val vsCx = w / 2f
-        val vsCy = bY + bannerH / 2f
-        val vsR = 30f * vsT
-        if (vsR > 1f) {
-            // outer glow
-            game.shapes.setColor(0.35f, 0.9f, 0.55f, 0.30f * vsAlpha)
-            game.shapes.circle(vsCx, vsCy, vsR + 6f, 32)
-            // white ring
-            game.shapes.setColor(1f, 1f, 1f, 0.95f * vsAlpha)
-            game.shapes.circle(vsCx, vsCy, vsR, 32)
-            // dark inner
-            game.shapes.setColor(0.05f, 0.08f, 0.14f, 1f * vsAlpha)
-            game.shapes.circle(vsCx, vsCy, vsR - 3f, 32)
-        }
-
-        // ---- Formation info strip ----
-        game.shapes.setColor(0f, 0f, 0f, 0.30f * infoT)
-        game.shapes.rect(0f, infoStripY + infoOffsetY, w, infoStripH)
-        game.shapes.setColor(1f, 1f, 1f, 0.06f * infoT)
-        game.shapes.rect(0f, infoStripY + infoOffsetY, w, 1f)
-        game.shapes.rect(0f, infoStripY + infoStripH + infoOffsetY - 1f, w, 1f)
-
-        // ---- Pitches ----
-        drawPitch(game.shapes, homeX, pitchBottom, halfW, pitchH)
-        drawPitch(game.shapes, awayX, pitchBottom, halfW, pitchH)
-
-        // ---- Player dots (staggered reveal) ----
-        drawDotsStaggered(game.shapes, homeX, pitchBottom, halfW, pitchH, hAssigned,
-            mirror = false, startBase = T_HOME_DOTS_START)
-        drawDotsStaggered(game.shapes, awayX, pitchBottom, halfW, pitchH, aAssigned,
-            mirror = true, startBase = T_AWAY_DOTS_START)
-
-        // ---- Subs strips ----
-        if (subsT > 0f) {
-            val subsAlpha = subsT
-            Ui.roundedRectBordered(game.shapes, homeX, subsY, halfW, subsH, 8f,
-                Color(0.05f, 0.08f, 0.14f, 0.95f * subsAlpha), Palette.BORDER.cpy().apply { a = subsAlpha }, 1.5f)
-            Ui.roundedRectFilled(game.shapes, homeX + 4f, subsY + 8f, 4f, subsH - 16f, 2f,
-                hTeam.primary.cpy().apply { a = subsAlpha })
-
-            Ui.roundedRectBordered(game.shapes, awayX, subsY, halfW, subsH, 8f,
-                Color(0.05f, 0.08f, 0.14f, 0.95f * subsAlpha), Palette.BORDER.cpy().apply { a = subsAlpha }, 1.5f)
-            Ui.roundedRectFilled(game.shapes, awayX + halfW - 8f, subsY + 8f, 4f, subsH - 16f, 2f,
-                aTeam.primary.cpy().apply { a = subsAlpha })
-        }
-
-        // ---- KICK OFF button + glow pulse ----
-        if (kickoffT > 0f) {
-            // Pulse glow ring after reveal finishes
-            if (animTime > T_KICKOFF_START + T_KICKOFF_DUR) {
-                val glowPhase = ((animTime - T_KICKOFF_START) * 1.15f) % 1f
-                val glowAlpha = (1f - glowPhase) * 0.35f
-                val expand = glowPhase * 16f
-                Ui.roundedRectFilled(
-                    game.shapes,
-                    kickoffRect.x - expand, kickoffRect.y - expand,
-                    kickoffRect.width + expand * 2f, kickoffRect.height + expand * 2f,
-                    14f + expand * 0.4f,
-                    Color(0.35f, 0.95f, 0.55f, glowAlpha)
-                )
-            }
-
-            val kOff = (1f - kickoffT) * 8f
-            val pressedKick = pressed == "kickoff"
-            val yOff = if (pressedKick) -3f else 0f
-            val topCol = if (pressedKick) Color(0.16f, 0.58f, 0.24f, 1f) else Color(0.24f, 0.78f, 0.36f, 1f)
-            val botCol = if (pressedKick) Color(0.10f, 0.44f, 0.18f, 1f) else Color(0.14f, 0.58f, 0.24f, 1f)
-            val a = kickoffT
-            Ui.shadow(game.shapes, kickoffRect.x, kickoffRect.y + yOff + kOff,
-                kickoffRect.width, kickoffRect.height, 14f,
-                (if (pressedKick) 0.15f else 0.40f) * a)
-            roundedGradient(game.shapes, kickoffRect.x, kickoffRect.y + yOff + kOff,
-                kickoffRect.width, kickoffRect.height, 14f,
-                topCol.cpy().apply { this.a = a }, botCol.cpy().apply { this.a = a }, 12)
-        }
-
+        drawBackground(w, h)
+        drawTeamGlow(pb, w, h)
+        drawPanels(pb)
+        drawHeaderFill(w, h)
+        drawBannersFill(pb)
+        drawVsFill(pb)
+        drawPitchesFill(pb)
+        drawDotsFill(pb)
+        drawSubsFill(pb)
+        drawKickoffFill(w, h)
         game.shapes.end()
 
-        // ============================================================
-        //                       TEXT PASS
-        // ============================================================
-        game.batch.projectionMatrix = proj
+        // ── LINE pass ──
+        game.shapes.begin(ShapeRenderer.ShapeType.Line)
+        drawPitchesLine(pb)
+        drawPanelsLine(pb)
+        drawKickoffLine(w, h)
+        game.shapes.end()
+
+        // ── TEXT pass ──
         game.batch.begin()
-
-        // Top strip text
-        drawCentered("PRE-MATCH LINEUP", w / 2f, topStripY + topStripH / 2f + topStripOffsetY,
-            1.35f, Color(1f, 1f, 1f, bannerSlideT))
-        drawLeft(compName, marginX + 8f, topStripY + topStripH / 2f + topStripOffsetY,
-            0.85f, Color(Palette.ACCENT_GOLD.r, Palette.ACCENT_GOLD.g, Palette.ACCENT_GOLD.b, bannerSlideT))
-
-        // Banner text — team names
-        val hNameX = homeBadgeX + badgeW + 14f
-        val hNameMaxW = (w / 2f - centerW / 2f) - hNameX - 8f
-        val aNameRightX = awayBadgeX - 14f
-        val aNameMaxW = (w / 2f - centerW / 2f) - (w - aNameRightX) - 8f
-
-        drawLeft(
-            fitText(hTeam.name.uppercase(), hNameMaxW, 1.55f),
-            hNameX, bY + bannerH / 2f + 10f,
-            1.55f, Color(1f, 1f, 1f, homeBannerT)
-        )
-        drawLeft("HOME", hNameX, bY + bannerH / 2f - 20f,
-            0.72f, Color(1f, 1f, 1f, 0.75f * homeBannerT))
-
-        drawRight(
-            fitText(aTeam.name.uppercase(), aNameMaxW, 1.55f),
-            aNameRightX, bY + bannerH / 2f + 10f,
-            1.55f, Color(1f, 1f, 1f, awayBannerT)
-        )
-        drawRight("AWAY", aNameRightX, bY + bannerH / 2f - 20f,
-            0.72f, Color(1f, 1f, 1f, 0.75f * awayBannerT))
-
-        // Badge text — short codes
-        drawCentered(hTeam.short, homeBadgeX + badgeW / 2f, homeBadgeY + badgeH / 2f,
-            1.05f, Color(1f, 1f, 1f, homeBannerT))
-        drawCentered(aTeam.short, awayBadgeX + badgeW / 2f, awayBadgeY + badgeH / 2f,
-            1.05f, Color(1f, 1f, 1f, awayBannerT))
-
-        // VS text
-        if (vsT > 0.05f) {
-            drawCentered("VS", vsCx, vsCy, 1.35f * vsT, Color(1f, 1f, 1f, vsAlpha))
-        }
-
-        // Info strip text
-        drawLeft("${hForm.name}  ·  AVG $hAvg", homeX + 10f, infoStripY + infoStripH / 2f + infoOffsetY,
-            0.9f, Color(Palette.TEXT_PRIMARY.r, Palette.TEXT_PRIMARY.g, Palette.TEXT_PRIMARY.b, infoT))
-        drawRight("${aForm.name}  ·  AVG $aAvg", awayX + halfW - 10f, infoStripY + infoStripH / 2f + infoOffsetY,
-            0.9f, Color(Palette.TEXT_PRIMARY.r, Palette.TEXT_PRIMARY.g, Palette.TEXT_PRIMARY.b, infoT))
-
-        // ---- Player dot text ----
-        drawDotsTextStaggered(homeX, pitchBottom, halfW, pitchH, hAssigned,
-            mirror = false, startBase = T_HOME_DOTS_START)
-        drawDotsTextStaggered(awayX, pitchBottom, halfW, pitchH, aAssigned,
-            mirror = true, startBase = T_AWAY_DOTS_START)
-
-        // ---- Subs text ----
-        if (subsT > 0f) {
-            val a = subsT
-            drawLeft("SUBS (${hBench.size})", homeX + 14f, subsY + subsH - 12f,
-                0.72f, Color(Palette.TEXT_MUTED.r, Palette.TEXT_MUTED.g, Palette.TEXT_MUTED.b, a))
-            drawRight("SUBS (${aBench.size})", awayX + halfW - 14f, subsY + subsH - 12f,
-                0.72f, Color(Palette.TEXT_MUTED.r, Palette.TEXT_MUTED.g, Palette.TEXT_MUTED.b, a))
-
-            val hNames = hBench.sortedByDescending { it.rating }.take(6)
-                .joinToString("  ·  ") { "${shortName(it.name, 11)} ${it.rating}" }
-            val aNames = aBench.sortedByDescending { it.rating }.take(6)
-                .joinToString("  ·  ") { "${shortName(it.name, 11)} ${it.rating}" }
-            if (hNames.isNotEmpty()) {
-                drawLeft(fitText(hNames, halfW - 28f, 0.62f), homeX + 14f, subsY + 16f,
-                    0.62f, Color(Palette.TEXT_PRIMARY.r, Palette.TEXT_PRIMARY.g, Palette.TEXT_PRIMARY.b, a))
-            }
-            if (aNames.isNotEmpty()) {
-                drawRight(fitText(aNames, halfW - 28f, 0.62f), awayX + halfW - 14f, subsY + 16f,
-                    0.62f, Color(Palette.TEXT_PRIMARY.r, Palette.TEXT_PRIMARY.g, Palette.TEXT_PRIMARY.b, a))
-            }
-        }
-
-        // ---- KICK OFF text ----
-        if (kickoffT > 0f) {
-            val kOff = (1f - kickoffT) * 8f
-            val pressedKickT = pressed == "kickoff"
-            val yOffT = if (pressedKickT) -3f else 0f
-            drawCentered("KICK OFF", kickoffRect.x + kickoffRect.width / 2f,
-                kickoffRect.y + yOffT + kOff + kickoffRect.height / 2f,
-                1.4f, Color(1f, 1f, 1f, kickoffT))
-        }
-
-        // ---- Skip hint ----
-        if (animTime < T_REVEAL_TOTAL) {
-            val hintAlpha = (0.75f * (1f - animTime / T_REVEAL_TOTAL)).coerceIn(0f, 0.75f)
-            drawRight("tap to skip", w - 16f, 6f, 0.6f, Color(1f, 1f, 1f, hintAlpha))
-        }
-
-        game.font.data.setScale(1f)
-        game.font.color.set(Color.WHITE)
+        drawHeaderText(w, h)
+        drawBannersText(pb)
+        drawVsText(pb)
+        drawDotsText(pb)
+        drawSubsText(pb)
+        drawKickoffText(w, h)
+        if (animTime < T_REVEAL_TOTAL) drawSkipText(w, h)
         game.batch.end()
-        Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
-    // ==================== PITCH ====================
-    private fun drawPitch(shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float) {
-        // Base grass
-        shapes.setColor(0.09f, 0.30f, 0.14f, 1f)
-        shapes.rect(x, y, w, h)
-
-        // Subtle vertical gradient bands (darker at bottom, lighter at top)
-        val bands = 16
-        val bh = h / bands
-        for (i in 0 until bands) {
-            val t = i / (bands - 1f)
-            val shade = 0.06f + 0.04f * t
-            shapes.setColor(0.08f + shade * 0.4f, 0.28f + shade * 1.2f, 0.12f + shade * 0.5f, 1f)
-            shapes.rect(x, y + i * bh, w, bh + 1f)
-        }
-
-        // Border
-        shapes.setColor(1f, 1f, 1f, 0.45f)
-        shapes.rect(x, y, w, 1.5f)
-        shapes.rect(x, y + h - 1.5f, w, 1.5f)
-        shapes.rect(x, y, 1.5f, h)
-        shapes.rect(x + w - 1.5f, y, 1.5f, h)
-
-        // Center line
-        shapes.setColor(1f, 1f, 1f, 0.35f)
-        shapes.rect(x + w / 2f - 1f, y, 2f, h)
-
-        // Center circle (ring using pitch color cutout)
-        shapes.setColor(1f, 1f, 1f, 0.35f)
-        shapes.circle(x + w / 2f, y + h / 2f, 28f, 32)
-        shapes.setColor(0.13f, 0.36f, 0.17f, 1f)
-        shapes.circle(x + w / 2f, y + h / 2f, 26f, 32)
-
-        // Penalty boxes
-        val boxW = 55f
-        val boxH = h * 0.5f
-        val boxY = y + (h - boxH) / 2f
-        shapes.setColor(1f, 1f, 1f, 0.30f)
-        // Left box
-        shapes.rect(x, boxY, boxW, 1.5f)
-        shapes.rect(x, boxY + boxH - 1.5f, boxW, 1.5f)
-        shapes.rect(x + boxW - 1.5f, boxY, 1.5f, boxH)
-        // Right box
-        shapes.rect(x + w - boxW, boxY, boxW, 1.5f)
-        shapes.rect(x + w - boxW, boxY + boxH - 1.5f, boxW, 1.5f)
-        shapes.rect(x + w - boxW, boxY, 1.5f, boxH)
-
-        // Goal boxes (smaller)
-        val gBoxW = 26f
-        val gBoxH = h * 0.24f
-        val gBoxY = y + (h - gBoxH) / 2f
-        shapes.setColor(1f, 1f, 1f, 0.24f)
-        shapes.rect(x, gBoxY, gBoxW, 1.5f)
-        shapes.rect(x, gBoxY + gBoxH - 1.5f, gBoxW, 1.5f)
-        shapes.rect(x + gBoxW - 1.5f, gBoxY, 1.5f, gBoxH)
-        shapes.rect(x + w - gBoxW, gBoxY, gBoxW, 1.5f)
-        shapes.rect(x + w - gBoxW, gBoxY + gBoxH - 1.5f, gBoxW, 1.5f)
-        shapes.rect(x + w - gBoxW, gBoxY, 1.5f, gBoxH)
-    }
-
-    // ==================== DOTS (SHAPES) ====================
-    private fun drawDotsStaggered(shapes: ShapeRenderer,
-                                  px: Float, py: Float, pw: Float, ph: Float,
-                                  assigned: List<Pair<FormPos, Player>>,
-                                  mirror: Boolean, startBase: Float) {
-        assigned.forEachIndexed { idx, (pos, _) ->
-            val startT = startBase + idx * T_DOT_STAGGER
-            val localT = ((animTime - startT) / T_DOT_DUR).coerceIn(0f, 1f)
-            if (localT <= 0f) return@forEachIndexed
-            val scale = easeOutBack(localT)
-            val alpha = localT.coerceAtMost(1f)
-            val (cx, cy) = dotCenter(px, py, pw, ph, pos, mirror)
-            drawPlayerDot(shapes, cx, cy, DOT_R * scale, roleColor(pos.role), alpha)
-        }
-    }
-
-    private fun drawPlayerDot(shapes: ShapeRenderer, cx: Float, cy: Float, r: Float, posCol: Color, alpha: Float) {
-        if (r <= 0.5f || alpha <= 0f) return
-        // Drop shadow
-        shapes.setColor(0f, 0f, 0f, 0.55f * alpha)
-        shapes.circle(cx, cy - r * 0.18f, r + 1.5f, 22)
-        // Outer glow (position color)
-        shapes.setColor(posCol.r, posCol.g, posCol.b, 0.32f * alpha)
-        shapes.circle(cx, cy, r + 3f, 22)
-        // White ring
-        shapes.setColor(1f, 1f, 1f, 0.92f * alpha)
-        shapes.circle(cx, cy, r, 22)
-        // Main darkened position color
-        shapes.setColor(posCol.r * 0.72f, posCol.g * 0.72f, posCol.b * 0.72f, alpha)
-        shapes.circle(cx, cy, r - 2.5f, 22)
-        // Glass highlight
-        shapes.setColor(1f, 1f, 1f, 0.14f * alpha)
-        shapes.circle(cx, cy + r * 0.35f, r * 0.5f, 16)
-    }
-
-    // ==================== DOTS (TEXT) ====================
-    private fun drawDotsTextStaggered(px: Float, py: Float, pw: Float, ph: Float,
-                                      assigned: List<Pair<FormPos, Player>>,
-                                      mirror: Boolean, startBase: Float) {
-        assigned.forEachIndexed { idx, (pos, player) ->
-            val startT = startBase + idx * T_DOT_STAGGER
-            val localT = ((animTime - startT) / T_DOT_DUR).coerceIn(0f, 1f)
-            if (localT <= 0f) return@forEachIndexed
-            val scale = easeOutBack(localT)
-            val alpha = localT.coerceAtMost(1f)
-            val (cx, cy) = dotCenter(px, py, pw, ph, pos, mirror)
-            val r = DOT_R * scale
-            // Rating inside dot — white with subtle shadow (draw twice for shadow)
-            drawCentered("${player.rating}", cx + 0.7f, cy - 0.7f, 0.78f * scale,
-                Color(0f, 0f, 0f, 0.65f * alpha))
-            drawCentered("${player.rating}", cx, cy, 0.78f * scale,
-                Color(1f, 1f, 1f, alpha))
-            // Short name below dot
-            drawCentered(shortName(player.name, 14), cx, cy - r - 11f, 0.58f,
-                Color(1f, 1f, 1f, alpha))
-        }
-    }
-
-    // ==================== UI HELPERS ====================
-    private fun roundedGradient(
-        shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float,
-        radius: Float, topColor: Color, bottomColor: Color, steps: Int
-    ) {
-        val r = radius.coerceAtMost(min(w, h) / 2f)
-        val sh = h / steps
+    // ═══════════════════════════════════════════════════════
+    // FILLED
+    // ═══════════════════════════════════════════════════════
+    private fun drawBackground(w: Float, h: Float) {
+        val steps = 14
         for (i in 0 until steps) {
-            val ys = y + i * sh
-            val sc = ys + sh / 2f
-            val t = ((sc - y) / h).coerceIn(0f, 1f)
-            val cr = bottomColor.r + (topColor.r - bottomColor.r) * t
-            val cg = bottomColor.g + (topColor.g - bottomColor.g) * t
-            val cb = bottomColor.b + (topColor.b - bottomColor.b) * t
-            val ca = bottomColor.a + (topColor.a - bottomColor.a) * t
-            var inset = 0f
-            if (r > 0f) {
-                val distBottom = sc - y
-                val distTop = (y + h) - sc
-                if (distBottom < r) {
-                    val d = r - distBottom
-                    inset = max(inset, r - sqrt(max(0f, r * r - d * d)))
-                }
-                if (distTop < r) {
-                    val d = r - distTop
-                    inset = max(inset, r - sqrt(max(0f, r * r - d * d)))
-                }
-            }
-            shapes.setColor(cr, cg, cb, ca)
-            shapes.rect(x + inset, ys - 0.5f, w - inset * 2f, sh + 1f)
+            val t = i / (steps - 1f)
+            game.shapes.color.set(
+                0.04f * (1 - t) + 0.015f * t,
+                0.05f * (1 - t) + 0.02f * t,
+                0.09f * (1 - t) + 0.04f * t, 1f
+            )
+            game.shapes.rect(0f, h * i / steps, w, h / steps + 1f)
         }
     }
+    private fun drawTeamGlow(pb: PB, w: Float, h: Float) {
+        val hc = hTeam.primary; val ac = aTeam.primary
+        val steps = 10
+        for (i in 0 until steps) {
+            val t = i / (steps - 1f)
+            val a = 0.14f * (1f - t)
+            val bw = 200f * (1f - t * 0.65f)
+            game.shapes.color.set(hc.r, hc.g, hc.b, a)
+            game.shapes.rect(0f, 0f, bw, h)
+            game.shapes.color.set(ac.r, ac.g, ac.b, a)
+            game.shapes.rect(w - bw, 0f, bw, h)
+        }
+    }
+    private fun drawPanels(pb: PB) {
+        game.shapes.color.set(0.05f, 0.07f, 0.11f, 0.94f)
+        game.shapes.rect(pb.homeX, pb.homeY, pb.homeW, pb.homeH)
+        game.shapes.rect(pb.awayX, pb.awayY, pb.awayW, pb.awayH)
+    }
+    private fun drawHeaderFill(w: Float, h: Float) {
+        game.shapes.color.set(0.02f, 0.03f, 0.05f, 1f)
+        game.shapes.rect(0f, h - HEADER_H, w, HEADER_H)
+        game.shapes.color.set(Palette.ACCENT_GOLD.r, Palette.ACCENT_GOLD.g, Palette.ACCENT_GOLD.b, 1f)
+        game.shapes.rect(0f, h - HEADER_H, w, 1.5f)
+    }
+    private fun drawBannersFill(pb: PB) {
+        val tb = easeOutCubic(local(animTime, T_BANNER, T_BANNER_DUR))
+        val ho = -(1f - tb) * 400f
+        val ao = (1f - tb) * 400f
+        drawBannerColor(pb.homeX + ho, pb.homeY + pb.homeH - BANNER_H, pb.homeW, BANNER_H, hTeam.primary)
+        drawBannerColor(pb.awayX + ao, pb.awayY + pb.awayH - BANNER_H, pb.awayW, BANNER_H, aTeam.primary)
+    }
+    private fun drawBannerColor(x: Float, y: Float, w: Float, h: Float, c: Color) {
+        val steps = 8
+        for (i in 0 until steps) {
+            val t = i / (steps - 1f)
+            game.shapes.color.set(c.r, c.g, c.b, 0.55f * (1f - t))
+            game.shapes.rect(x, y + h - h * (i + 1) / steps, w, h / steps + 1f)
+        }
+    }
+    private fun drawVsFill(pb: PB) {
+        val t = easeOutBack(local(animTime, T_VS_START, T_VS_DUR))
+        if (t <= 0f) return
+        val cx = pb.centerX
+        val cy = pb.homeY + pb.homeH - BANNER_H / 2f
+        val r = 42f * t
+        // Glow
+        for (i in 0..5) {
+            game.shapes.color.set(0.3f, 0.9f, 0.5f, 0.14f * (1f - i / 5f) * t)
+            game.shapes.circle(cx, cy, r + 6f + i * 6f, 24)
+        }
+        // White ring + dark interior + gold inner ring
+        game.shapes.color.set(1f, 1f, 1f, 1f); game.shapes.circle(cx, cy, r, 32)
+        game.shapes.color.set(0.04f, 0.06f, 0.10f, 1f); game.shapes.circle(cx, cy, r - 4f, 32)
+        game.shapes.color.set(Palette.ACCENT_GOLD.r, Palette.ACCENT_GOLD.g, Palette.ACCENT_GOLD.b, 1f)
+        game.shapes.circle(cx, cy, r - 8f, 32)
+        game.shapes.color.set(0.04f, 0.06f, 0.10f, 1f); game.shapes.circle(cx, cy, r - 10f, 32)
+        // Rating badges flanking VS
+        val rt = easeOutCubic(local(animTime, T_RATING_START, T_RATING_DUR))
+        if (rt > 0f) {
+            val rr = 32f * rt
+            drawRatingBadgeFill(cx - 74f, cy, rr, hAvg)
+            drawRatingBadgeFill(cx + 74f, cy, rr, aAvg)
+        }
+    }
+    private fun drawRatingBadgeFill(cx: Float, cy: Float, r: Float, rating: Int) {
+        val col = ratingColor(rating)
+        game.shapes.color.set(0f, 0f, 0f, 0.5f); game.shapes.circle(cx, cy - 2f, r + 2f, 24)
+        game.shapes.color.set(col.r, col.g, col.b, 1f); game.shapes.circle(cx, cy, r, 24)
+        game.shapes.color.set(0.06f, 0.08f, 0.12f, 1f); game.shapes.circle(cx, cy, r - 4f, 24)
+    }
+    private fun drawPitchesFill(pb: PB) {
+        drawPitchGrass(pitchRect(pb.homeX, pb.homeY, pb.homeW, pb.homeH))
+        drawPitchGrass(pitchRect(pb.awayX, pb.awayY, pb.awayW, pb.awayH))
+    }
+    private fun drawPitchGrass(r: Rectangle) {
+        val steps = 14
+        for (i in 0 until steps) {
+            val t = i / (steps - 1f)
+            game.shapes.color.set(0.10f + 0.10f * t, 0.28f + 0.16f * t, 0.14f + 0.08f * t, 1f)
+            game.shapes.rect(r.x, r.y + r.height * i / steps, r.width, r.height / steps + 1f)
+        }
+        // Faint mow bands
+        game.shapes.color.set(0f, 0f, 0f, 0.05f)
+        for (i in 0 until 7 step 2) {
+            game.shapes.rect(r.x, r.y + r.height * i / 7f, r.width, r.height / 7f)
+        }
+    }
+    private fun drawDotsFill(pb: PB) {
+        drawTeamDotsFill(pitchRect(pb.homeX, pb.homeY, pb.homeW, pb.homeH), hPairs, T_DOTS_HOME, false)
+        drawTeamDotsFill(pitchRect(pb.awayX, pb.awayY, pb.awayW, pb.awayH), aPairs, T_DOTS_AWAY, true)
+    }
+    private fun drawTeamDotsFill(rect: Rectangle, pairs: List<Pair<FormPos, Player>>, startT: Float, away: Boolean) {
+        pairs.forEachIndexed { i, (slot, player) ->
+            val lt = easeOutBack(local(animTime, startT + i * T_DOT_STAGGER, T_DOT_DUR))
+            if (lt <= 0f) return@forEachIndexed
+            val (cx, cy) = dotPos(rect, slot, away)
+            val rc = roleColor(roleOf(slot.role))
+            val r = DOT_R * lt
+            game.shapes.color.set(0f, 0f, 0f, 0.5f * lt); game.shapes.circle(cx, cy - 2f, r + 1f, 20)
+            val rg = ratingColor(player.effectiveRating)
+            for (k in 0..3) {
+                game.shapes.color.set(rg.r, rg.g, rg.b, 0.14f * lt * (1f - k / 3f))
+                game.shapes.circle(cx, cy, r + 4f + k * 4f, 18)
+            }
+            game.shapes.color.set(1f, 1f, 1f, 1f); game.shapes.circle(cx, cy, r, 22)
+            game.shapes.color.set(rc.r * 0.55f, rc.g * 0.55f, rc.b * 0.55f, 1f)
+            game.shapes.circle(cx, cy, r - 2.5f, 22)
+            game.shapes.color.set(1f, 1f, 1f, 0.30f * lt)
+            game.shapes.circle(cx - r * 0.30f, cy + r * 0.30f, r * 0.32f, 14)
+            // Number badge
+            val nbT = easeOutCubic(local(animTime, T_NUMBERS_START + i * T_DOT_STAGGER, T_NUMBERS_DUR))
+            if (nbT > 0f) {
+                val nbR = 8f * nbT
+                val nx = cx + r * 0.78f
+                val ny = cy + r * 0.78f
+                game.shapes.color.set(0f, 0f, 0f, 0.9f * nbT); game.shapes.circle(nx, ny, nbR + 1.5f, 16)
+                game.shapes.color.set(Palette.ACCENT_GOLD.r, Palette.ACCENT_GOLD.g, Palette.ACCENT_GOLD.b, nbT)
+                game.shapes.circle(nx, ny, nbR, 16)
+            }
+        }
+    }
+    private fun drawSubsFill(pb: PB) {
+        val t = easeOutCubic(local(animTime, T_SUBS_START, T_SUBS_DUR))
+        if (t <= 0f) return
+        val yOff = -(1f - t) * 14f
+        drawSubsStripFill(pb.homeX + 16f, pb.homeY + 8f + yOff, pb.homeW - 32f, t)
+        drawSubsStripFill(pb.awayX + 16f, pb.awayY + 8f + yOff, pb.awayW - 32f, t)
+    }
+    private fun drawSubsStripFill(x: Float, y: Float, w: Float, alpha: Float) {
+        game.shapes.color.set(0.02f, 0.03f, 0.06f, 0.85f * alpha)
+        game.shapes.rect(x, y, w, SUBS_H)
+        game.shapes.color.set(Palette.ACCENT_GOLD.r, Palette.ACCENT_GOLD.g, Palette.ACCENT_GOLD.b, 0.4f * alpha)
+        game.shapes.rect(x, y, w, 1.5f)
+    }
+    private fun drawKickoffFill(w: Float, h: Float) {
+        val t = easeOutCubic(local(animTime, T_KICKOFF_START, T_KICKOFF_DUR))
+        if (t <= 0f) return
+        val bw = 300f; val bh = 54f
+        val bx = (w - bw) / 2f
+        val pressed = pressedId == "kick"
+        val by = 26f + (1f - t) * -20f - if (pressed) 2f else 0f
+        val pulse = 0.5f + 0.5f * sin(animTime * 3f)
+        for (i in 0..4) {
+            val gr = 6f + i * 4f
+            game.shapes.color.set(0.25f, 0.9f, 0.45f, 0.12f * (1f - i / 4f) * pulse * t)
+            game.shapes.rect(bx - gr, by - gr, bw + gr * 2f, bh + gr * 2f)
+        }
+        game.shapes.color.set(0f, 0f, 0f, 0.4f * t)
+        game.shapes.rect(bx + 2f, by - 4f, bw, bh)
+        val topC = if (pressed) Color(0.15f, 0.55f, 0.25f, 1f) else Color(0.25f, 0.85f, 0.40f, 1f)
+        val botC = if (pressed) Color(0.10f, 0.40f, 0.18f, 1f) else Color(0.15f, 0.65f, 0.28f, 1f)
+        val steps = 10
+        for (i in 0 until steps) {
+            val f = i / (steps - 1f)
+            game.shapes.color.set(
+                topC.r * (1 - f) + botC.r * f,
+                topC.g * (1 - f) + botC.g * f,
+                topC.b * (1 - f) + botC.b * f, t
+            )
+            game.shapes.rect(bx, by + bh * i / steps, bw, bh / steps + 1f)
+        }
+        game.shapes.color.set(1f, 1f, 1f, 0.2f * t)
+        game.shapes.rect(bx, by + bh - 4f, bw, 2f)
+    }
 
+    // ═══════════════════════════════════════════════════════
+    // LINE
+    // ═══════════════════════════════════════════════════════
+    private fun drawPitchesLine(pb: PB) {
+        drawPitchLine(pitchRect(pb.homeX, pb.homeY, pb.homeW, pb.homeH))
+        drawPitchLine(pitchRect(pb.awayX, pb.awayY, pb.awayW, pb.awayH))
+    }
+    private fun drawPitchLine(r: Rectangle) {
+        game.shapes.color.set(1f, 1f, 1f, 0.25f)
+        game.shapes.rect(r.x, r.y, r.width, r.height)
+        game.shapes.line(r.x, r.y + r.height / 2f, r.x + r.width, r.y + r.height / 2f)
+        game.shapes.circle(r.x + r.width / 2f, r.y + r.height / 2f, 32f, 28)
+        val pbW = r.width * 0.55f; val pbH = r.height * 0.16f
+        game.shapes.rect(r.x + (r.width - pbW) / 2f, r.y, pbW, pbH)
+        game.shapes.rect(r.x + (r.width - pbW) / 2f, r.y + r.height - pbH, pbW, pbH)
+        val gbW = r.width * 0.30f; val gbH = r.height * 0.06f
+        game.shapes.rect(r.x + (r.width - gbW) / 2f, r.y, gbW, gbH)
+        game.shapes.rect(r.x + (r.width - gbW) / 2f, r.y + r.height - gbH, gbW, gbH)
+    }
+    private fun drawPanelsLine(pb: PB) {
+        game.shapes.color.set(1f, 1f, 1f, 0.08f)
+        game.shapes.rect(pb.homeX, pb.homeY, pb.homeW, pb.homeH)
+        game.shapes.rect(pb.awayX, pb.awayY, pb.awayW, pb.awayH)
+    }
+    private fun drawKickoffLine(w: Float, h: Float) {
+        val t = easeOutCubic(local(animTime, T_KICKOFF_START, T_KICKOFF_DUR))
+        if (t <= 0f) return
+        val bw = 300f; val bh = 54f
+        val bx = (w - bw) / 2f
+        val pressed = pressedId == "kick"
+        val by = 26f + (1f - t) * -20f - if (pressed) 2f else 0f
+        game.shapes.color.set(1f, 1f, 1f, 0.35f * t)
+        game.shapes.rect(bx, by, bw, bh)
+    }
+
+    // ═══════════════════════════════════════════════════════
+    // TEXT
+    // ═══════════════════════════════════════════════════════
+    private fun drawHeaderText(w: Float, h: Float) {
+        drawLeft("PRE-MATCH LINEUP", 24f, h - 13f, 0.55f, Palette.ACCENT_GOLD)
+        drawCentered(competition, w / 2f, h - 13f, 0.55f, Color(1f, 1f, 1f, 0.85f))
+        drawRight("MATCHDAY", w - 24f, h - 13f, 0.5f, Color(1f, 1f, 1f, 0.5f))
+    }
+    private fun drawBannersText(pb: PB) {
+        val tb = easeOutCubic(local(animTime, T_BANNER, T_BANNER_DUR))
+        val ho = -(1f - tb) * 400f
+        val ao = (1f - tb) * 400f
+        drawBannerText(pb.homeX + ho, pb.homeY + pb.homeH - BANNER_H, pb.homeW, hTeam, hForm, false)
+        drawBannerText(pb.awayX + ao, pb.awayY + pb.awayH - BANNER_H, pb.awayW, aTeam, aForm, true)
+    }
+    private fun drawBannerText(x: Float, y: Float, w: Float, team: Team, form: Formation, away: Boolean) {
+        val badge = 62f
+        val bx = if (!away) x + 14f else x + w - badge - 14f
+        val by = y + (BANNER_H - badge) / 2f
+        drawCentered(team.short, bx + badge / 2f, by + badge / 2f + 8f, 0.9f, team.primary)
+        val tx = if (!away) bx + badge + 14f else bx - 14f
+        val nameScale = 0.8f
+        val name = fitText(team.name.uppercase(), w - badge - 40f, nameScale)
+        if (!away) {
+            drawLeft("HOME", tx, y + 58f, 0.45f, Color(1f, 1f, 1f, 0.5f))
+            drawLeft(name, tx, y + 32f, nameScale, Palette.TEXT_PRIMARY)
+            drawLeft("FORMATION: ${form.name}", tx, y + 14f, 0.42f, Color(1f, 1f, 1f, 0.6f))
+        } else {
+            drawRight("AWAY", tx, y + 58f, 0.45f, Color(1f, 1f, 1f, 0.5f))
+            drawRight(name, tx, y + 32f, nameScale, Palette.TEXT_PRIMARY)
+            drawRight("FORMATION: ${form.name}", tx, y + 14f, 0.42f, Color(1f, 1f, 1f, 0.6f))
+        }
+    }
+    private fun drawVsText(pb: PB) {
+        val t = easeOutBack(local(animTime, T_VS_START, T_VS_DUR))
+        if (t <= 0f) return
+        val cx = pb.centerX
+        val cy = pb.homeY + pb.homeH - BANNER_H / 2f
+        drawCentered("VS", cx, cy + 10f, (1.1f * t).coerceAtLeast(0.5f), Color(1f, 1f, 1f, 1f))
+        val rt = easeOutCubic(local(animTime, T_RATING_START, T_RATING_DUR))
+        if (rt > 0f) {
+            val rr = 32f * rt
+            val hcol = ratingColor(hAvg); val acol = ratingColor(aAvg)
+            val s = (0.9f * (rr / 32f)).coerceAtLeast(0.6f)
+            drawCentered(hAvg.toString(), cx - 74f, cy + 8f, s, hcol)
+            drawCentered(aAvg.toString(), cx + 74f, cy + 8f, s, acol)
+        }
+    }
+    private fun drawDotsText(pb: PB) {
+        drawTeamDotsText(pitchRect(pb.homeX, pb.homeY, pb.homeW, pb.homeH), hPairs, T_DOTS_HOME, false)
+        drawTeamDotsText(pitchRect(pb.awayX, pb.awayY, pb.awayW, pb.awayH), aPairs, T_DOTS_AWAY, true)
+    }
+    private fun drawTeamDotsText(rect: Rectangle, pairs: List<Pair<FormPos, Player>>, startT: Float, away: Boolean) {
+        pairs.forEachIndexed { i, (slot, player) ->
+            val lt = easeOutBack(local(animTime, startT + i * T_DOT_STAGGER, T_DOT_DUR))
+            if (lt <= 0f) return@forEachIndexed
+            val (cx, cy) = dotPos(rect, slot, away)
+            val r = DOT_R * lt
+            val rScale = (0.42f * lt).coerceAtLeast(0.28f)
+            drawCenteredShadow(player.effectiveRating.toString(), cx, cy + 5f * lt, rScale,
+                Color(1f, 1f, 1f, lt), Color(0f, 0f, 0f, 0.85f * lt))
+            val nbT = easeOutCubic(local(animTime, T_NUMBERS_START + i * T_DOT_STAGGER, T_NUMBERS_DUR))
+            if (nbT > 0f) {
+                val nx = cx + r * 0.78f
+                val ny = cy + r * 0.78f
+                drawCentered(player.number.toString(), nx, ny + 3f, 0.30f * nbT,
+                    Color(0.05f, 0.05f, 0.05f, nbT))
+            }
+            val nm = shortName(player.name)
+            drawCenteredShadow(nm, cx, cy - DOT_R - 8f, 0.30f * lt,
+                Color(1f, 1f, 1f, lt * 0.95f), Color(0f, 0f, 0f, 0.75f * lt))
+        }
+    }
+    private fun drawSubsText(pb: PB) {
+        val t = easeOutCubic(local(animTime, T_SUBS_START, T_SUBS_DUR))
+        if (t <= 0f) return
+        val yOff = -(1f - t) * 14f
+        drawSubsTextFor(pb.homeX + 16f, pb.homeY + 8f + yOff, pb.homeW - 32f, hBench, t)
+        drawSubsTextFor(pb.awayX + 16f, pb.awayY + 8f + yOff, pb.awayW - 32f, aBench, t)
+    }
+    private fun drawSubsTextFor(sx: Float, sy: Float, sw: Float, bench: List<Player>, alpha: Float) {
+        drawLeft("SUBS (${bench.size})", sx + 10f, sy + SUBS_H - 12f, 0.38f,
+            Color(Palette.ACCENT_GOLD.r, Palette.ACCENT_GOLD.g, Palette.ACCENT_GOLD.b, alpha))
+        val topN = bench.take(6)
+        val colW = (sw - 20f) / 2f
+        topN.forEachIndexed { i, p ->
+            val col = i % 2; val row = i / 2
+            val nx = sx + 10f + col * colW
+            val ny = sy + SUBS_H - 28f - row * 10f
+            val nm = shortName(p.name)
+            drawLeft(nm, nx, ny, 0.30f, Color(1f, 1f, 1f, alpha * 0.85f))
+            drawRight(p.number.toString(), nx + colW - 34f, ny, 0.30f, Color(1f, 1f, 1f, alpha * 0.55f))
+            val rc = ratingColor(p.effectiveRating)
+            drawRight(p.effectiveRating.toString(), nx + colW - 6f, ny, 0.32f,
+                Color(rc.r, rc.g, rc.b, alpha))
+        }
+    }
+    private fun drawKickoffText(w: Float, h: Float) {
+        val t = easeOutCubic(local(animTime, T_KICKOFF_START, T_KICKOFF_DUR))
+        if (t <= 0f) return
+        val bh = 54f
+        val pressed = pressedId == "kick"
+        val by = 26f + (1f - t) * -20f - if (pressed) 2f else 0f
+        drawCentered("KICK OFF", w / 2f, by + bh / 2f + 8f, 0.75f, Color(1f, 1f, 1f, t))
+    }
+    private fun drawSkipText(w: Float, h: Float) {
+        val alpha = 0.5f * (1f - animTime / T_REVEAL_TOTAL)
+        drawCentered("tap to skip", w / 2f, 12f, 0.38f, Color(1f, 1f, 1f, alpha))
+    }
+
+    // ── Text helpers (local, per-screen style) ────────────
     private fun fitText(str: String, maxW: Float, scale: Float): String {
         game.font.data.setScale(scale)
         layout.setText(game.font, str)
-        if (layout.width <= maxW) {
-            game.font.data.setScale(1f)
-            return str
-        }
+        if (layout.width <= maxW) { game.font.data.setScale(1f); return str }
         var s = str
-        while (s.length > 3) {
+        while (s.length > 2) {
             s = s.dropLast(1)
             layout.setText(game.font, "$s..")
-            if (layout.width <= maxW) {
-                game.font.data.setScale(1f)
-                return "$s.."
-            }
+            if (layout.width <= maxW) { game.font.data.setScale(1f); return "$s.." }
         }
         game.font.data.setScale(1f)
-        return "$s.."
+        return s
     }
-
-    private fun drawCentered(str: String, cx: Float, centerY: Float, scale: Float, color: Color) {
+    private fun drawCentered(text: String, cx: Float, y: Float, scale: Float, color: Color) {
         game.font.data.setScale(scale)
-        game.font.color.set(color)
-        layout.setText(game.font, str)
-        game.font.draw(game.batch, layout, cx - layout.width / 2f, centerY + layout.height / 2f)
+        game.font.color = color
+        layout.setText(game.font, text)
+        game.font.draw(game.batch, layout, cx - layout.width / 2f, y)
         game.font.data.setScale(1f)
     }
-
-    private fun drawLeft(str: String, x: Float, centerY: Float, scale: Float, color: Color) {
+    private fun drawCenteredShadow(text: String, cx: Float, y: Float, scale: Float, color: Color, shadow: Color) {
         game.font.data.setScale(scale)
-        game.font.color.set(color)
-        layout.setText(game.font, str)
-        game.font.draw(game.batch, layout, x, centerY + layout.height / 2f)
+        game.font.color = shadow
+        layout.setText(game.font, text)
+        game.font.draw(game.batch, layout, cx - layout.width / 2f + 1f, y - 1f)
+        game.font.color = color
+        game.font.draw(game.batch, layout, cx - layout.width / 2f, y)
         game.font.data.setScale(1f)
     }
-
-    private fun drawRight(str: String, rightX: Float, centerY: Float, scale: Float, color: Color) {
+    private fun drawLeft(text: String, x: Float, y: Float, scale: Float, color: Color) {
         game.font.data.setScale(scale)
-        game.font.color.set(color)
-        layout.setText(game.font, str)
-        game.font.draw(game.batch, layout, rightX - layout.width, centerY + layout.height / 2f)
+        game.font.color = color
+        layout.setText(game.font, text)
+        game.font.draw(game.batch, layout, x, y)
         game.font.data.setScale(1f)
     }
-
-    override fun resize(width: Int, height: Int) { viewport.update(width, height, true) }
-    override fun pause() {}
-    override fun resume() {}
-    override fun hide() {}
-    override fun dispose() {}
+    private fun drawRight(text: String, x: Float, y: Float, scale: Float, color: Color) {
+        game.font.data.setScale(scale)
+        game.font.color = color
+        layout.setText(game.font, text)
+        game.font.draw(game.batch, layout, x - layout.width, y)
+        game.font.data.setScale(1f)
+    }
 }
