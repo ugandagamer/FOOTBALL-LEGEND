@@ -20,6 +20,7 @@ class SquadScreen(private val game: UdlGame) : Screen {
     private val tmp = Vector3()
     private val backRect = Rectangle()
     private val resetRect = Rectangle()
+    private val kickoffRect = Rectangle()
     private val starterRects = mutableListOf<Pair<Rectangle, Player>>()
     private val benchRects = mutableListOf<Pair<Rectangle, Player>>()
 
@@ -28,6 +29,7 @@ class SquadScreen(private val game: UdlGame) : Screen {
 
     private var selectedStarter: Player? = null
     private var team: Team = Db.allTeams().first()
+    private var isPreMatch = false
 
     private var downX = 0f
     private var downY = 0f
@@ -62,6 +64,7 @@ class SquadScreen(private val game: UdlGame) : Screen {
 
     override fun show() {
         team = game.playerTeam ?: Db.allTeams().first()
+        isPreMatch = game.opponentTeam != null && game.matchContext != MatchContext.QUICK
         pressedKey = null
         downAction = null
         benchScroll.reset()
@@ -81,7 +84,12 @@ class SquadScreen(private val game: UdlGame) : Screen {
 
                 if (backRect.contains(tmp.x, tmp.y)) {
                     pressedKey = "back"
-                    downAction = { game.setScreen(MenuScreen(game)) }
+                    downAction = { handleBack() }
+                    return true
+                }
+                if (isPreMatch && kickoffRect.contains(tmp.x, tmp.y)) {
+                    pressedKey = "kickoff"
+                    downAction = { launchMatch() }
                     return true
                 }
                 if (resetRect.contains(tmp.x, tmp.y)) {
@@ -130,10 +138,26 @@ class SquadScreen(private val game: UdlGame) : Screen {
         }
     }
 
+    private fun handleBack() {
+        if (isPreMatch) {
+            game.opponentTeam = null
+            when (game.matchContext) {
+                MatchContext.MASTER_LEAGUE -> game.setScreen(MasterLeagueScreen(game))
+                else -> game.setScreen(MenuScreen(game))
+            }
+        } else {
+            game.setScreen(MenuScreen(game))
+        }
+    }
+
+    private fun launchMatch() {
+        game.playerFormation = game.playerFormation ?: Db.formations.first()
+        game.setScreen(MatchScreen(game))
+    }
+
     private fun swapPlayers(starter: Player, benchPlayer: Player) {
         val currentSquad = game.playerSquad?.toMutableList() ?: run {
-            val s = SquadExtras.starters(team, null).map { it.number }.toMutableList()
-            s
+            SquadExtras.starters(team, null).map { it.number }.toMutableList()
         }
         val idx = currentSquad.indexOf(starter.number)
         if (idx >= 0) {
@@ -172,7 +196,13 @@ class SquadScreen(private val game: UdlGame) : Screen {
         val bench = SquadExtras.bench(team, game.playerSquad)
 
         backRect.set(16f, h - headerH + 8f, 56f, 54f)
-        resetRect.set(w - 180f, h - headerH + 14f, 164f, 42f)
+        if (isPreMatch) {
+            kickoffRect.set(w - 196f, h - headerH + 14f, 180f, 42f)
+            resetRect.set(w - 332f, h - headerH + 14f, 124f, 42f)
+        } else {
+            kickoffRect.set(0f, 0f, 0f, 0f)
+            resetRect.set(w - 180f, h - headerH + 14f, 164f, 42f)
+        }
 
         val colW = w / 2f - margin * 1.5f
         val leftX = margin
@@ -198,8 +228,10 @@ class SquadScreen(private val game: UdlGame) : Screen {
 
         val backPressed = pressedKey == "back"
         val resetPressed = pressedKey == "reset"
+        val kickoffPressed = pressedKey == "kickoff"
         val backYOff = if (backPressed) -2f else 0f
         val resetYOff = if (resetPressed) -2f else 0f
+        val kickoffYOff = if (kickoffPressed) -2f else 0f
 
         val numBadgeOffset = 28f
         val pillXOffset = 52f
@@ -234,6 +266,15 @@ class SquadScreen(private val game: UdlGame) : Screen {
         Ui.roundedRectBordered(game.shapes, resetRect.x, resetRect.y + resetYOff,
             resetRect.width, resetRect.height, 10f, resetBg,
             Color(0.95f, 0.4f, 0.4f, 0.55f), 2f)
+
+        // Kickoff button (pre-match only)
+        if (isPreMatch) {
+            val kickBg = if (kickoffPressed) Color(0.16f, 0.56f, 0.24f, 1f)
+                         else Color(0.22f, 0.72f, 0.30f, 1f)
+            Ui.roundedRectBordered(game.shapes, kickoffRect.x, kickoffRect.y + kickoffYOff,
+                kickoffRect.width, kickoffRect.height, 10f, kickBg,
+                Color(0.5f, 0.95f, 0.55f, 0.55f), 2f)
+        }
 
         // Starter rows (fixed, no scroll)
         starters.forEachIndexed { i, p ->
@@ -332,11 +373,17 @@ class SquadScreen(private val game: UdlGame) : Screen {
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
-        drawCentered("MY SQUAD", w / 2f, h - headerH / 2f, 1.7f, Palette.TEXT_PRIMARY)
+        val title = if (isPreMatch) "PRE-MATCH LINEUP" else "MY SQUAD"
+        val titleX = if (isPreMatch) w * 0.36f else w / 2f
+        drawCentered(title, titleX, h - headerH / 2f, 1.55f, Palette.TEXT_PRIMARY)
         drawCentered("<", backRect.x + backRect.width / 2f,
             backRect.y + backYOff + backRect.height / 2f, 1.4f, Palette.TEXT_PRIMARY)
         drawCentered("RESET", resetRect.x + resetRect.width / 2f,
             resetRect.y + resetYOff + resetRect.height / 2f, 0.95f, Palette.TEXT_PRIMARY)
+        if (isPreMatch) {
+            drawCentered("KICK OFF", kickoffRect.x + kickoffRect.width / 2f,
+                kickoffRect.y + kickoffYOff + kickoffRect.height / 2f, 0.95f, Palette.TEXT_PRIMARY)
+        }
 
         // Section headers
         drawLeft("STARTING XI", leftX, sectionHeaderCy, 1.25f, Palette.ACCENT_GOLD)
