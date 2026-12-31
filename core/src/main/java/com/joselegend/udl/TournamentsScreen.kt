@@ -478,7 +478,7 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         game.matchContext = MatchContext.TOURNAMENT
 
         // Show pre-match lineup / squad screen before launching MatchScreen
-        game.setScreen(SquadScreen(game))
+        game.setScreen(LineupScreen(game))
     }
 
     override fun render(delta: Float) {
