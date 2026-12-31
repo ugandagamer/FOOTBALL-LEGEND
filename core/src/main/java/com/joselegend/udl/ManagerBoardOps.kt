@@ -3,6 +3,7 @@ package com.joselegend.udl
 import java.util.WeakHashMap
 import kotlin.math.max
 import kotlin.math.roundToLong
+import kotlin.random.Random
 
 enum class BetPool { MANAGER_WALLET, CLUB_BALANCE }
 enum class BetOutcome { HOME_WIN, DRAW, AWAY_WIN }
@@ -13,6 +14,23 @@ enum class FixDirective(val label: String, val risk: Float) {
     FORCE_AWAY("Tilt Away", 0.35f),
     FORCE_DRAW("Lock Draw", 0.42f)
 }
+
+enum class HeatTier(val minHeat: Int, val label: String, val fineMultiplier: Double) {
+    CLEAR(0, "Clear", 0.0),
+    WATCH(25, "Board Watch", 0.5),
+    FINED(50, "Disciplinary Fine", 1.0),
+    SCRUTINY(75, "Heavy Scrutiny", 1.75),
+    INVESTIGATION(100, "Probe / Ban Risk", 2.5)
+}
+
+data class FixResolution(
+    val score: Pair<Int, Int>,
+    val directive: FixDirective,
+    val backfired: Boolean,
+    val finePaid: Long,
+    val heatDelta: Int,
+    val note: String
+)
 
 data class MatchBetSlip(
     val id: String,
@@ -38,7 +56,8 @@ data class BoardOpsState(
     val slips: MutableList<MatchBetSlip> = mutableListOf(),
     val stakes: MutableMap<String, ClubStake> = linkedMapOf(),
     val matchFixes: MutableMap<String, FixDirective> = linkedMapOf(),
-    var heatLevel: Int = 0 // 0..100 disciplinary/board scrutiny
+    var heatLevel: Int = 0, // 0..100 disciplinary/board scrutiny
+    val fineHistory: MutableList<String> = mutableListOf()
 )
 
 object ManagerBoardOps {
@@ -47,6 +66,22 @@ object ManagerBoardOps {
 
     fun stateFor(ml: MasterLeagueState): BoardOpsState =
         states.getOrPut(ml) { BoardOpsState() }
+
+    fun heatTier(heatLevel: Int): HeatTier {
+        val h = heatLevel.coerceIn(0, 100)
+        return when {
+            h >= 100 -> HeatTier.INVESTIGATION
+            h >= 75 -> HeatTier.SCRUTINY
+            h >= 50 -> HeatTier.FINED
+            h >= 25 -> HeatTier.WATCH
+            else -> HeatTier.CLEAR
+        }
+    }
+
+    fun decayHeat(ml: MasterLeagueState, amount: Int = 4) {
+        val st = stateFor(ml)
+        st.heatLevel = (st.heatLevel - amount.coerceAtLeast(0)).coerceIn(0, 100)
+    }
 
     // -------- Dual Betting (Manager Wallet vs Club Balance) --------
 
@@ -112,6 +147,7 @@ object ManagerBoardOps {
         val drawProb = 0.24
         val awayProb = (1.0 - homeProb - drawProb).coerceAtLeast(0.10)
         val p = when (pick) {
+            BetPool.let { BetOutcome.HOME_WIN } -> homeProb
             BetOutcome.HOME_WIN -> homeProb
             BetOutcome.DRAW -> drawProb
             BetOutcome.AWAY_WIN -> awayProb
@@ -168,7 +204,7 @@ object ManagerBoardOps {
         return share
     }
 
-    // -------- Match Fixing Toggles --------
+    // -------- Match Fixing, Backfire & Board Fines --------
 
     fun setMatchFix(ml: MasterLeagueState, matchKey: String, directive: FixDirective) {
         val st = stateFor(ml)
@@ -176,8 +212,95 @@ object ManagerBoardOps {
             st.matchFixes.remove(matchKey)
         } else {
             st.matchFixes[matchKey] = directive
-            st.heatLevel = (st.heatLevel + 8).coerceAtMost(100)
+            val addHeat = when (heatTier(st.heatLevel)) {
+                HeatTier.CLEAR -> 10
+                HeatTier.WATCH -> 12
+                HeatTier.FINED -> 15
+                HeatTier.SCRUTINY -> 18
+                HeatTier.INVESTIGATION -> 10
+            }
+            st.heatLevel = (st.heatLevel + addHeat).coerceIn(0, 100)
         }
+    }
+
+    fun assessBoardFine(
+        ml: MasterLeagueState,
+        reason: String,
+        baseFine: Long,
+        useClubBudget: Boolean = false
+    ): Long {
+        val st = stateFor(ml)
+        val tier = heatTier(st.heatLevel)
+        val mult = if (tier.fineMultiplier <= 0.0) 0.5 else tier.fineMultiplier
+        val fine = (baseFine.coerceAtLeast(0L) * mult).roundToLong()
+        if (fine <= 0L) return 0L
+
+        val paid: Long = if (!useClubBudget && st.managerWallet >= fine) {
+            st.managerWallet -= fine
+            fine
+        } else {
+            val budgetLong = ml.budget.toLong()
+            val actualPaid = minOf(budgetLong, fine)
+            ml.budget = (budgetLong - actualPaid).coerceAtLeast(0L).toInt()
+            actualPaid
+        }
+
+        st.fineHistory.add("$reason: -$${"%,d".format(paid)} (${tier.label})")
+        return paid
+    }
+
+    fun applyMatchFixWithReport(
+        ml: MasterLeagueState,
+        matchKey: String,
+        homeGoals: Int,
+        awayGoals: Int,
+        rng: Random = Random.Default
+    ): FixResolution {
+        val st = stateFor(ml)
+        val directive = st.matchFixes.remove(matchKey) ?: FixDirective.NONE
+        if (directive == FixDirective.NONE) {
+            return FixResolution(homeGoals to awayGoals, directive, false, 0L, 0, "Fair play")
+        }
+
+        val backfireChance = (directive.risk + (st.heatLevel / 100f) * 0.45f).coerceIn(0.05f, 0.92f)
+        val backfired = rng.nextFloat() < backfireChance
+
+        if (!backfired) {
+            val fixedScore = when (directive) {
+                FixDirective.NONE -> homeGoals to awayGoals
+                FixDirective.FORCE_HOME -> max(homeGoals, awayGoals + 1) to awayGoals
+                FixDirective.FORCE_AWAY -> homeGoals to max(awayGoals, homeGoals + 1)
+                FixDirective.FORCE_DRAW -> max(homeGoals, awayGoals).let { it to it }
+            }
+            val fine = if (st.heatLevel >= 50) assessBoardFine(ml, "Leak fine ($matchKey)", 400_000L) else 0L
+            return FixResolution(
+                score = fixedScore,
+                directive = directive,
+                backfired = false,
+                finePaid = fine,
+                heatDelta = 0,
+                note = "${directive.label} held" + if (fine > 0L) " · Fine $${"%,d".format(fine)}" else ""
+            )
+        }
+
+        // Backfire: flip intended result and spike heat + fine
+        val flippedScore = when (directive) {
+            FixDirective.FORCE_HOME -> awayGoals to max(awayGoals + 1, homeGoals + 1)
+            FixDirective.FORCE_AWAY -> max(homeGoals + 1, awayGoals + 1) to homeGoals
+            FixDirective.FORCE_DRAW -> max(homeGoals, awayGoals) to (max(homeGoals, awayGoals) + 1)
+            FixDirective.NONE -> homeGoals to awayGoals
+        }
+        val prevHeat = st.heatLevel
+        st.heatLevel = (st.heatLevel + 22).coerceIn(0, 100)
+        val fine = assessBoardFine(ml, "Match-fix backfire ($matchKey)", 1_250_000L)
+        return FixResolution(
+            score = flippedScore,
+            directive = directive,
+            backfired = true,
+            finePaid = fine,
+            heatDelta = st.heatLevel - prevHeat,
+            note = "BACKFIRED! Fine $${"%,d".format(fine)}"
+        )
     }
 
     fun applyMatchFix(
@@ -185,24 +308,7 @@ object ManagerBoardOps {
         matchKey: String,
         homeGoals: Int,
         awayGoals: Int
-    ): Pair<Int, Int> {
-        val directive = stateFor(ml).matchFixes[matchKey] ?: return homeGoals to awayGoals
-        return when (directive) {
-            FixDirective.NONE -> homeGoals to awayGoals
-            FixDirective.FORCE_HOME -> {
-                val h = max(homeGoals, awayGoals + 1)
-                h to awayGoals
-            }
-            FixDirective.FORCE_AWAY -> {
-                val a = max(awayGoals, homeGoals + 1)
-                homeGoals to a
-            }
-            FixDirective.FORCE_DRAW -> {
-                val g = max(homeGoals, awayGoals)
-                g to g
-            }
-        }
-    }
+    ): Pair<Int, Int> = applyMatchFixWithReport(ml, matchKey, homeGoals, awayGoals).score
 
     // -------- Best 11 Auto-Pick --------
 
