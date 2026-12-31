@@ -261,14 +261,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     }
                     if (simRect.contains(tmp.x, tmp.y)) {
                         pressedKey = "sim"
-                        downAction = {
-                            val activeMl = game.masterLeague
-                            if (activeMl != null && MasterLeagueCalendarOps.isMatchday(activeMl)) {
-                                startNextMatch()
-                            } else {
-                                advanceNextDay()
-                            }
-                        }
+                        downAction = { advanceNextDay() }
                         return true
                     }
                 } else {
@@ -565,23 +558,10 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             onToast = { toast -> activeToast = toast }
         )
 
-        val calState = MasterLeagueCalendarOps.stateFor(ml)
-        val resolvedNegs = calState.negotiations.filter { neg ->
-            if (neg.status == CalendarNegStatus.PENDING) {
-                neg.daysRemaining = (neg.daysRemaining - 1).coerceAtLeast(0)
-                if (neg.daysRemaining == 0) {
-                    neg.status = CalendarNegStatus.ACCEPTED
-                    if (neg.resolutionNote.isBlank()) {
-                        neg.resolutionNote = "Terms agreed"
-                    }
-                    true
-                } else {
-                    false
-                }
-            } else {
-                false
-            }
-        }
+        val resolvedNegs = MasterLeagueCalendarOps.advanceDay(ml)
+        game.playerTeam = ml.playerTeam
+        game.masterWorld = ml
+
         if (resolvedNegs.isNotEmpty()) {
             val latest = resolvedNegs.last()
             activeToast = OfferToast(
@@ -645,7 +625,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
         val ml = game.masterLeague
         val isMatchday = ml != null && MasterLeagueCalendarOps.isMatchday(ml)
-        val actionLabel = ml?.let { MasterLeagueCalendarOps.actionButtonLabel(it) } ?: "NEXT DAY"
         val lgName = selectedLeague
         val selectedLeagueTeams = if (mode == 0 && lgName != null) {
             Db.leagueTeams(lgName, Int.MAX_VALUE)
@@ -939,6 +918,12 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 Ui.roundedRectBordered(game.shapes, margin, fixtureY, w - margin * 2f, fixtureH, 12f, Palette.SURFACE, Palette.BORDER, 2f)
                 Ui.roundedRectFilled(game.shapes, margin + 3f, fixtureY + 8f, 4f, fixtureH - 16f, 2f, Palette.ACCENT_GOLD)
 
+                val pillW = 460f
+                val pillH = 18f
+                val pillX = w / 2f - pillW / 2f
+                val pillY = fixtureY + fixtureH - pillH - 3f
+                Ui.roundedRectFilled(game.shapes, pillX, pillY, pillW, pillH, 6f, Color(0.04f, 0.07f, 0.13f, 0.85f))
+
                 game.shapes.color = Color(1f, 1f, 1f, 0.22f)
                 game.shapes.circle(leftCrestX, fixCy, 18f, 22)
                 game.shapes.color = playerTeam.primary
@@ -956,10 +941,13 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             teamMgmtRect.set(btn4X, btnY, tBtnW, btnH)
 
             if (mlFixture != null) {
-                val simW = (actionTotalW * 0.42f).coerceAtLeast(145f)
-                val playW = (actionTotalW - 10f - simW).coerceAtLeast(145f)
-                playRect.set(actionX, btnY, playW, btnH)
-                simRect.set(actionX + playW + 10f, btnY, simW, btnH)
+                if (isMatchday) {
+                    playRect.set(actionX, btnY, actionTotalW, btnH)
+                    simRect.set(0f, 0f, 0f, 0f)
+                } else {
+                    playRect.set(0f, 0f, 0f, 0f)
+                    simRect.set(actionX, btnY, actionTotalW, btnH)
+                }
             }
 
             val tBg = if (transferPressed) Color(0.14f, 0.42f, 0.42f, 1f) else Color(0.20f, 0.55f, 0.55f, 1f)
@@ -975,16 +963,13 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             Ui.roundedRectBordered(game.shapes, teamMgmtRect.x, teamMgmtRect.y + tmYOff, teamMgmtRect.width, teamMgmtRect.height, 12f, tmBg, Color(0.45f, 0.62f, 0.85f, 0.4f), 2f)
 
             if (mlFixture != null) {
-                val pBg = if (playPressed) Color(0.16f, 0.56f, 0.24f, 1f) else Color(0.22f, 0.72f, 0.30f, 1f)
-                Ui.roundedRectBordered(game.shapes, playRect.x, playRect.y + pYOff, playRect.width, playRect.height, 12f, pBg, Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
-
-                val sBg = when {
-                    isMatchday && simPressed -> Color(0.75f, 0.48f, 0.08f, 1f)
-                    isMatchday -> Color(0.92f, 0.62f, 0.10f, 1f)
-                    simPressed -> Color(0.40f, 0.30f, 0.10f, 1f)
-                    else -> Color(0.55f, 0.42f, 0.14f, 1f)
+                if (isMatchday) {
+                    val pBg = if (playPressed) Color(0.16f, 0.56f, 0.24f, 1f) else Color(0.22f, 0.72f, 0.30f, 1f)
+                    Ui.roundedRectBordered(game.shapes, playRect.x, playRect.y + pYOff, playRect.width, playRect.height, 12f, pBg, Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
+                } else {
+                    val sBg = if (simPressed) Color(0.40f, 0.30f, 0.10f, 1f) else Color(0.55f, 0.42f, 0.14f, 1f)
+                    Ui.roundedRectBordered(game.shapes, simRect.x, simRect.y + sYOff, simRect.width, simRect.height, 12f, sBg, Palette.ACCENT_GOLD, 2f)
                 }
-                Ui.roundedRectBordered(game.shapes, simRect.x, simRect.y + sYOff, simRect.width, simRect.height, 12f, sBg, Palette.ACCENT_GOLD, 2f)
             }
         }
 
@@ -1127,8 +1112,16 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 drawRight(fitText(oppTeam.name, availW, 0.95f), rightCrestX - 22f, fixCy, 0.95f, Palette.TEXT_PRIMARY)
                 drawCentered("VS", w / 2f, fixCy, 1.0f, Palette.ACCENT_GOLD)
 
-                val recapHint = lastSeasonRecap?.let { "  ·  Last Champ: ${it.clubOfSeason}" } ?: ""
-                drawCentered("NEXT MATCH  ·  ROUND ${ml.league.currentRound + 1}$recapHint", w / 2f, fixtureY + fixtureH - 12f, 0.70f, Palette.TEXT_MUTED)
+                val kickoffStr = MasterLeagueCalendarOps.fixtureDateTimeLabel(ml)
+                val recapHint = lastSeasonRecap?.let { " · Champ: ${it.clubOfSeason}" } ?: ""
+                val venueTag = if (isPlayerHome) "HOME" else "AWAY"
+                drawCentered(
+                    fitText("R${ml.league.currentRound + 1} · $venueTag · $kickoffStr$recapHint", 440f, 0.68f),
+                    w / 2f,
+                    fixtureY + fixtureH - 12f,
+                    0.68f,
+                    Palette.ACCENT_GOLD
+                )
             }
 
             drawCentered(fitText("TRANSFERS", transfersRect.width - 10f, 0.92f), transfersRect.x + transfersRect.width / 2f, transfersRect.y + tYOff + transfersRect.height / 2f, 0.92f, Palette.TEXT_PRIMARY)
@@ -1136,8 +1129,11 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             drawCentered(fitText("BOARD", boardRect.width - 10f, 0.92f), boardRect.x + boardRect.width / 2f, boardRect.y + bYOff + boardRect.height / 2f, 0.92f, Palette.TEXT_PRIMARY)
             drawCentered(fitText("TEAM", teamMgmtRect.width - 10f, 0.92f), teamMgmtRect.x + teamMgmtRect.width / 2f, teamMgmtRect.y + tmYOff + teamMgmtRect.height / 2f, 0.92f, Palette.TEXT_PRIMARY)
             if (mlFixture != null) {
-                drawCentered("PLAY", playRect.x + playRect.width / 2f, playRect.y + pYOff + playRect.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-                drawCentered(actionLabel, simRect.x + simRect.width / 2f, simRect.y + sYOff + simRect.height / 2f, 1.0f, Color(0.06f, 0.08f, 0.12f, 1f).takeIf { isMatchday } ?: Palette.TEXT_PRIMARY)
+                if (isMatchday) {
+                    drawCentered("PLAY", playRect.x + playRect.width / 2f, playRect.y + pYOff + playRect.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
+                } else {
+                    drawCentered("NEXT DAY", simRect.x + simRect.width / 2f, simRect.y + sYOff + simRect.height / 2f, 1.05f, Palette.TEXT_PRIMARY)
+                }
             }
 
             activeToast?.let { toastText ->
