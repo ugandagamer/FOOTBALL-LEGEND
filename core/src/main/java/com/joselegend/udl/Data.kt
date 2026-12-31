@@ -1054,7 +1054,7 @@ National|Zambia|Zambia NT|ZAM|#198A00|#EF7D00|73|73|73|73
 
     val leagues: List<String> get() = rawTeams.map { it.league }.distinct()
     val clubLeagues: List<String> get() =
-    rawTeams.map { it.league }.distinct().filter { it != "National" }
+        rawTeams.map { it.league }.distinct().filter { it != "National" }
 
     private val rawTeams: List<Team> by lazy {
         val builtIn = RAW_TEAMS.trim().lines().map { line ->
@@ -1851,34 +1851,62 @@ enum class Difficulty(val label: String, val aiSpeedMul: Float, val aiKickMul: F
 }
 
 enum class CameraAngle(val label: String) {
-    SIDE("Side View"),
-    GOAL_TO_GOAL("Goal to Goal")
+    TV("TV"),
+    SIDE("Sideline"),
+    GOAL_TO_GOAL("Goal to Goal"),
+    BALL("Ball")
 }
 
 data class GameSettings(
     var difficulty: Difficulty = Difficulty.NORMAL,
     var matchSeconds: Int = 90,
-    var camera: CameraAngle = CameraAngle.SIDE,
+    var camera: CameraAngle = CameraAngle.TV,
+    var cameraDistance: Int = 50,
+    var autoSubs: Boolean = false,
+    var aiSubsEnabled: Boolean = true,
     var ballColor: Color = Color.WHITE,
     var soundOn: Boolean = true
 ) {
     fun save() {
+        val snappedDist = ((cameraDistance / 5f).roundToInt() * 5).coerceIn(10, 100)
+        cameraDistance = snappedDist
+
         val p = Gdx.app.getPreferences("udl")
         p.putString("difficulty", difficulty.name)
         p.putInteger("matchSeconds", matchSeconds)
         p.putString("camera", camera.name)
+        p.putInteger("cameraDistance", snappedDist)
+        p.putBoolean("autoSubs", autoSubs)
+        p.putBoolean("aiSubsEnabled", aiSubsEnabled)
         p.putString("ballColor", ballColor.toString())
         p.putBoolean("soundOn", soundOn)
         p.flush()
     }
+
     companion object {
         fun load(): GameSettings {
             val p = Gdx.app.getPreferences("udl")
             val s = GameSettings()
-            s.difficulty = try { Difficulty.valueOf(p.getString("difficulty", "NORMAL")) } catch (e: Exception) { Difficulty.NORMAL }
+            s.difficulty = try {
+                Difficulty.valueOf(p.getString("difficulty", "NORMAL"))
+            } catch (_: Exception) {
+                Difficulty.NORMAL
+            }
             s.matchSeconds = p.getInteger("matchSeconds", 90)
-            s.camera = try { CameraAngle.valueOf(p.getString("camera", "SIDE")) } catch (e: Exception) { CameraAngle.SIDE }
-            s.ballColor = try { Color.valueOf(p.getString("ballColor", "ffffffff")) } catch (e: Exception) { Color.WHITE }
+            s.camera = try {
+                CameraAngle.valueOf(p.getString("camera", "TV"))
+            } catch (_: Exception) {
+                CameraAngle.TV
+            }
+            val rawDist = p.getInteger("cameraDistance", 50)
+            s.cameraDistance = ((rawDist / 5f).roundToInt() * 5).coerceIn(10, 100)
+            s.autoSubs = p.getBoolean("autoSubs", false)
+            s.aiSubsEnabled = p.getBoolean("aiSubsEnabled", true)
+            s.ballColor = try {
+                Color.valueOf(p.getString("ballColor", "ffffffff"))
+            } catch (_: Exception) {
+                Color.WHITE
+            }
             s.soundOn = p.getBoolean("soundOn", true)
             return s
         }
