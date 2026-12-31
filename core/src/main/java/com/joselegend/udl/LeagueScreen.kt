@@ -50,6 +50,7 @@ class LeagueScreen(private val game: UdlGame) : Screen {
 
         game.lastResult?.let { result ->
             applyResult(league, result)
+            SaveManager.saveLeague(game)
             game.lastResult = null
         }
 
@@ -61,6 +62,7 @@ class LeagueScreen(private val game: UdlGame) : Screen {
             )
             if (sorted.firstOrNull()?.teamIdx == league.playerTeamIdx) {
                 game.career.leagueTitles++
+                SaveManager.saveCareer(game)
             }
             val sortedTeams = sorted.map { it.team }
             val champion = sortedTeams.firstOrNull()?.name ?: "Unknown"
@@ -663,6 +665,7 @@ class SeasonEndScreen(
                 if (continuePressed && !touchMoved) {
                     game.leagueState = null
                     game.masterLeague = null
+                    SaveManager.clearLeague()
                     game.setScreen(MenuScreen(game))
                 }
                 continuePressed = false
