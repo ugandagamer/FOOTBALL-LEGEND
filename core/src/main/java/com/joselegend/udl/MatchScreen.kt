@@ -134,7 +134,7 @@ object Match3D {
         val fh = Gdx.files.internal("models/player_skinned.g3db")
         if (!fh.exists()) return null
         return try {
-            G3dModelLoader(UBJsonReader()).load(fh)
+            G3dModelLoader(UBJsonReader()).loadModel(fh)
         } catch (t: Throwable) {
             Gdx.app.log("Match3D", "Skinned player fallback: ${t.message}")
             null
@@ -887,13 +887,17 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         if (e.isSkinned) {
             val kitMat = cachedDiffuseMaterial("skinned_${e.team}_${if (e.isGK) "GK" else "OF"}_${jerseyCol.toIntBits()}", jerseyCol)
-            for (i in mi.materials.indices) {
-                val id = mi.materials[i].id.lowercase(Locale.US)
-                mi.materials[i] = when {
-                    id.contains("skin") || id.contains("head") -> cachedDiffuseMaterial("skin_${e.team}", skinCol)
-                    id.contains("boot") || id.contains("shoe") -> cachedDiffuseMaterial("boot_${e.number % 2}", bootsCol)
-                    else -> kitMat
-                }
+            for (i in 0 until mi.materials.size) {
+                val mat = mi.materials.get(i)
+                val id = mat.id.lowercase(Locale.US)
+                mi.materials.set(
+                    i,
+                    when {
+                        id.contains("skin") || id.contains("head") -> cachedDiffuseMaterial("skin_${e.team}", skinCol)
+                        id.contains("boot") || id.contains("shoe") -> cachedDiffuseMaterial("boot_${e.number % 2}", bootsCol)
+                        else -> kitMat
+                    }
+                )
             }
             mi.calculateTransforms()
             return
