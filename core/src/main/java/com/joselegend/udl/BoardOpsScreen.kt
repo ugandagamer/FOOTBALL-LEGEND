@@ -90,7 +90,14 @@ class BoardOpsScreen(private val game: UdlGame) : Screen {
             return
         }
         MasterLeagueLoopHooks.onSessionLoaded(ml)
-        best11Preview = ManagerBoardOps.autoPickBestEleven(ml.playerTeam.players, formations[formationIdx])
+        val restoredFormation = BestElevenCommitter.restoreOrder(game, ml)
+        if (restoredFormation != null) {
+            val idx = formations.indexOf(restoredFormation)
+            if (idx >= 0) formationIdx = idx
+            best11Preview = ml.playerTeam.players.take(11)
+        } else {
+            best11Preview = ManagerBoardOps.autoPickBestEleven(ml.playerTeam.players, formations[formationIdx])
+        }
         scroll.reset()
 
         Gdx.input.inputProcessor = object : InputAdapter() {
@@ -190,8 +197,10 @@ class BoardOpsScreen(private val game: UdlGame) : Screen {
                         }
                         if (applyBest11Rect.contains(tmp.x, tmp.y)) {
                             downAction = {
-                                best11Preview = ManagerBoardOps.autoPickBestEleven(ml.playerTeam.players, formations[formationIdx])
-                                setBanner("Best 11 ready (${formations[formationIdx]})")
+                                val chosenFormation = formations[formationIdx]
+                                val committed = BestElevenCommitter.commit(game, ml, chosenFormation, saveToDisk = true)
+                                best11Preview = committed.startingEleven
+                                setBanner("Committed Best 11 ($chosenFormation) & saved")
                             }
                             return true
                         }
@@ -356,7 +365,7 @@ class BoardOpsScreen(private val game: UdlGame) : Screen {
             }
             3 -> {
                 drawCentered("FORMATION: ${formations[formationIdx]}", formationCycleRect.x + 120f, formationCycleRect.y + 23f, 0.9f, Palette.ACCENT_GOLD)
-                drawCentered("AUTO-PICK BEST 11", applyBest11Rect.x + 130f, applyBest11Rect.y + 23f, 0.9f, Palette.TEXT_PRIMARY)
+                drawCentered("COMMIT BEST 11", applyBest11Rect.x + 130f, applyBest11Rect.y + 23f, 0.9f, Palette.TEXT_PRIMARY)
                 best11Preview.forEachIndexed { i, p ->
                     val y = contentTop - 114f - i * 44f
                     drawLeft("${i + 1}. ${p.name} (${p.position}) · ${p.effectiveRating} OVR", margin + 14f, y + 19f, 0.86f, Palette.TEXT_PRIMARY)
