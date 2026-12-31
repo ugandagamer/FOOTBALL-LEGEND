@@ -128,7 +128,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     else -> BetOutcome.DRAW
                 }
                 val userMatchKey = "${ml.userLeagueName}:R${ml.currentWeek}:${res.homeTeam.name}v${res.awayTeam.name}"
-                ManagerBoardOps.settleMatchBets(ml, userMatchKey, userOutcome)
+                ManagerBoardOps.settleMatchBets(ml, userMatchKey, userOutcome, userMatchKey)
                 settleOtherFixtureBets(ml)
 
                 ml.developPlayers()
@@ -195,36 +195,38 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                         }
                         return true
                     }
-                    betPickRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let { (rect, payload) ->
+                    betPickRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let { (_, payload) ->
                         val (item, pick, stake) = payload
                         val key = "bet:${item.matchKey}:${pick.name}"
                         pressedKey = key
                         downAction = {
-                            val activeMl = game.masterLeague ?: return@downAction
-                            val res = ManagerBoardOps.placeBet(
-                                ml = activeMl,
-                                matchKey = item.matchKey,
-                                pool = BetPool.MANAGER_WALLET,
-                                pick = pick,
-                                stake = stake,
-                                homeOverall = item.homeTeam.overall,
-                                awayOverall = item.awayTeam.overall
-                            )
-                            activeToast = if (res.isSuccess) {
-                                BoardOpsPersistence.save(activeMl)
-                                OfferToast(
-                                    id = res.getOrThrow().id,
-                                    title = "BET PLACED (${pick.name})",
-                                    subtitle = "${item.homeTeam.short} vs ${item.awayTeam.short} · $${"%,d".format(stake)}",
-                                    remainingSeconds = 4f
+                            val activeMl = game.masterLeague
+                            if (activeMl != null) {
+                                val res = ManagerBoardOps.placeBet(
+                                    ml = activeMl,
+                                    matchKey = item.matchKey,
+                                    pool = BetPool.MANAGER_WALLET,
+                                    pick = pick,
+                                    stake = stake,
+                                    homeOverall = item.homeTeam.overall,
+                                    awayOverall = item.awayTeam.overall
                                 )
-                            } else {
-                                OfferToast(
-                                    id = "ERR",
-                                    title = "BET FAILED",
-                                    subtitle = res.exceptionOrNull()?.message ?: "Unable to place bet",
-                                    remainingSeconds = 3.5f
-                                )
+                                activeToast = if (res.isSuccess) {
+                                    BoardOpsPersistence.save(activeMl)
+                                    OfferToast(
+                                        id = res.getOrThrow().id,
+                                        title = "BET PLACED (${pick.name})",
+                                        subtitle = "${item.homeTeam.short} vs ${item.awayTeam.short} · $${"%,d".format(stake)}",
+                                        remainingSeconds = 4f
+                                    )
+                                } else {
+                                    OfferToast(
+                                        id = "ERR",
+                                        title = "BET FAILED",
+                                        subtitle = res.exceptionOrNull()?.message ?: "Unable to place bet",
+                                        remainingSeconds = 3.5f
+                                    )
+                                }
                             }
                         }
                         return true
@@ -327,7 +329,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 matchRes.homeScore < matchRes.awayScore -> BetOutcome.AWAY_WIN
                 else -> BetOutcome.DRAW
             }
-            ManagerBoardOps.settleMatchBets(ml, key, outcome)
+            ManagerBoardOps.settleMatchBets(ml, key, outcome, key)
         }
     }
 
@@ -1030,7 +1032,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             }
         } else if (mode == 1 && ml != null) {
             val boardSt = ManagerBoardOps.stateFor(ml)
-            val pendingNegs = MasterLeagueCalendarOps.stateFor(ml).negotiations.count { it.status == NegotiationStatus.PENDING }
+            val pendingNegs = MasterLeagueCalendarOps.stateFor(ml).negotiations.count { it.status == CalendarNegStatus.PENDING }
 
             tabRects.forEach { (rect, idx) ->
                 drawCentered(fitText(tabNames[idx], rect.width - 10f, 0.78f), rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.78f, Palette.TEXT_PRIMARY)
@@ -1054,8 +1056,11 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
             if (dashTab == 0) {
                 val ls = ml.allLeagues[ml.userLeagueName] ?: ml.league
-                val pRow = ml.standingsSorted(ls.name).firstOrNull { it.teamIdx == ls.playerTeamIdx }
+                val sorted = ml.standingsSorted(ls.name)
+                val pIdx = sorted.indexOfFirst { it.teamIdx == ls.playerTeamIdx }
+                val pRow = sorted.getOrNull(pIdx)
                 if (pRow != null) {
+                    val pRank = pIdx + 1
                     drawLeft("LEAGUE POSITION", margin + 22f, posY + posH - 12f, 0.70f, Palette.TEXT_MUTED)
                     drawLeft("#$pRank", margin + 22f, posY + 10f, 1.30f, Palette.ACCENT_GOLD)
                     val gdStr = if (pRow.gd >= 0) "+${pRow.gd}" else "${pRow.gd}"
