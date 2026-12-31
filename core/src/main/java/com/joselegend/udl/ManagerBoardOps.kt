@@ -147,7 +147,6 @@ object ManagerBoardOps {
         val drawProb = 0.24
         val awayProb = (1.0 - homeProb - drawProb).coerceAtLeast(0.10)
         val p = when (pick) {
-            BetPool.let { BetOutcome.HOME_WIN } -> homeProb
             BetOutcome.HOME_WIN -> homeProb
             BetOutcome.DRAW -> drawProb
             BetOutcome.AWAY_WIN -> awayProb
