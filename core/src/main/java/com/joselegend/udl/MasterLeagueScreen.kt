@@ -25,6 +25,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     private val backRect = Rectangle()
     private val transfersRect = Rectangle()
     private val squadRect = Rectangle()
+    private val boardRect = Rectangle()
     private val teamMgmtRect = Rectangle()
     private val playRect = Rectangle()
     private val simRect = Rectangle()
@@ -99,6 +100,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val ml = game.masterLeague
 
         if (ml != null) {
+            MasterLeagueLoopHooks.onSessionLoaded(ml)
             mode = 1
             if (dashTab !in 0..5) dashTab = 0
             if (viewLeague == null || ml.allLeagues[viewLeague] == null) {
@@ -116,7 +118,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 ml.simulateAiTransfers()
                 simulateAiFreeAgentSignings(ml)
                 lastTotw = buildTeamOfWeek(ml)
-                ml.saveToFile()
+                MasterLeagueLoopHooks.onSaveAll(ml)
 
                 val pName = ml.playerTeam.name
                 val pScore = if (res.homeTeam.name == pName) res.homeScore else res.awayScore
@@ -184,6 +186,11 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     if (squadRect.contains(tmp.x, tmp.y)) {
                         pressedKey = "squad"
                         downAction = { game.setScreen(SquadScreen(game)) }
+                        return true
+                    }
+                    if (boardRect.contains(tmp.x, tmp.y)) {
+                        pressedKey = "board"
+                        downAction = { game.setScreen(BoardOpsScreen(game)) }
                         return true
                     }
                     if (teamMgmtRect.contains(tmp.x, tmp.y)) {
@@ -348,7 +355,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     private fun handleBack() {
         when {
             mode == 1 -> {
-                game.masterLeague?.saveToFile()
+                game.masterLeague?.let { MasterLeagueLoopHooks.onSaveAll(it) }
                 game.setScreen(MenuScreen(game))
             }
             selectedLeague != null -> { selectedLeague = null; scroll.reset() }
@@ -371,7 +378,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         selectedLeague = null
         viewLeague = world.league.name
         scroll.reset()
-        world.saveToFile()
+        MasterLeagueLoopHooks.onSaveAll(world)
     }
 
     private fun checkSeasonEnd() {
@@ -395,7 +402,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         viewLeague = newWorld.league.name
         dashTab = 0
         scroll.reset()
-        newWorld.saveToFile()
+        MasterLeagueLoopHooks.onSaveAll(newWorld)
     }
 
     private fun startNextMatch() {
@@ -456,7 +463,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             ml.simulateAiTransfers()
             simulateAiFreeAgentSignings(ml)
             lastTotw = buildTeamOfWeek(ml)
-            ml.saveToFile()
+            MasterLeagueLoopHooks.onSaveAll(ml)
 
             val latest = ml.latestResults(ml.userLeagueName)
             val pName = ml.playerTeam.name
@@ -470,7 +477,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             }
             checkSeasonEnd()
         } else {
-            ml.saveToFile()
+            MasterLeagueLoopHooks.onSaveAll(ml)
         }
 
         scroll.reset()
@@ -660,28 +667,32 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         simRect.set(0f, 0f, 0f, 0f)
         transfersRect.set(0f, 0f, 0f, 0f)
         squadRect.set(0f, 0f, 0f, 0f)
+        boardRect.set(0f, 0f, 0f, 0f)
         teamMgmtRect.set(0f, 0f, 0f, 0f)
         backRect.set(16f, h - headerH + 8f, 56f, 54f)
 
         val backPressed = pressedKey == "back"
         val transferPressed = pressedKey == "transfers"
         val squadPressed = pressedKey == "squad"
+        val boardPressed = pressedKey == "board"
         val teamPressed = pressedKey == "team"
         val playPressed = pressedKey == "play"
         val simPressed = pressedKey == "sim"
         val backYOff = if (backPressed) -2f else 0f
         val tYOff = if (transferPressed) -2f else 0f
         val sqYOff = if (squadPressed) -2f else 0f
+        val bYOff = if (boardPressed) -2f else 0f
         val tmYOff = if (teamPressed) -2f else 0f
         val pYOff = if (playPressed) -2f else 0f
         val sYOff = if (simPressed) -2f else 0f
 
-        val tBtnW = 180f
-        val btnGap = 12f
+        val btnGap = 10f
+        val tBtnW = 136f
         val btn1X = margin
         val btn2X = btn1X + tBtnW + btnGap
         val btn3X = btn2X + tBtnW + btnGap
-        val actionX = btn3X + tBtnW + btnGap
+        val btn4X = btn3X + tBtnW + btnGap
+        val actionX = btn4X + tBtnW + btnGap
         val actionTotalW = (w - margin - actionX).coerceAtLeast(160f)
         val mlFixture = if (mode == 1 && ml != null) ml.userFixture() else null
 
@@ -814,7 +825,8 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
             transfersRect.set(btn1X, btnY, tBtnW, btnH)
             squadRect.set(btn2X, btnY, tBtnW, btnH)
-            teamMgmtRect.set(btn3X, btnY, tBtnW, btnH)
+            boardRect.set(btn3X, btnY, tBtnW, btnH)
+            teamMgmtRect.set(btn4X, btnY, tBtnW, btnH)
 
             if (mlFixture != null) {
                 val simW = (actionTotalW * 0.38f).coerceAtLeast(135f)
@@ -828,6 +840,9 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
             val sqBg = if (squadPressed) Color(0.30f, 0.24f, 0.14f, 1f) else Color(0.42f, 0.34f, 0.20f, 1f)
             Ui.roundedRectBordered(game.shapes, squadRect.x, squadRect.y + sqYOff, squadRect.width, squadRect.height, 12f, sqBg, Color(0.9f, 0.75f, 0.4f, 0.4f), 2f)
+
+            val bBg = if (boardPressed) Color(0.36f, 0.28f, 0.08f, 1f) else Color(0.52f, 0.40f, 0.12f, 1f)
+            Ui.roundedRectBordered(game.shapes, boardRect.x, boardRect.y + bYOff, boardRect.width, boardRect.height, 12f, bBg, Palette.ACCENT_GOLD, 2f)
 
             val tmBg = if (teamPressed) Color(0.14f, 0.24f, 0.42f, 1f) else Color(0.20f, 0.34f, 0.58f, 1f)
             Ui.roundedRectBordered(game.shapes, teamMgmtRect.x, teamMgmtRect.y + tmYOff, teamMgmtRect.width, teamMgmtRect.height, 12f, tmBg, Color(0.45f, 0.62f, 0.85f, 0.4f), 2f)
@@ -979,9 +994,10 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 drawCentered("NEXT MATCH  ·  ROUND ${ml.league.currentRound + 1}$recapHint", w / 2f, fixtureY + fixtureH - 12f, 0.70f, Palette.TEXT_MUTED)
             }
 
-            drawCentered("TRANSFERS", transfersRect.x + transfersRect.width / 2f, transfersRect.y + tYOff + transfersRect.height / 2f, 1.0f, Palette.TEXT_PRIMARY)
-            drawCentered("SQUAD", squadRect.x + squadRect.width / 2f, squadRect.y + sqYOff + squadRect.height / 2f, 1.0f, Palette.TEXT_PRIMARY)
-            drawCentered("TEAM", teamMgmtRect.x + teamMgmtRect.width / 2f, teamMgmtRect.y + tmYOff + teamMgmtRect.height / 2f, 1.0f, Palette.TEXT_PRIMARY)
+            drawCentered(fitText("TRANSFERS", transfersRect.width - 10f, 0.92f), transfersRect.x + transfersRect.width / 2f, transfersRect.y + tYOff + transfersRect.height / 2f, 0.92f, Palette.TEXT_PRIMARY)
+            drawCentered(fitText("SQUAD", squadRect.width - 10f, 0.92f), squadRect.x + squadRect.width / 2f, squadRect.y + sqYOff + squadRect.height / 2f, 0.92f, Palette.TEXT_PRIMARY)
+            drawCentered(fitText("BOARD", boardRect.width - 10f, 0.92f), boardRect.x + boardRect.width / 2f, boardRect.y + bYOff + boardRect.height / 2f, 0.92f, Palette.TEXT_PRIMARY)
+            drawCentered(fitText("TEAM", teamMgmtRect.width - 10f, 0.92f), teamMgmtRect.x + teamMgmtRect.width / 2f, teamMgmtRect.y + tmYOff + teamMgmtRect.height / 2f, 0.92f, Palette.TEXT_PRIMARY)
             if (mlFixture != null) {
                 drawCentered("PLAY", playRect.x + playRect.width / 2f, playRect.y + pYOff + playRect.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
                 drawCentered("NEXT DAY", simRect.x + simRect.width / 2f, simRect.y + sYOff + simRect.height / 2f, 1.0f, Palette.TEXT_PRIMARY)
