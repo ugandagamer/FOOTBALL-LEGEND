@@ -2742,12 +2742,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
         for (e in entities) {
             val sh = e.shadowInstance ?: continue
             worldTo3D(e.x, e.y, p3)
-            sh.transform.setToTranslation(p3.x, 0.04f, p3.z).scale(1.15f)
+            sh.transform.setToTranslation(p3.x, 0.04f, p3.z).scale(1.15f, 1.15f, 1.15f)
             sh.calculateTransforms()
             mb.render(sh, env)
         }
         worldTo3D(ballX, ballY, p3)
-        ballShadowInstance.transform.setToTranslation(p3.x, 0.035f, p3.z).scale(0.45f)
+        ballShadowInstance.transform.setToTranslation(p3.x, 0.035f, p3.z).scale(0.45f, 0.45f, 0.45f)
         ballShadowInstance.calculateTransforms()
         mb.render(ballShadowInstance, env)
 
@@ -2771,7 +2771,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
             mi.transform.setToTranslation(p3.x, 0.02f + strideBounce - 0.24f * slideAmt + diveLiftY, p3.z)
             mi.transform.rotate(Vector3.Y, angleDeg)
-            mi.transform.scale(1.22f)
+            mi.transform.scale(1.22f, 1.22f, 1.22f)
             if (isDivingGK) {
                 mi.transform.rotate(Vector3.Z, diveRollDeg)
             } else if (slideAmt > 0f) {
