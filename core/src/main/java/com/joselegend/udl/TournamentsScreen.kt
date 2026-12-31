@@ -7,7 +7,6 @@ import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
-import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
@@ -477,7 +476,9 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         game.playerFormation = game.playerFormation ?: Db.formations.first()
         game.currentTournament = t
         game.matchContext = MatchContext.TOURNAMENT
-        game.setScreen(MatchScreen(game))
+
+        // Show pre-match lineup / squad screen before launching MatchScreen
+        game.setScreen(SquadScreen(game))
     }
 
     override fun render(delta: Float) {
@@ -616,7 +617,6 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                         val bx = x + tileW - 14f - 58f
                         val by = y + (tileH - 38f) / 2f
                         Ui.roundedRectFilled(game.shapes, bx, by, 58f, 38f, 10f, ratingTier(team.overall))
-                        // Crest circle (PES look)
                         val crestCx = x + 46f
                         val crestCy = y + tileH / 2f
                         game.shapes.color = Color(1f, 1f, 1f, 0.22f)
@@ -801,7 +801,6 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             1 -> {
                 itemRects.forEach { (rect, item) ->
                     val team = item as? Team ?: return@forEach
-                    // Crest short (drawn here, circle was drawn in shapes pass)
                     drawCentered(team.short, rect.x + 46f, rect.y + rect.height / 2f,
                         0.55f, contrastText(team.primary))
                     drawLeft(fitText(team.name, rect.width - 160f, 0.95f), rect.x + 82f,
@@ -826,7 +825,6 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                         else -> "ROUND ${t.currentRound + 1}"
                     }
                     drawCentered(roundName, w / 2f, contentTop - 30f, 1.20f, Palette.ACCENT_GOLD)
-                    // Underline
                     game.shapes.end()
                     game.shapes.begin(ShapeRenderer.ShapeType.Filled)
                     game.shapes.color = Palette.ACCENT_GOLD
@@ -1024,13 +1022,11 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         val rowH = 44f
         val headerY = top - 40f
 
-        // Header pill
         Ui.roundedRectFilled(game.shapes, x, headerY - rowH, width, rowH, 10f,
             Color(0.08f, 0.12f, 0.18f, 1f))
         game.shapes.color = Palette.ACCENT_GOLD
         game.shapes.rect(x + 12f, headerY - 2f, width - 24f, 2f)
 
-        // Rows
         var y = headerY - rowH - 8f
         table.forEachIndexed { i, entry ->
             val isPlayer = entry.team == playerTeam
@@ -1046,14 +1042,12 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             Ui.roundedRectFilled(game.shapes, x + 4f, y - rowH + 4f, 6f, rowH - 8f, 3f, zoneCol)
             val badgeCy = y - rowH / 2f
 
-            // Rank medal circle
             val rankCol = if (rank <= 2) medalColor(rank) else zoneCol
             game.shapes.color = Color(1f, 1f, 1f, 0.22f)
             game.shapes.circle(x + 28f, badgeCy, 14f, 22)
             game.shapes.color = rankCol
             game.shapes.circle(x + 28f, badgeCy, 12f, 22)
 
-            // Crest circle
             game.shapes.color = Color(1f, 1f, 1f, 0.22f)
             game.shapes.circle(x + 62f, badgeCy, 14f, 22)
             game.shapes.color = entry.team.primary
