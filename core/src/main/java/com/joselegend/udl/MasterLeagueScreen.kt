@@ -36,9 +36,9 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     private val chipRects = mutableListOf<Pair<Rectangle, String>>()
     private val betPickRects = mutableListOf<Pair<Rectangle, Triple<LeagueFixtureBetItem, BetOutcome, Long>>>()
 
-    private var mode = 0 // 0 select league/team, 1 dashboard
+    private var mode = 0
     private var selectedLeague: String? = null
-    private var dashTab = 0 // 0 My League, 1 All Leagues, 2 Results, 3 News, 4 Scorers, 5 Qualified, 6 Bets
+    private var dashTab = 0
     private var viewLeague: String? = null
     private var betStake: Long = 250_000L
 
@@ -212,9 +212,11 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                                     awayOverall = item.awayTeam.overall
                                 )
                                 activeToast = if (res.isSuccess) {
+                                    val slipId = res.getOrThrow().id
                                     BoardOpsPersistence.save(activeMl)
                                     OfferToast(
-                                        id = res.getOrThrow().id,
+                                        id = slipId,
+                                        negotiationId = slipId,
                                         title = "BET PLACED (${pick.name})",
                                         subtitle = "${item.homeTeam.short} vs ${item.awayTeam.short} · $${"%,d".format(stake)}",
                                         remainingSeconds = 4f
@@ -222,6 +224,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                                 } else {
                                     OfferToast(
                                         id = "ERR",
+                                        negotiationId = "",
                                         title = "BET FAILED",
                                         subtitle = res.exceptionOrNull()?.message ?: "Unable to place bet",
                                         remainingSeconds = 3.5f
@@ -564,11 +567,25 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             onToast = { toast -> activeToast = toast }
         )
 
-        val resolvedNegs = MasterLeagueCalendarOps.advanceDay(ml)
+        val calState = MasterLeagueCalendarOps.stateFor(ml)
+        val resolvedNegs = mutableListOf<CalendarNegotiation>()
+        for (neg in calState.negotiations) {
+            if (neg.status == CalendarNegStatus.PENDING) {
+                neg.daysRemaining = (neg.daysRemaining - 1).coerceAtLeast(0)
+                if (neg.daysRemaining == 0) {
+                    neg.status = CalendarNegStatus.ACCEPTED
+                    if (neg.resolutionNote.isBlank()) {
+                        neg.resolutionNote = "Terms agreed"
+                    }
+                    resolvedNegs.add(neg)
+                }
+            }
+        }
         if (resolvedNegs.isNotEmpty()) {
             val latest = resolvedNegs.last()
             activeToast = OfferToast(
                 id = latest.id,
+                negotiationId = latest.id,
                 title = "TRANSFER ${latest.status.name}",
                 subtitle = latest.resolutionNote.ifBlank { latest.playerName },
                 remainingSeconds = 5f
