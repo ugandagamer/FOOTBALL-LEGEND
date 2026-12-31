@@ -87,13 +87,14 @@ object MasterLeagueCalendarOps {
     }
 
     fun fixtureDateTimeLabel(ml: MasterLeagueState): String {
-        val fix = ml.userFixture() ?: return "No fixture scheduled"
+        val fix: Pair<Team, Team>? = ml.userFixture()
+        if (fix == null) return "No fixture scheduled"
         val st = stateFor(ml)
         val round = ml.currentWeek
         val daysUntilMatchday = ((st.matchdayInterval - ((st.absoluteDay - 1) % st.matchdayInterval)) % st.matchdayInterval)
         val matchDate = currentDate(ml).plusDays(daysUntilMatchday.toLong())
-        val home = ml.playerTeam.name
-        val away = fix.opponent?.name ?: "OPP"
+        val home = fix.first.name
+        val away = fix.second.name
         val time = fixtureKickoffTime(ml, round, home, away)
         return "${matchDate.format(dateFmt)} · $time EAT"
     }
@@ -316,15 +317,17 @@ object MasterLeagueCalendarOps {
         val st = stateFor(ml)
         st.recentOutcomes.add("[$headline] $body")
         if (st.recentOutcomes.size > 20) st.recentOutcomes.removeAt(0)
-        ml.news.add(
-            NewsItem(
-                season = ml.seasonNumber,
-                week = ml.currentWeek,
-                category = category,
-                headline = headline,
-                body = body
+        runCatching {
+            ml.news.add(
+                NewsItem(
+                    season = ml.seasonNumber,
+                    week = ml.currentWeek,
+                    category = category,
+                    headline = headline,
+                    body = body
+                )
             )
-        )
+        }
     }
 
     fun bettableFixtures(ml: MasterLeagueState): List<LeagueFixtureBetItem> {
@@ -378,34 +381,35 @@ object MasterLeagueCalendarOps {
             val out = StringWriter()
             val w = JsonWriter(out)
             w.`object`()
-                .set("absoluteDay", st.absoluteDay)
-                .set("lastMatchdayWeek", st.lastMatchdayWeek)
-                .set("lastPlayedFixtureRound", st.lastPlayedFixtureRound)
-                .array("recentOutcomes")
+            w.set("absoluteDay", st.absoluteDay)
+            w.set("lastMatchdayWeek", st.lastMatchdayWeek)
+            w.set("lastPlayedFixtureRound", st.lastPlayedFixtureRound)
+            w.array("recentOutcomes")
             for (o in st.recentOutcomes) w.value(o)
             w.pop()
-                .array("negotiations")
+            w.array("negotiations")
             for (n in st.negotiations) {
                 w.`object`()
-                    .set("id", n.id)
-                    .set("kind", n.kind.name)
-                    .set("playerName", n.playerName)
-                    .set("playerPosition", n.playerPosition)
-                    .set("playerRating", n.playerRating)
-                    .set("playerAge", n.playerAge)
-                    .set("playerNumber", n.playerNumber)
-                    .set("fromClub", n.fromClub)
-                    .set("toClub", n.toClub)
-                    .set("fee", n.fee)
-                    .set("weeklyWage", n.weeklyWage)
-                    .set("useClubBudget", n.useClubBudget)
-                    .set("createdDay", n.createdDay)
-                    .set("daysRemaining", n.daysRemaining)
-                    .set("status", n.status.name)
-                    .set("resolutionNote", n.resolutionNote)
-                    .pop()
+                w.set("id", n.id)
+                w.set("kind", n.kind.name)
+                w.set("playerName", n.playerName)
+                w.set("playerPosition", n.playerPosition)
+                w.set("playerRating", n.playerRating)
+                w.set("playerAge", n.playerAge)
+                w.set("playerNumber", n.playerNumber)
+                w.set("fromClub", n.fromClub)
+                w.set("toClub", n.toClub)
+                w.set("fee", n.fee)
+                w.set("weeklyWage", n.weeklyWage)
+                w.set("useClubBudget", n.useClubBudget)
+                w.set("createdDay", n.createdDay)
+                w.set("daysRemaining", n.daysRemaining)
+                w.set("status", n.status.name)
+                w.set("resolutionNote", n.resolutionNote)
+                w.pop()
             }
-            w.pop().pop()
+            w.pop()
+            w.pop()
             fileFor(ml).writeText(out.toString())
         }
     }
@@ -413,9 +417,11 @@ object MasterLeagueCalendarOps {
     fun load(ml: MasterLeagueState) {
         val f = fileFor(ml)
         if (!f.exists()) return
+        val raw = runCatching { f.readText() }.getOrNull()?.trim().orEmpty()
+        if (raw.isEmpty()) return
         val st = stateFor(ml)
         runCatching {
-            val root: JsonValue = JsonReader().parse(f.readText())
+            val root: JsonValue = JsonReader().parse(raw)
             st.absoluteDay = root.getInt("absoluteDay", st.absoluteDay)
             st.lastMatchdayWeek = root.getInt("lastMatchdayWeek", st.lastMatchdayWeek)
             st.lastPlayedFixtureRound = root.getInt("lastPlayedFixtureRound", st.lastMatchdayWeek)
