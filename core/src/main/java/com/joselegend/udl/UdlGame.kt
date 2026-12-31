@@ -26,7 +26,7 @@ class UdlGame : Game() {
     var playerTeam: Team? = null
     var opponentTeam: Team? = null
     var playerFormation: Formation? = null
-    var playerSquad: List<Int>? = null
+    var playerSquad: MutableList<Int>? = null
     var currentTournament: TournamentState? = null
     var leagueState: LeagueState? = null
     var masterLeague: MasterLeagueState? = null
