@@ -17,14 +17,30 @@ data class LoanRecord(
 
 // ==================== BACKING STORES ====================
 // Global loans survive season rollover (new world shares them).
-// Dev changes are per-world (WeakHashMap) — arrows disappear when world changes.
+// Dev changes and market state are per-world (WeakHashMap) and persisted in ml_save.json.
 
 private val globalLoans = mutableListOf<LoanRecord>()
 
+private data class MarketWorldState(
+    val customAskingPrices: MutableMap<String, Long> = LinkedHashMap(),
+    val listedPlayers: MutableSet<String> = LinkedHashSet(),
+    val freeAgents: MutableList<Player> = mutableListOf()
+)
+
 private object MasterLeagueExtraStore {
     private val changes = WeakHashMap<MasterLeagueState, MutableMap<String, Int>>()
+    private val market = WeakHashMap<MasterLeagueState, MarketWorldState>()
+
     fun changes(ml: MasterLeagueState): MutableMap<String, Int> =
         changes.getOrPut(ml) { LinkedHashMap() }
+
+    fun market(ml: MasterLeagueState): MarketWorldState =
+        market.getOrPut(ml) { MarketWorldState() }
+
+    fun clearAll() {
+        changes.clear()
+        market.clear()
+    }
 }
 
 /** Global list — survives rollover so loans can return automatically at season end. */
@@ -34,6 +50,18 @@ val MasterLeagueState.activeLoans: MutableList<LoanRecord>
 /** Per-world — cleared every week, filled by developPlayers(). */
 val MasterLeagueState.lastWeekChanges: MutableMap<String, Int>
     get() = MasterLeagueExtraStore.changes(this)
+
+/** Per-world custom asking prices keyed by "team:number:name". */
+val MasterLeagueState.customAskingPrices: MutableMap<String, Long>
+    get() = MasterLeagueExtraStore.market(this).customAskingPrices
+
+/** Per-world player keys listed on the transfer market. */
+val MasterLeagueState.listedPlayers: MutableSet<String>
+    get() = MasterLeagueExtraStore.market(this).listedPlayers
+
+/** Per-world free agents pool persisted across saves. */
+val MasterLeagueState.freeAgents: MutableList<Player>
+    get() = MasterLeagueExtraStore.market(this).freeAgents
 
 // ==================== AI TRANSFERS ====================
 
@@ -311,6 +339,30 @@ fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
         }
         sb.append("},\n")
 
+        sb.append("\"customAskingPrices\":{")
+        var fPrice = true
+        for ((key, price) in customAskingPrices) {
+            if (!fPrice) sb.append(",")
+            fPrice = false
+            sb.append("\"${esc(key)}\":$price")
+        }
+        sb.append("},\n")
+
+        sb.append("\"listedPlayers\":[")
+        listedPlayers.toList().forEachIndexed { i, key ->
+            if (i > 0) sb.append(",")
+            sb.append("\"${esc(key)}\"")
+        }
+        sb.append("],\n")
+
+        sb.append("\"freeAgents\":[")
+        freeAgents.forEachIndexed { i, fa ->
+            if (i > 0) sb.append(",")
+            sb.append("{\"n\":\"${esc(fa.name)}\",\"p\":\"${esc(fa.position)}\",")
+            sb.append("\"r\":${fa.rating},\"#\":${fa.number},\"a\":${fa.age}}")
+        }
+        sb.append("],\n")
+
         sb.append("\"loans\":[")
         activeLoans.forEachIndexed { i, loan ->
             if (i > 0) sb.append(",")
@@ -355,7 +407,10 @@ fun MasterLeagueState.saveToFile(path: String = "ml_save.json"): Boolean {
         sb.append("}\n")
 
         sb.append("}\n")
-        Gdx.files.local(path).writeString(sb.toString(), false)
+        val targetFile = Gdx.files.local(path)
+        val tempFile = Gdx.files.local("$path.tmp")
+        tempFile.writeString(sb.toString(), false, "UTF-8")
+        tempFile.moveTo(targetFile)
         Gdx.app?.log("Save", "Saved $path")
         true
     } catch (e: Exception) {
@@ -444,6 +499,42 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
             }
         }
 
+        world.customAskingPrices.clear()
+        val askingNode = root.get("customAskingPrices")
+        if (askingNode != null) {
+            for (entry in askingNode) {
+                val key = entry.name
+                val price = entry.asLong()
+                if (!key.isNullOrBlank() && price > 0L) {
+                    world.customAskingPrices[key] = price
+                }
+            }
+        }
+
+        world.listedPlayers.clear()
+        val listedArr = root.get("listedPlayers")
+        if (listedArr != null && listedArr.isArray) {
+            for (item in listedArr) {
+                val key = item.asString()
+                if (!key.isNullOrBlank()) world.listedPlayers.add(key)
+            }
+        }
+
+        world.freeAgents.clear()
+        val squadNames = world.playerTeam.players.mapTo(hashSetOf()) { it.name }
+        val freeAgentsArr = root.get("freeAgents")
+        if (freeAgentsArr != null && freeAgentsArr.isArray) {
+            for (pNode in freeAgentsArr) {
+                val n = pNode.getString("n", "")
+                if (n.isEmpty() || n in squadNames) continue
+                val pos = pNode.getString("p", "CM")
+                val rating = pNode.getInt("r", 75)
+                val num = pNode.getInt("#", 1)
+                val age = pNode.getInt("a", 25)
+                world.freeAgents.add(Player(n, pos, rating, num, age = age, form = 0))
+            }
+        }
+
         val loansArr = root.get("loans")
         if (loansArr != null && loansArr.isArray) {
             for (ln in loansArr) {
@@ -481,17 +572,17 @@ fun loadMasterLeagueFromFile(path: String = "ml_save.json"): MasterLeagueState? 
         }
 
         world.topScorers.clear()
-val scorersNode = root.get("scorers")
-if (scorersNode != null) {
-    for (leagueEntry in scorersNode) {
-        val leagueName = leagueEntry.name
-        val map = LinkedHashMap<String, Int>()
-        for (playerEntry in leagueEntry) {
-            map[playerEntry.name] = playerEntry.asInt()
+        val scorersNode = root.get("scorers")
+        if (scorersNode != null) {
+            for (leagueEntry in scorersNode) {
+                val leagueName = leagueEntry.name
+                val map = LinkedHashMap<String, Int>()
+                for (playerEntry in leagueEntry) {
+                    map[playerEntry.name] = playerEntry.asInt()
+                }
+                world.topScorers[leagueName] = map
+            }
         }
-        world.topScorers[leagueName] = map
-    }
-}
 
         Gdx.app?.log("Save", "Loaded $path")
         world
@@ -505,4 +596,5 @@ fun deleteMasterLeagueSave(path: String = "ml_save.json") {
     val f = Gdx.files.local(path)
     if (f.exists()) f.delete()
     globalLoans.clear()
+    MasterLeagueExtraStore.clearAll()
 }
