@@ -143,6 +143,8 @@ class SquadScreen(private val game: UdlGame) : Screen {
             game.opponentTeam = null
             when (game.matchContext) {
                 MatchContext.MASTER_LEAGUE -> game.setScreen(MasterLeagueScreen(game))
+                MatchContext.LEAGUE -> game.setScreen(LeagueScreen(game))
+                MatchContext.TOURNAMENT -> game.setScreen(TournamentsScreen(game))
                 else -> game.setScreen(MenuScreen(game))
             }
         } else {
