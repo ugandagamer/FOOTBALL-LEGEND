@@ -8,15 +8,14 @@ import java.io.File
 import java.io.StringWriter
 import java.util.WeakHashMap
 import kotlin.math.max
-import kotlin.math.roundToLong
 import kotlin.random.Random
 
-enum class NegotiationKind { BUY_PLAYER, SELL_PLAYER, LOAN_IN, FREE_AGENT }
-enum class NegotiationStatus { PENDING, ACCEPTED, REJECTED, COUNTERED }
+enum class CalendarNegKind { BUY_PLAYER, SELL_PLAYER, LOAN_IN, FREE_AGENT }
+enum class CalendarNegStatus { PENDING, ACCEPTED, REJECTED, COUNTERED }
 
 data class PendingNegotiation(
     val id: String,
-    val kind: NegotiationKind,
+    val kind: CalendarNegKind,
     val playerName: String,
     val playerPosition: String,
     val playerRating: Int,
@@ -29,7 +28,7 @@ data class PendingNegotiation(
     val useClubBudget: Boolean,
     val createdDay: Int,
     var daysRemaining: Int,
-    var status: NegotiationStatus = NegotiationStatus.PENDING,
+    var status: CalendarNegStatus = CalendarNegStatus.PENDING,
     var resolutionNote: String = ""
 )
 
@@ -66,8 +65,7 @@ object MasterLeagueCalendarOps {
 
     fun isMatchday(ml: MasterLeagueState): Boolean {
         val st = stateFor(ml)
-        val hasFixture = ml.userFixture() != null
-        if (!hasFixture) return false
+        if (ml.userFixture() == null) return false
         return st.lastMatchdayWeek < ml.currentWeek
     }
 
@@ -83,7 +81,7 @@ object MasterLeagueCalendarOps {
 
     fun queueNegotiation(
         ml: MasterLeagueState,
-        kind: NegotiationKind,
+        kind: CalendarNegKind,
         player: Player,
         fromClub: String,
         toClub: String,
@@ -93,7 +91,6 @@ object MasterLeagueCalendarOps {
         negotiationDays: Int = 2
     ): PendingNegotiation {
         val st = stateFor(ml)
-        val days = negotiationDays.coerceIn(1, 5)
         val item = PendingNegotiation(
             id = "NEG-${seq++}",
             kind = kind,
@@ -108,7 +105,7 @@ object MasterLeagueCalendarOps {
             weeklyWage = max(0L, weeklyWage),
             useClubBudget = useClubBudget,
             createdDay = st.absoluteDay,
-            daysRemaining = days
+            daysRemaining = negotiationDays.coerceIn(1, 5)
         )
         st.negotiations.add(item)
         save(ml)
@@ -121,7 +118,7 @@ object MasterLeagueCalendarOps {
         val resolvedNow = mutableListOf<PendingNegotiation>()
 
         for (neg in st.negotiations) {
-            if (neg.status != NegotiationStatus.PENDING) continue
+            if (neg.status != CalendarNegStatus.PENDING) continue
             neg.daysRemaining -= 1
             if (neg.daysRemaining <= 0) {
                 resolveNegotiation(ml, neg, rng)
@@ -129,9 +126,8 @@ object MasterLeagueCalendarOps {
             }
         }
 
-        // Keep only pending + last 15 resolved items so history stays bounded
-        val pending = st.negotiations.filter { it.status == NegotiationStatus.PENDING }
-        val done = st.negotiations.filter { it.status != NegotiationStatus.PENDING }.takeLast(15)
+        val pending = st.negotiations.filter { it.status == CalendarNegStatus.PENDING }
+        val done = st.negotiations.filter { it.status != CalendarNegStatus.PENDING }.takeLast(15)
         st.negotiations.clear()
         st.negotiations.addAll(pending)
         st.negotiations.addAll(done)
@@ -145,22 +141,22 @@ object MasterLeagueCalendarOps {
         neg: PendingNegotiation,
         rng: Random
     ) {
-        val st = ManagerBoardOps.stateFor(ml)
+        val boardSt = ManagerBoardOps.stateFor(ml)
         val playerClub = ml.playerTeam
 
         when (neg.kind) {
-            NegotiationKind.BUY_PLAYER, NegotiationKind.LOAN_IN, NegotiationKind.FREE_AGENT -> {
+            CalendarNegKind.BUY_PLAYER, CalendarNegKind.LOAN_IN, CalendarNegKind.FREE_AGENT -> {
                 val sellerTeam = ml.allLeagues.values.asSequence()
                     .flatMap { it.teams.asSequence() }
                     .firstOrNull { it.name == neg.fromClub }
 
                 val candidate: Player? = when (neg.kind) {
-                    NegotiationKind.FREE_AGENT -> ml.freeAgents.firstOrNull { it.name == neg.playerName }
+                    CalendarNegKind.FREE_AGENT -> ml.freeAgents.firstOrNull { it.name == neg.playerName }
                     else -> sellerTeam?.players?.firstOrNull { it.name == neg.playerName }
                 }
 
                 if (candidate == null) {
-                    neg.status = NegotiationStatus.REJECTED
+                    neg.status = CalendarNegStatus.REJECTED
                     neg.resolutionNote = "${neg.playerName} no longer available"
                     recordOutcome(ml, "transfer", "Negotiation Failed", neg.resolutionNote)
                     return
@@ -168,46 +164,45 @@ object MasterLeagueCalendarOps {
 
                 val ovrGap = candidate.effectiveRating - playerClub.overall
                 val acceptChance = when (neg.kind) {
-                    NegotiationKind.FREE_AGENT -> 0.88f
-                    NegotiationKind.LOAN_IN -> (0.76f - ovrGap * 0.02f).coerceIn(0.25f, 0.92f)
+                    CalendarNegKind.FREE_AGENT -> 0.88f
+                    CalendarNegKind.LOAN_IN -> (0.76f - ovrGap * 0.02f).coerceIn(0.25f, 0.92f)
                     else -> (0.70f - ovrGap * 0.025f).coerceIn(0.18f, 0.90f)
                 }
 
                 if (rng.nextFloat() > acceptChance) {
-                    neg.status = NegotiationStatus.REJECTED
+                    neg.status = CalendarNegStatus.REJECTED
                     neg.resolutionNote = "${neg.fromClub} rejected offer for ${neg.playerName}"
                     recordOutcome(ml, "transfer", "Offer Rejected", neg.resolutionNote)
                     return
                 }
 
-                val cost = if (neg.kind == NegotiationKind.FREE_AGENT) 0L else neg.fee
+                val cost = if (neg.kind == CalendarNegKind.FREE_AGENT) 0L else neg.fee
                 if (neg.useClubBudget) {
                     if (ml.budget.toLong() < cost) {
-                        neg.status = NegotiationStatus.REJECTED
+                        neg.status = CalendarNegStatus.REJECTED
                         neg.resolutionNote = "Insufficient club budget for ${neg.playerName}"
                         recordOutcome(ml, "transfer", "Deal Collapsed", neg.resolutionNote)
                         return
                     }
                     ml.budget = (ml.budget.toLong() - cost).coerceAtLeast(0L).toInt()
                 } else {
-                    if (st.managerWallet < cost) {
-                        neg.status = NegotiationStatus.REJECTED
+                    if (boardSt.managerWallet < cost) {
+                        neg.status = CalendarNegStatus.REJECTED
                         neg.resolutionNote = "Insufficient wallet for ${neg.playerName}"
                         recordOutcome(ml, "transfer", "Deal Collapsed", neg.resolutionNote)
                         return
                     }
-                    st.managerWallet -= cost
+                    boardSt.managerWallet -= cost
                 }
 
-                // Real roster mutation
                 when (neg.kind) {
-                    NegotiationKind.FREE_AGENT -> ml.freeAgents.removeAll { it.name == candidate.name }
+                    CalendarNegKind.FREE_AGENT -> ml.freeAgents.removeAll { it.name == candidate.name }
                     else -> sellerTeam?.players?.removeAll { it.name == candidate.name }
                 }
                 if (playerClub.players.none { it.name == candidate.name }) {
                     playerClub.players.add(candidate)
                 }
-                ml.contractYears[candidate.name] = if (neg.kind == NegotiationKind.LOAN_IN) 1 else 3
+                ml.contractYears[candidate.name] = if (neg.kind == CalendarNegKind.LOAN_IN) 1 else 3
                 ml.transferLog.add(
                     TransferRecord(
                         season = ml.seasonNumber,
@@ -215,30 +210,30 @@ object MasterLeagueCalendarOps {
                         playerName = candidate.name,
                         fromTeam = neg.fromClub,
                         toTeam = playerClub.name,
-                        fee = cost
+                        fee = cost.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                     )
                 )
 
-                neg.status = NegotiationStatus.ACCEPTED
+                neg.status = CalendarNegStatus.ACCEPTED
                 neg.resolutionNote = "${candidate.name} signed for $${"%,d".format(cost)}"
                 recordOutcome(ml, "transfer", "Deal Completed", neg.resolutionNote)
             }
 
-            NegotiationKind.SELL_PLAYER -> {
+            CalendarNegKind.SELL_PLAYER -> {
                 val targetPlayer = playerClub.players.firstOrNull { it.name == neg.playerName }
                 val buyerTeam = ml.allLeagues.values.asSequence()
                     .flatMap { it.teams.asSequence() }
                     .firstOrNull { it.name == neg.toClub }
 
                 if (targetPlayer == null || buyerTeam == null) {
-                    neg.status = NegotiationStatus.REJECTED
+                    neg.status = CalendarNegStatus.REJECTED
                     neg.resolutionNote = "Sale of ${neg.playerName} cancelled"
                     recordOutcome(ml, "transfer", "Sale Cancelled", neg.resolutionNote)
                     return
                 }
 
                 if (rng.nextFloat() > 0.78f) {
-                    neg.status = NegotiationStatus.REJECTED
+                    neg.status = CalendarNegStatus.REJECTED
                     neg.resolutionNote = "${neg.toClub} walked away from ${neg.playerName}"
                     recordOutcome(ml, "transfer", "Sale Failed", neg.resolutionNote)
                     return
@@ -248,8 +243,7 @@ object MasterLeagueCalendarOps {
                 if (buyerTeam.players.none { it.name == targetPlayer.name }) {
                     buyerTeam.players.add(targetPlayer)
                 }
-                ml.budget = (ml.budget.toLong() + neg.fee)
-                    .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                ml.budget = (ml.budget.toLong() + neg.fee).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 ml.transferLog.add(
                     TransferRecord(
                         season = ml.seasonNumber,
@@ -257,11 +251,11 @@ object MasterLeagueCalendarOps {
                         playerName = targetPlayer.name,
                         fromTeam = playerClub.name,
                         toTeam = buyerTeam.name,
-                        fee = neg.fee
+                        fee = neg.fee.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                     )
                 )
 
-                neg.status = NegotiationStatus.ACCEPTED
+                neg.status = CalendarNegStatus.ACCEPTED
                 neg.resolutionNote = "${targetPlayer.name} sold to ${buyerTeam.name} (+$${"%,d".format(neg.fee)})"
                 recordOutcome(ml, "transfer", "Player Sold", neg.resolutionNote)
             }
@@ -283,9 +277,6 @@ object MasterLeagueCalendarOps {
         )
     }
 
-    /**
-     * Returns real current-round fixtures from all leagues EXCLUDING the user's own match.
-     */
     fun bettableFixtures(ml: MasterLeagueState): List<LeagueFixtureBetItem> {
         val userTeamName = ml.playerTeam.name
         val results = mutableListOf<LeagueFixtureBetItem>()
@@ -294,8 +285,7 @@ object MasterLeagueCalendarOps {
             val roundIdx = ls.currentRound
             val fixtures = ls.fixtures
             if (roundIdx !in fixtures.indices) continue
-            val roundMatches = fixtures[roundIdx]
-            for (pair in roundMatches) {
+            for (pair in fixtures[roundIdx]) {
                 val home = ls.teams.getOrNull(pair.first) ?: continue
                 val away = ls.teams.getOrNull(pair.second) ?: continue
                 if (home.name == userTeamName || away.name == userTeamName) continue
@@ -323,8 +313,6 @@ object MasterLeagueCalendarOps {
         st.lastMatchdayWeek = ml.currentWeek
         save(ml)
     }
-
-    // -------- LibGDX-safe persistence --------
 
     private fun fileFor(ml: MasterLeagueState): File {
         val basePath = runCatching { Gdx.files?.localStoragePath }
@@ -378,29 +366,30 @@ object MasterLeagueCalendarOps {
             st.negotiations.clear()
             var node: JsonValue? = root.get("negotiations")?.child
             while (node != null) {
+                val n = node
                 st.negotiations.add(
                     PendingNegotiation(
-                        id = node.getString("id", ""),
-                        kind = runCatching { NegotiationKind.valueOf(node.getString("kind", "BUY_PLAYER")) }
-                            .getOrDefault(NegotiationKind.BUY_PLAYER),
-                        playerName = node.getString("playerName", ""),
-                        playerPosition = node.getString("playerPosition", "CM"),
-                        playerRating = node.getInt("playerRating", 75),
-                        playerAge = node.getInt("playerAge", 24),
-                        playerNumber = node.getInt("playerNumber", 10),
-                        fromClub = node.getString("fromClub", ""),
-                        toClub = node.getString("toClub", ""),
-                        fee = node.getLong("fee", 0L),
-                        weeklyWage = node.getLong("weeklyWage", 0L),
-                        useClubBudget = node.getBoolean("useClubBudget", true),
-                        createdDay = node.getInt("createdDay", st.absoluteDay),
-                        daysRemaining = node.getInt("daysRemaining", 1),
-                        status = runCatching { NegotiationStatus.valueOf(node.getString("status", "PENDING")) }
-                            .getOrDefault(NegotiationStatus.PENDING),
-                        resolutionNote = node.getString("resolutionNote", "")
+                        id = n.getString("id", ""),
+                        kind = runCatching { CalendarNegKind.valueOf(n.getString("kind", "BUY_PLAYER")) }
+                            .getOrDefault(CalendarNegKind.BUY_PLAYER),
+                        playerName = n.getString("playerName", ""),
+                        playerPosition = n.getString("playerPosition", "CM"),
+                        playerRating = n.getInt("playerRating", 75),
+                        playerAge = n.getInt("playerAge", 24),
+                        playerNumber = n.getInt("playerNumber", 10),
+                        fromClub = n.getString("fromClub", ""),
+                        toClub = n.getString("toClub", ""),
+                        fee = n.getLong("fee", 0L),
+                        weeklyWage = n.getLong("weeklyWage", 0L),
+                        useClubBudget = n.getBoolean("useClubBudget", true),
+                        createdDay = n.getInt("createdDay", st.absoluteDay),
+                        daysRemaining = n.getInt("daysRemaining", 1),
+                        status = runCatching { CalendarNegStatus.valueOf(n.getString("status", "PENDING")) }
+                            .getOrDefault(CalendarNegStatus.PENDING),
+                        resolutionNote = n.getString("resolutionNote", "")
                     )
                 )
-                node = node.next
+                node = n.next
             }
         }
     }
