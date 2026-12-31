@@ -128,7 +128,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     else -> BetOutcome.DRAW
                 }
                 val userMatchKey = "${ml.userLeagueName}:R${ml.currentWeek}:${res.homeTeam.name}v${res.awayTeam.name}"
-                ManagerBoardOps.settleMatchBets(ml, userMatchKey, userOutcome, userMatchKey)
+                ManagerBoardOps.settleMatchBets(ml, userMatchKey, userOutcome)
                 settleOtherFixtureBets(ml)
 
                 ml.developPlayers()
@@ -329,7 +329,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 matchRes.homeScore < matchRes.awayScore -> BetOutcome.AWAY_WIN
                 else -> BetOutcome.DRAW
             }
-            ManagerBoardOps.settleMatchBets(ml, key, outcome, key)
+            ManagerBoardOps.settleMatchBets(ml, key, outcome)
         }
     }
 
@@ -1151,8 +1151,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
-    // ============ BETTING TAB (OTHER FIXTURES ONLY) ============
-
     private fun drawStakeChipsShapes(w: Float, chipY: Float, chipH: Float) {
         val stakes = listOf(100_000L, 250_000L, 500_000L, 1_000_000L)
         val gap = 8f
@@ -1243,8 +1241,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             }
         }
     }
-
-    // ============ EXISTING TABS ============
 
     private fun drawChipsShapes(ml: MasterLeagueState, active: String, w: Float, chipY: Float, chipH: Float) {
         val leagues = ml.allLeagues.keys.toList()
@@ -1481,8 +1477,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             y -= h
         }
     }
-
-    // ============ HELPERS ============
 
     private fun roundedGradient(shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float, radius: Float, topColor: Color, bottomColor: Color, steps: Int) {
         val r = radius.coerceAtMost(min(w, h) / 2f)
