@@ -6,7 +6,11 @@ import com.badlogic.gdx.utils.JsonValue
 import com.badlogic.gdx.utils.JsonWriter
 import java.io.File
 import java.io.StringWriter
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import java.util.WeakHashMap
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.random.Random
 
@@ -47,6 +51,7 @@ data class CalendarRuntimeState(
     var absoluteDay: Int = 1,
     var matchdayInterval: Int = 7,
     var lastMatchdayWeek: Int = -1,
+    var lastPlayedFixtureRound: Int = -1,
     val negotiations: MutableList<PendingNegotiation> = mutableListOf(),
     val recentOutcomes: MutableList<String> = mutableListOf()
 )
@@ -55,28 +60,74 @@ object MasterLeagueCalendarOps {
     private val states = WeakHashMap<MasterLeagueState, CalendarRuntimeState>()
     private var seq = 1L
 
+    private val dateFmt = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
+    private val timeSlots = listOf(
+        LocalTime.of(14, 30),
+        LocalTime.of(17, 0),
+        LocalTime.of(19, 30),
+        LocalTime.of(22, 0)
+    )
+
+    fun seasonStartDate(seasonNumber: Int): LocalDate {
+        val year = 2026 + max(0, seasonNumber - 1)
+        // Saturday mid-August season opener
+        var d = LocalDate.of(year, 8, 15)
+        while (d.dayOfWeek.value != 6) d = d.plusDays(1)
+        return d
+    }
+
+    fun currentDate(ml: MasterLeagueState): LocalDate {
+        val st = stateFor(ml)
+        val dayOffset = max(0, st.absoluteDay - 1).toLong()
+        return seasonStartDate(ml.seasonNumber).plusDays(dayOffset)
+    }
+
+    fun fixtureKickoffTime(ml: MasterLeagueState, round: Int, homeName: String, awayName: String): LocalTime {
+        val hash = abs((round * 31 + homeName.hashCode() * 7 + awayName.hashCode()))
+        return timeSlots[hash % timeSlots.size]
+    }
+
+    fun fixtureDateTimeLabel(ml: MasterLeagueState): String {
+        val fix = ml.userFixture() ?: return "No fixture scheduled"
+        val st = stateFor(ml)
+        val round = ml.currentWeek
+        val daysUntilMatchday = ((st.matchdayInterval - ((st.absoluteDay - 1) % st.matchdayInterval)) % st.matchdayInterval)
+        val matchDate = currentDate(ml).plusDays(daysUntilMatchday.toLong())
+        val home = ml.playerTeam.name
+        val away = fix.opponent?.name ?: "OPP"
+        val time = fixtureKickoffTime(ml, round, home, away)
+        return "${matchDate.format(dateFmt)} · ${time} EAT"
+    }
+
     fun stateFor(ml: MasterLeagueState): CalendarRuntimeState =
         states.getOrPut(ml) {
             CalendarRuntimeState(
                 absoluteDay = max(1, ml.currentWeek * 7 + 1),
-                lastMatchdayWeek = ml.currentWeek - 1
+                lastMatchdayWeek = ml.currentWeek - 1,
+                lastPlayedFixtureRound = ml.currentWeek - 1
             )
         }
 
+    /**
+     * True ONLY when there is an unplayed fixture for the current week AND
+     * we are on the matchday slot (day 7 of the cycle, or after stepping to matchday).
+     */
     fun isMatchday(ml: MasterLeagueState): Boolean {
         val st = stateFor(ml)
         if (ml.userFixture() == null) return false
-        return st.lastMatchdayWeek < ml.currentWeek
+        if (st.lastPlayedFixtureRound >= ml.currentWeek) return false
+        val dayInCycle = ((st.absoluteDay - 1) % st.matchdayInterval) + 1
+        return dayInCycle == st.matchdayInterval
     }
 
     fun actionButtonLabel(ml: MasterLeagueState): String =
-        if (isMatchday(ml)) "MATCHDAY" else "NEXT DAY"
+        if (isMatchday(ml)) "PLAY MATCH" else "NEXT DAY"
 
     fun calendarLabel(ml: MasterLeagueState): String {
         val st = stateFor(ml)
-        val dayInWeek = ((st.absoluteDay - 1) % 7) + 1
-        val tag = if (isMatchday(ml)) "MATCHDAY" else "D$dayInWeek"
-        return "S${ml.seasonNumber} · W${ml.currentWeek + 1} · $tag"
+        val dateStr = currentDate(ml).format(dateFmt)
+        val tag = if (isMatchday(ml)) "MATCHDAY" else "W${ml.currentWeek + 1}"
+        return "$dateStr · $tag"
     }
 
     fun queueNegotiation(
@@ -112,11 +163,20 @@ object MasterLeagueCalendarOps {
         return item
     }
 
+    /**
+     * Advances 1 real calendar day. If a fixture was already marked played for the
+     * current week and we wrap past the matchday cycle, advances ml.currentWeek once.
+     */
     fun advanceDay(ml: MasterLeagueState, rng: Random = Random.Default): List<PendingNegotiation> {
         val st = stateFor(ml)
         st.absoluteDay += 1
-        val resolvedNow = mutableListOf<PendingNegotiation>()
 
+        val dayInCycle = ((st.absoluteDay - 1) % st.matchdayInterval) + 1
+        if (dayInCycle == 1 && st.lastPlayedFixtureRound >= ml.currentWeek) {
+            ml.currentWeek += 1
+        }
+
+        val resolvedNow = mutableListOf<PendingNegotiation>()
         for (neg in st.negotiations) {
             if (neg.status != CalendarNegStatus.PENDING) continue
             neg.daysRemaining -= 1
@@ -311,6 +371,7 @@ object MasterLeagueCalendarOps {
     fun markMatchdayCompleted(ml: MasterLeagueState) {
         val st = stateFor(ml)
         st.lastMatchdayWeek = ml.currentWeek
+        st.lastPlayedFixtureRound = ml.currentWeek
         save(ml)
     }
 
@@ -329,6 +390,10 @@ object MasterLeagueCalendarOps {
             w.`object`()
                 .set("absoluteDay", st.absoluteDay)
                 .set("lastMatchdayWeek", st.lastMatchdayWeek)
+                .set("lastPlayedFixtureRound", st.lastPlayedFixtureRound)
+                .array("recentOutcomes")
+            for (o in st.recentOutcomes) w.value(o)
+            w.pop()
                 .array("negotiations")
             for (n in st.negotiations) {
                 w.`object`()
@@ -363,13 +428,24 @@ object MasterLeagueCalendarOps {
             val root: JsonValue = JsonReader().parse(f.readText())
             st.absoluteDay = root.getInt("absoluteDay", st.absoluteDay)
             st.lastMatchdayWeek = root.getInt("lastMatchdayWeek", st.lastMatchdayWeek)
+            st.lastPlayedFixtureRound = root.getInt("lastPlayedFixtureRound", st.lastMatchdayWeek)
+            st.recentOutcomes.clear()
+            var outNode: JsonValue? = root.get("recentOutcomes")?.child
+            while (outNode != null) {
+                outNode.asString()?.let { st.recentOutcomes.add(it) }
+                outNode = outNode.next
+            }
             st.negotiations.clear()
             var node: JsonValue? = root.get("negotiations")?.child
             while (node != null) {
                 val n = node
+                val id = n.getString("id", "")
+                id.removePrefix("NEG-").toLongOrNull()?.let { num ->
+                    if (num >= seq) seq = num + 1L
+                }
                 st.negotiations.add(
                     PendingNegotiation(
-                        id = n.getString("id", ""),
+                        id = id,
                         kind = runCatching { CalendarNegKind.valueOf(n.getString("kind", "BUY_PLAYER")) }
                             .getOrDefault(CalendarNegKind.BUY_PLAYER),
                         playerName = n.getString("playerName", ""),
