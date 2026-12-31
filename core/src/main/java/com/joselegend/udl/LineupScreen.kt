@@ -34,9 +34,9 @@ class LineupScreen(private val game: UdlGame) : Screen {
     private var hForm: Formation = game.playerFormation ?: Db.formationByName("4-3-3") ?: allFormations.first()
     private var aForm: Formation = Db.formationByName("4-3-3") ?: allFormations.first()
 
-    private val hXI: List<Player> = SquadExtras.starters(hTeam, game.playerSquad)
+    private var hXI: List<Player> = SquadExtras.starters(hTeam, game.playerSquad)
     private val aXI: List<Player> = SquadExtras.starters(aTeam, null)
-    private val hBench: List<Player> = SquadExtras.bench(hTeam, game.playerSquad)
+    private var hBench: List<Player> = SquadExtras.bench(hTeam, game.playerSquad)
     private val aBench: List<Player> = SquadExtras.bench(aTeam, null)
 
     private var hPairs: List<Pair<FormPos, Player>> = assignToFormation(hForm, hXI)
@@ -122,6 +122,8 @@ class LineupScreen(private val game: UdlGame) : Screen {
         animTime = 0f
         skipped = false
         formSwitchFlash = 0f
+        syncCommittedMasterLeagueLineup()
+
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
@@ -130,7 +132,6 @@ class LineupScreen(private val game: UdlGame) : Screen {
                 downAction = null
                 pressedId = null
                 val w = viewport.worldWidth
-                val h = viewport.worldHeight
                 val b = bounds()
 
                 val skipRect = Rectangle(w - 148f, 10f, 136f, 40f)
@@ -196,6 +197,27 @@ class LineupScreen(private val game: UdlGame) : Screen {
     override fun dispose() {}
     override fun resize(w: Int, h: Int) { viewport.update(w, h, true) }
 
+    private fun syncCommittedMasterLeagueLineup() {
+        val ml = game.masterLeague ?: return
+        if (game.matchContext != MatchContext.MASTER_LEAGUE) return
+
+        val restoredLabel = BestElevenCommitter.restoreOrder(game, ml)
+        val roster = ml.playerTeam.players
+        if (roster.isNotEmpty()) {
+            hXI = roster.take(11)
+            hBench = roster.drop(11)
+        }
+        if (restoredLabel != null) {
+            val matched = Db.formationByName(restoredLabel)
+                ?: allFormations.firstOrNull { formationLabel(it) == restoredLabel }
+            if (matched != null) {
+                hForm = matched
+                game.playerFormation = matched
+            }
+        }
+        hPairs = assignToFormation(hForm, hXI)
+    }
+
     private fun goToMatch() { game.setScreen(MatchScreen(game)) }
 
     private fun applyFormation(form: Formation, isAway: Boolean) {
@@ -204,6 +226,13 @@ class LineupScreen(private val game: UdlGame) : Screen {
             aPairs = assignToFormation(aForm, aXI)
         } else {
             hForm = form
+            game.playerFormation = form
+            val ml = game.masterLeague
+            if (ml != null && game.matchContext == MatchContext.MASTER_LEAGUE) {
+                val committed = BestElevenCommitter.commit(game, ml, form.name, saveToDisk = true)
+                hXI = committed.startingEleven
+                hBench = committed.bench
+            }
             hPairs = assignToFormation(hForm, hXI)
         }
     }
@@ -877,7 +906,6 @@ class LineupScreen(private val game: UdlGame) : Screen {
         val e = easeOutCubic(local(tt, R_BANNER_START, R_BANNER_DUR)) * teamAlpha
         val gold = Palette.ACCENT_GOLD
 
-        // cards (glass)
         drawGlassPanel(teamCard.x + offX, teamCard.y, teamCard.width, teamCard.height, 12f,
             0f, 0f, 0f, 0.38f, 0.25f)
         drawGlassPanel(formCard.x + offX, formCard.y, formCard.width, formCard.height, 12f,
@@ -887,18 +915,15 @@ class LineupScreen(private val game: UdlGame) : Screen {
 
         if (e <= 0.004f) return
 
-        // gold underline under team name / above OVR
         game.shapes.color.set(gold.r, gold.g, gold.b, 0.95f * e)
         game.shapes.rect(teamCard.x + offX + 20f, teamCard.y + 22f, teamCard.width - 40f, 2.4f)
 
-        // cycle button
         val cr = cycleFormationRect(b)
         val cycleX = cr.x + offX
         val pressedCycle = pressedId == "form_cycle"
         drawGlassPanel(cycleX, cr.y - if (pressedCycle) 2f else 0f, cr.width, cr.height, 8f,
             0.10f, 0.14f, 0.22f, 0.90f * e, 0.20f)
 
-        // chips
         formationChipRects(b).forEachIndexed { idx, (rect, f) ->
             val cx = rect.x + offX
             val pressed = pressedId == "form_$idx"
@@ -916,7 +941,6 @@ class LineupScreen(private val game: UdlGame) : Screen {
             }
         }
 
-        // league emblem (moved from text pass!)
         val lcx = leagueCard.x + offX + leagueCard.width / 2f
         val lcy = leagueCard.y + 80f
         drawLeagueEmblem(lcx, lcy, 38f, team, e)
@@ -927,7 +951,6 @@ class LineupScreen(private val game: UdlGame) : Screen {
         team: Team, form: Formation,
         tt: Float, teamAlpha: Float
     ) {
-        val w = b.rightW
         val e = easeOutCubic(local(tt, R_BANNER_START, R_BANNER_DUR)) * teamAlpha
         if (e <= 0.004f) return
         val gold = Palette.ACCENT_GOLD
@@ -937,19 +960,15 @@ class LineupScreen(private val game: UdlGame) : Screen {
         val leagueCard = leagueCardRect(b)
         val cx = teamCard.x + offX + teamCard.width / 2f
 
-        // team name
         val displayName = fitText(team.name.uppercase(), teamCard.width - 28f, 1.02f)
         drawCentered(displayName, cx, teamCard.y + 70f, 1.02f, Color(1f, 1f, 1f, e))
 
-        // OVR
         val ovrLabel = "OVR ${team.overall}"
         drawCentered(ovrLabel, cx, teamCard.y + 44f, 0.80f, Color(gold.r, gold.g, gold.b, e))
 
-        // formation title / label
         drawCentered("FORMATION", cx, formCard.y + 148f, 0.56f, Color(1f, 1f, 1f, 0.75f * e))
         drawCentered(formationLabel(form), cx, formCard.y + 116f, 1.05f, Color(1f, 1f, 1f, e))
 
-        // cycle button text
         val cr = cycleFormationRect(b)
         val pressedCycle = pressedId == "form_cycle"
         drawCentered("SWITCH FORMATION",
@@ -957,7 +976,6 @@ class LineupScreen(private val game: UdlGame) : Screen {
             cr.y - (if (pressedCycle) 2f else 0f) + 23f,
             0.62f, Color(1f, 1f, 1f, 0.95f * e))
 
-        // chips labels
         formationChipRects(b).forEachIndexed { idx, (rect, f) ->
             val rcx = rect.x + offX
             val pressed = pressedId == "form_$idx"
@@ -967,7 +985,6 @@ class LineupScreen(private val game: UdlGame) : Screen {
             drawCentered(formationLabel(f), rcx + rect.width / 2f, rect.y + yOff + 20f, 0.64f, tc)
         }
 
-        // league code
         val lcx = leagueCard.x + offX + leagueCard.width / 2f
         val code = team.league.uppercase().take(3)
         drawCentered(code, lcx, leagueCard.y + 20f, 0.72f, Color(1f, 1f, 1f, 0.92f * e))
