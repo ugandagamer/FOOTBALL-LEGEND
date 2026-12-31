@@ -477,7 +477,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 "sendCounter" -> {
                     val neg = MasterLeagueCalendarOps.queueNegotiation(
                         ml = ml,
-                        kind = CalendarNegKind.SELL_TO_CLUB,
+                        kind = CalendarNegKind.SELL_PLAYER,
                         player = offer.player,
                         fromClub = ml.playerTeam.name,
                         toClub = offer.fromTeam.name,
@@ -575,14 +575,13 @@ class TransferScreen(private val game: UdlGame) : Screen {
                     val kind = when {
                         isFreeAgentNegotiation -> CalendarNegKind.FREE_AGENT
                         isLoanMode -> CalendarNegKind.LOAN_IN
-                        else -> CalendarNegKind.BUY_FROM_CLUB
+                        else -> CalendarNegKind.BUY_PLAYER
                     }
                     val feeToQueue = when (kind) {
                         CalendarNegKind.FREE_AGENT -> 0L
                         CalendarNegKind.LOAN_IN -> (effectiveAskingPrice(ml, offer.player, offer.fromTeam) * 0.05).roundToLong()
-                        CalendarNegKind.BUY_FROM_CLUB -> draftFee
-                        CalendarNegKind.SELL_TO_CLUB -> draftFee
-                        CalendarNegKind.TRIGGER_BUY_CLAUSE -> draftFee
+                        CalendarNegKind.BUY_PLAYER, CalendarNegKind.SELL_PLAYER -> draftFee
+                        else -> draftFee
                     }
                     val neg = MasterLeagueCalendarOps.queueNegotiation(
                         ml = ml,
