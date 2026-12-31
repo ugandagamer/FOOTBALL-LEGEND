@@ -30,6 +30,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
     private var downTarget: HitTarget? = null
     private var touchMoved = false
     private var pressedSpec: CardSpec? = null
+    private var pressedContinueLeague = false
 
     // Ticker cache (refreshed in show())
     private var cachedTransfers: List<TransferRecord> = emptyList()
@@ -37,7 +38,8 @@ class MenuScreen(private val game: UdlGame) : Screen {
     private data class HitTarget(
         val rect: Rectangle,
         val action: () -> Unit,
-        val spec: CardSpec? = null
+        val spec: CardSpec? = null,
+        val isContinueLeague: Boolean = false
     )
 
     private enum class Emblem { CAREER, BALL, GEAR, SHIELD, CARD, CUP, JERSEY, CROWN, NEWS }
@@ -80,7 +82,15 @@ class MenuScreen(private val game: UdlGame) : Screen {
     private val leagueCard = CardSpec(
         "PLAY LEAGUE", "Premier League, La Liga & more",
         Color(0.25f, 0.68f, 1f, 1f), Color(0.06f, 0.36f, 0.78f, 1f), Emblem.SHIELD
-    ) { it.setScreen(LeagueSelectScreen(it)) }
+    ) { game ->
+        val savedLeague = game.leagueState
+        if (savedLeague != null && !savedLeague.isComplete()) {
+            game.matchContext = MatchContext.LEAGUE
+            game.setScreen(LeagueScreen(game))
+        } else {
+            game.setScreen(LeagueSelectScreen(game))
+        }
+    }
 
     private val transferCard = CardSpec(
         "TRANSFERS", "Improve your squad",
@@ -124,6 +134,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 touchMoved = false
                 downTarget = hitTargets.firstOrNull { it.rect.contains(tmp.x, tmp.y) }
                 pressedSpec = downTarget?.spec
+                pressedContinueLeague = downTarget?.isContinueLeague == true
                 return true
             }
 
@@ -132,6 +143,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) {
                     touchMoved = true
                     pressedSpec = null
+                    pressedContinueLeague = false
                     downTarget = null
                 }
                 return true
@@ -141,6 +153,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 if (!touchMoved) downTarget?.action?.invoke()
                 downTarget = null
                 pressedSpec = null
+                pressedContinueLeague = false
                 return true
             }
         }
@@ -195,14 +208,18 @@ class MenuScreen(private val game: UdlGame) : Screen {
 
         hitTargets.clear()
 
+        val ls = game.leagueState
+        val hasSavedLeague = ls != null && !ls.isComplete()
+
         val margin = 20f
         val gap = 12f
         val topBarH = 78f
-        val contentTop = h - topBarH - 12f
+        val continueBarH = if (hasSavedLeague) 42f else 0f
+        val contentTop = h - topBarH - continueBarH - (if (hasSavedLeague) 14f else 12f)
         val usable = w - margin * 2f
-        val row1H = 200f
-        val row2H = 190f
-        val row3H = 140f
+        val row1H = if (hasSavedLeague) 186f else 200f
+        val row2H = if (hasSavedLeague) 176f else 190f
+        val row3H = if (hasSavedLeague) 130f else 140f
         val bigW = usable * 0.46f
         val smallW = (usable - bigW - gap * 2f) / 2f
         val thirdW = (usable - gap * 2f) / 3f
@@ -210,6 +227,20 @@ class MenuScreen(private val game: UdlGame) : Screen {
         val row1Y = contentTop - row1H
         val row2Y = row1Y - gap - row2H
         val row3Y = row2Y - gap - row3H
+
+        val continueRect = Rectangle(margin, h - topBarH - continueBarH - 6f, usable, continueBarH)
+        if (hasSavedLeague) {
+            hitTargets.add(
+                HitTarget(
+                    rect = continueRect,
+                    action = {
+                        game.matchContext = MatchContext.LEAGUE
+                        game.setScreen(LeagueScreen(game))
+                    },
+                    isContinueLeague = true
+                )
+            )
+        }
 
         val laid = mutableListOf<LaidOut>()
 
@@ -257,7 +288,6 @@ class MenuScreen(private val game: UdlGame) : Screen {
         val team = game.playerTeam ?: Db.allTeams().first()
         val career = game.career
         val ml = game.masterLeague
-        val ls = game.leagueState
         val titles = career.leagueTitles + career.cupTitles + career.tournamentTitles
 
         val tickerTransfers = recentTransfers()
@@ -272,6 +302,15 @@ class MenuScreen(private val game: UdlGame) : Screen {
 
         game.shapes.setColor(0.04f, 0.06f, 0.1f, 0.94f)
         game.shapes.rect(0f, h - topBarH, w, topBarH)
+
+        if (hasSavedLeague) {
+            val yOff = if (pressedContinueLeague) -2f else 0f
+            Ui.shadow(game.shapes, continueRect.x, continueRect.y + yOff, continueRect.width, continueRect.height, 10f, 0.35f)
+            roundedGradient(
+                game.shapes, continueRect.x, continueRect.y + yOff, continueRect.width, continueRect.height, 10f,
+                Color(1f, 0.85f, 0.32f, 1f), Color(0.82f, 0.56f, 0.08f, 1f), 12
+            )
+        }
 
         for (x in iconXs) {
             roundedRect(game.shapes, x, iconY, iconSize, iconSize, 8f, Color(0.16f, 0.21f, 0.3f, 1f))
@@ -328,7 +367,19 @@ class MenuScreen(private val game: UdlGame) : Screen {
         val ban2Prog = (titles / 5f).coerceIn(0.08f, 1f)
         roundedRect(game.shapes, ban2X + 8f, pillY + 6f, banW - 16f, 6f, 3f, Color(0f, 0f, 0f, 0.45f))
         roundedRect(game.shapes, ban2X + 8f, pillY + 6f, (banW - 16f) * ban2Prog, 6f, 3f, Color(0.4f, 0.95f, 0.5f, 1f))
-        hitTargets.add(HitTarget(Rectangle(ban2X, pillY, banW, banH), { game.setScreen(TournamentsScreen(game)) }))
+        hitTargets.add(
+            HitTarget(
+                Rectangle(ban2X, pillY, banW, banH),
+                {
+                    if (hasSavedLeague) {
+                        game.matchContext = MatchContext.LEAGUE
+                        game.setScreen(LeagueScreen(game))
+                    } else {
+                        game.setScreen(TournamentsScreen(game))
+                    }
+                }
+            )
+        )
 
         roundedGradient(
             game.shapes, gemsX, pillsY, gemsW, pillsH, 10f,
@@ -417,6 +468,13 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Line)
 
+        if (hasSavedLeague) {
+            val yOff = if (pressedContinueLeague) -2f else 0f
+            roundedRectOutline(
+                game.shapes, continueRect.x, continueRect.y + yOff, continueRect.width, continueRect.height,
+                10f, Color(1f, 0.95f, 0.72f, 0.9f)
+            )
+        }
         for (c in laid) {
             val outlineColor = if (c.spec === pressedSpec) Color(1f, 0.95f, 0.7f, 1f) else Color(1f, 1f, 1f, 0.85f)
             roundedRectOutline(game.shapes, c.x, c.y, c.w, c.h, 12f, outlineColor)
@@ -430,6 +488,18 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
+        if (hasSavedLeague && ls != null) {
+            val yOff = if (pressedContinueLeague) -2f else 0f
+            val label = "CONTINUE ${ls.name.uppercase()}  ·  ROUND ${ls.currentRound + 1}/${ls.fixtures.size}"
+            drawTextCentered(
+                fitText(label, continueRect.width - 36f, 0.95f),
+                continueRect.x + continueRect.width / 2f,
+                continueRect.y + yOff + continueRect.height / 2f,
+                0.95f,
+                Color(0.08f, 0.06f, 0.02f, 1f)
+            )
+        }
+
         drawTextCentered("i", infoCx, infoCy, 1.4f, Color(0.06f, 0.1f, 0.16f, 1f))
 
         val freeTextCx = freeX + 40f + (freeW - 48f) / 2f
@@ -442,7 +512,10 @@ class MenuScreen(private val game: UdlGame) : Screen {
             ban1X + banW / 2f, pillY + 17f, 0.62f, Color(1f, 0.9f, 0.6f, 1f)
         )
         drawTextCentered("TOURNAMENTS", ban2X + banW / 2f, pillY + banH - 17f, 0.72f, Color.WHITE)
-        drawTextCentered("TITLES $titles", ban2X + banW / 2f, pillY + 17f, 0.62f, Color(0.75f, 0.95f, 0.85f, 1f))
+        drawTextCentered(
+            if (hasSavedLeague && ls != null) "R${ls.currentRound + 1}/${ls.fixtures.size}" else "TITLES $titles",
+            ban2X + banW / 2f, pillY + 17f, 0.62f, Color(0.75f, 0.95f, 0.85f, 1f)
+        )
 
         val gems = 54 + titles * 15
         val coins = 57 + career.goalsFor * 12 + career.wins * 40
@@ -462,7 +535,8 @@ class MenuScreen(private val game: UdlGame) : Screen {
             }
             val headerCenterY = c.y + c.h - 17f
 
-            val title = fitText(c.spec.title, c.w - 62f, titleScale)
+            val cardTitle = if (c.spec === leagueCard && hasSavedLeague) "CONTINUE LEAGUE" else c.spec.title
+            val title = fitText(cardTitle, c.w - 62f, titleScale)
             game.font.data.setScale(titleScale)
             game.font.color = Color.WHITE
             layout.setText(game.font, title)
