@@ -64,14 +64,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val editPriceSaveBtn = Rectangle()
     private val editPriceCancelBtn = Rectangle()
 
-    // Counter / Advance modal rects (mode 10)
     private val counterSwapCycleBtn = Rectangle()
     private val counterSendBtn = Rectangle()
     private val counterCancelBtn = Rectangle()
 
-    // modes:
-    // 0 browse, 1 negotiate, 2 incoming, 3 contracts, 4 log, 5 renewal, 6 offers list,
-    // 7 free agents, 8 my squad (edit asking price & list), 9 edit asking price, 10 advance/counter incoming
     private var mode = 0
     private var negotiationReturnMode = 0
     private var selectedLeague = "All"
@@ -79,7 +75,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private var activeOffer: TransferOffer? = null
     private var activeIncomingCounter: IncomingOffer? = null
     private var counterSwapCandidates: List<String> = emptyList()
-    private var counterSwapIndex = -1 // -1 = none, 0..n-1 = player swap
+    private var counterSwapIndex = -1
     private var renewPlayer: Player? = null
     private var priceEditPlayer: Player? = null
     private var draftAskingPrice: Long = 0L
@@ -416,14 +412,19 @@ class TransferScreen(private val game: UdlGame) : Screen {
 
     private fun queueFreeAgentNegotiation(ml: MasterLeagueState, fa: Player) {
         val st = MasterLeagueCalendarOps.stateFor(ml)
-        if (st.negotiations.any { it.status == NegotiationStatus.PENDING && it.playerName == fa.name && it.kind == NegotiationKind.FREE_AGENT }) {
+        if (st.negotiations.any {
+                it.status == CalendarNegStatus.PENDING &&
+                    it.playerName == fa.name &&
+                    it.kind == CalendarNegKind.FREE_AGENT
+            }
+        ) {
             setBanner("Free agent talks already in progress for ${fa.name}")
             return
         }
         val wage = effectiveDemandedWage(ml, fa, ml.playerTeam, ml.playerTeam)
         val neg = MasterLeagueCalendarOps.queueNegotiation(
             ml = ml,
-            kind = NegotiationKind.FREE_AGENT,
+            kind = CalendarNegKind.FREE_AGENT,
             player = fa,
             fromClub = "Free Agent",
             toClub = ml.playerTeam.name,
@@ -476,7 +477,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 "sendCounter" -> {
                     val neg = MasterLeagueCalendarOps.queueNegotiation(
                         ml = ml,
-                        kind = NegotiationKind.SELL_PLAYER,
+                        kind = CalendarNegKind.SELL_TO_CLUB,
                         player = offer.player,
                         fromClub = ml.playerTeam.name,
                         toClub = offer.fromTeam.name,
@@ -572,26 +573,27 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 "feePlusBig" -> draftFee = (draftFee + feeStepBig).coerceAtMost(budgetLong)
                 "bid" -> {
                     val kind = when {
-                        isFreeAgentNegotiation -> NegotiationKind.FREE_AGENT
-                        isLoanMode -> NegotiationKind.LOAN_IN
-                        else -> NegotiationKind.BUY_PLAYER
+                        isFreeAgentNegotiation -> CalendarNegKind.FREE_AGENT
+                        isLoanMode -> CalendarNegKind.LOAN_IN
+                        else -> CalendarNegKind.BUY_FROM_CLUB
                     }
                     val feeToQueue = when (kind) {
-                        NegotiationKind.FREE_AGENT -> 0L
-                        NegotiationKind.LOAN_IN -> (effectiveAskingPrice(ml, offer.player, offer.fromTeam) * 0.05).roundToLong()
-                        NegotiationKind.BUY_PLAYER -> draftFee
-                        NegotiationKind.SELL_PLAYER -> draftFee
+                        CalendarNegKind.FREE_AGENT -> 0L
+                        CalendarNegKind.LOAN_IN -> (effectiveAskingPrice(ml, offer.player, offer.fromTeam) * 0.05).roundToLong()
+                        CalendarNegKind.BUY_FROM_CLUB -> draftFee
+                        CalendarNegKind.SELL_TO_CLUB -> draftFee
+                        CalendarNegKind.TRIGGER_BUY_CLAUSE -> draftFee
                     }
                     val neg = MasterLeagueCalendarOps.queueNegotiation(
                         ml = ml,
                         kind = kind,
                         player = offer.player,
-                        fromClub = if (kind == NegotiationKind.FREE_AGENT) "Free Agent" else offer.fromTeam.name,
+                        fromClub = if (kind == CalendarNegKind.FREE_AGENT) "Free Agent" else offer.fromTeam.name,
                         toClub = ml.playerTeam.name,
                         fee = feeToQueue,
                         weeklyWage = draftWage,
                         useClubBudget = true,
-                        negotiationDays = if (kind == NegotiationKind.FREE_AGENT) 1 else 2
+                        negotiationDays = if (kind == CalendarNegKind.FREE_AGENT) 1 else 2
                     )
                     MasterLeagueCalendarOps.save(ml)
                     offer.status = NegotiationStatus.PENDING
@@ -893,7 +895,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
-        val pendingCount = MasterLeagueCalendarOps.stateFor(ml).negotiations.count { it.status == NegotiationStatus.PENDING }
+        val pendingCount = MasterLeagueCalendarOps.stateFor(ml).negotiations.count { it.status == CalendarNegStatus.PENDING }
 
         drawCentered("TRANSFERS", w / 2f, h - headerH / 2f, 1.7f, Palette.TEXT_PRIMARY)
         drawCentered("<", backRect.x + backRect.width / 2f, backRect.y + backRect.height / 2f, 1.4f, Palette.TEXT_PRIMARY)
@@ -943,8 +945,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
         game.batch.end()
         Gdx.gl.glDisable(GL20.GL_BLEND)
     }
-
-    // ============ BROWSE / FREE AGENTS / MY SQUAD / PRICE EDIT ============
 
     private fun drawBrowseShapes(w: Float, contentTop: Float, contentBottom: Float) {
         val chipRow1Y = contentTop - 32f
@@ -1102,8 +1102,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
         drawCentered("CANCEL", editPriceCancelBtn.x + editPriceCancelBtn.width / 2f, editPriceCancelBtn.y + 32f, 1.0f, Palette.TEXT_PRIMARY)
     }
 
-    // ============ NEGOTIATION (LOAN 3m/6m/1y + BUY CLAUSE) ============
-
     private fun clearNegotiationRects() {
         feeMinusBig.set(0f, 0f, 0f, 0f); feeMinus.set(0f, 0f, 0f, 0f); feePlus.set(0f, 0f, 0f, 0f); feePlusBig.set(0f, 0f, 0f, 0f)
         bidBtn.set(0f, 0f, 0f, 0f); acceptCounterBtn.set(0f, 0f, 0f, 0f)
@@ -1181,8 +1179,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
         drawCentered("CANCEL / BACK", w / 2f, cancelBtn.y + 26f, 1.0f, Palette.TEXT_PRIMARY)
     }
 
-    // ============ INCOMING (ACCEPT / ADVANCE / REJECT) ============
-
     private fun drawIncomingShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         ml.pendingIncomingOffers().forEachIndexed { i, offer ->
             val y = contentTop - 110f - i * 110f + scroll.offset
@@ -1247,8 +1243,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
         drawCentered("CANCEL", counterCancelBtn.x + counterCancelBtn.width / 2f, counterCancelBtn.y + 29f, 1.0f, Palette.TEXT_PRIMARY)
     }
 
-    // ============ OFFERS / CONTRACTS / RENEWAL / LOG ============
-
     private fun drawOffersShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         val queued = MasterLeagueCalendarOps.stateFor(ml).negotiations
         val total = max(queued.size, ml.activeOffers().size)
@@ -1268,14 +1262,14 @@ class TransferScreen(private val game: UdlGame) : Screen {
             queued.forEachIndexed { i, neg ->
                 val y = contentTop - 100f - i * 100f + scroll.offset
                 if (y + 96f < contentBottom || y > contentTop) return@forEachIndexed
-                val statusLabel = if (neg.status == NegotiationStatus.PENDING) {
+                val statusLabel = if (neg.status == CalendarNegStatus.PENDING) {
                     "PENDING · ${neg.daysRemaining}d left"
                 } else {
                     "${neg.status.name} · ${neg.resolutionNote}"
                 }
                 val col = when (neg.status) {
-                    NegotiationStatus.PENDING -> Palette.ACCENT_GOLD
-                    NegotiationStatus.ACCEPTED -> Color(0.35f, 0.85f, 0.45f, 1f)
+                    CalendarNegStatus.PENDING -> Palette.ACCENT_GOLD
+                    CalendarNegStatus.ACCEPTED -> Color(0.35f, 0.85f, 0.45f, 1f)
                     else -> Color(0.92f, 0.35f, 0.35f, 1f)
                 }
                 drawLeft(fitText("${neg.playerName} (${neg.kind.name})", w - 420f, 1.05f), margin + 22f, y + 66f, 1.05f, Palette.TEXT_PRIMARY)
@@ -1323,9 +1317,9 @@ class TransferScreen(private val game: UdlGame) : Screen {
         drawMiniButton(renewYearsMinus, false); drawMiniButton(renewYearsPlus, false)
         y -= 82f
         renewSubmitBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 64f)
-        Ui.roundedRectBordered(game.shapes, renewSubmitBtn.x, renewSubmitBtn.y, renewSubmitBtn.width, 64f, 12f, Color(0.24f, 0.76f, 0.34f, 1f), Palette.BORDER, 2f)
+        Ui.roundedRectBordered(game.shapes, renewSubmitBtn.x, renewSubmitBtn.y, renewSubmitBtn.width, renewSubmitBtn.height, 12f, Color(0.24f, 0.76f, 0.34f, 1f), Palette.BORDER, 2f)
         renewCancelBtn.set(margin + pad, contentBottom + 12f, w - margin * 2f - pad * 2f, 52f)
-        Ui.roundedRectBordered(game.shapes, renewCancelBtn.x, renewCancelBtn.y, renewCancelBtn.width, 52f, 12f, Color(0.55f, 0.20f, 0.20f, 1f), Palette.BORDER, 2f)
+        Ui.roundedRectBordered(game.shapes, renewCancelBtn.x, renewCancelBtn.y, renewCancelBtn.width, renewCancelBtn.height, 12f, Color(0.55f, 0.20f, 0.20f, 1f), Palette.BORDER, 2f)
     }
 
     private fun drawRenewalText(w: Float, contentTop: Float, contentBottom: Float) {
@@ -1358,8 +1352,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
             drawRight("$${"%,d".format(rec.fee)}", w - margin - 16f, y + 28f, 0.95f, Palette.ACCENT_GOLD)
         }
     }
-
-    // ============ HELPERS ============
 
     private fun drawMiniButton(rect: Rectangle, pressed: Boolean) {
         Ui.roundedRectBordered(game.shapes, rect.x, rect.y, rect.width, rect.height, 10f,
