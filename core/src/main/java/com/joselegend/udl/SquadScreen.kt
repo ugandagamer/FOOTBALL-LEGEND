@@ -62,9 +62,36 @@ class SquadScreen(private val game: UdlGame) : Screen {
         else -> Color(1f, 0.35f, 0.35f, 1f)
     }
 
+    private fun resolveLiveTeam(): Team {
+        val ml = game.masterLeague ?: game.masterWorld
+        val liveTeam = ml?.playerTeam ?: game.playerTeam ?: Db.allTeams().first()
+        if (ml != null) {
+            game.masterLeague = ml
+            game.masterWorld = ml
+        }
+        game.playerTeam = liveTeam
+
+        // Deduplicate by name so newly committed signings never get dropped or double-counted
+        val uniqueByName = linkedMapOf<String, Player>()
+        for (p in liveTeam.players) {
+            uniqueByName.putIfAbsent(p.name, p)
+        }
+        if (uniqueByName.size != liveTeam.players.size) {
+            liveTeam.players.clear()
+            liveTeam.players.addAll(uniqueByName.values)
+        }
+        return liveTeam
+    }
+
+    private fun isSamePlayer(a: Player?, b: Player?): Boolean {
+        if (a == null || b == null) return false
+        return a === b || (a.name == b.name && a.position == b.position)
+    }
+
     override fun show() {
-        team = game.playerTeam ?: Db.allTeams().first()
+        team = resolveLiveTeam()
         isPreMatch = game.opponentTeam != null && game.matchContext != MatchContext.QUICK
+        selectedStarter = null
         pressedKey = null
         downAction = null
         benchScroll.reset()
@@ -99,7 +126,7 @@ class SquadScreen(private val game: UdlGame) : Screen {
                 }
                 benchRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                     val benchPlayer = it.second
-                    pressedKey = "bench:${benchPlayer.number}"
+                    pressedKey = "bench:${benchPlayer.name}:${benchPlayer.number}"
                     downAction = {
                         val sel = selectedStarter
                         if (sel != null) {
@@ -110,8 +137,9 @@ class SquadScreen(private val game: UdlGame) : Screen {
                     return true
                 }
                 starterRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
-                    pressedKey = "starter:${it.second.number}"
-                    downAction = { selectedStarter = it.second }
+                    val starterPlayer = it.second
+                    pressedKey = "starter:${starterPlayer.name}:${starterPlayer.number}"
+                    downAction = { selectedStarter = starterPlayer }
                     return true
                 }
                 return true
@@ -166,6 +194,7 @@ class SquadScreen(private val game: UdlGame) : Screen {
             currentSquad[idx] = benchPlayer.number
             game.playerSquad = currentSquad
         }
+        game.masterLeague?.let { MasterLeagueLoopHooks.onSaveAll(it) }
     }
 
     /** Convert world rect to screen pixels and enable scissor clipping. */
@@ -193,6 +222,8 @@ class SquadScreen(private val game: UdlGame) : Screen {
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
+
+        team = resolveLiveTeam()
 
         val starters = SquadExtras.starters(team, game.playerSquad)
         val bench = SquadExtras.bench(team, game.playerSquad)
@@ -283,8 +314,8 @@ class SquadScreen(private val game: UdlGame) : Screen {
             val rowY = listTop - rowH - i * (rowH + rowGap)
             val rect = Rectangle(leftX, rowY, colW, rowH)
             starterRects.add(rect to p)
-            val isSel = selectedStarter?.number == p.number
-            val isPressed = pressedKey == "starter:${p.number}"
+            val isSel = isSamePlayer(selectedStarter, p)
+            val isPressed = pressedKey == "starter:${p.name}:${p.number}"
             val bg = when {
                 isPressed -> Palette.SURFACE.cpy().lerp(Color.BLACK, 0.25f)
                 isSel -> Color(0.22f, 0.17f, 0.07f, 1f)
@@ -324,7 +355,7 @@ class SquadScreen(private val game: UdlGame) : Screen {
 
             val rect = Rectangle(rightX, rowY, colW, rowH)
             benchRects.add(rect to p)
-            val isPressed = pressedKey == "bench:${p.number}"
+            val isPressed = pressedKey == "bench:${p.name}:${p.number}"
             val canSwap = selectedStarter != null
             val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.25f)
                      else Palette.SURFACE
