@@ -704,9 +704,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private val homeTeam: Team get() = game.playerTeam ?: Db.allTeams().first()
     private val awayTeam: Team get() = game.opponentTeam ?: Db.allTeams().last()
     private val homeColor: Color get() = homeTeam.primary
-    private val awayColor: Color get() = awayTeam.primary
+    private val awayColor: Color get() = resolveAwayKit(homeTeam, awayTeam)
     private val homeShorts: Color get() = homeTeam.secondary
-    private val awayShorts: Color get() = awayTeam.secondary
+    private val awayShorts: Color get() = resolveAwayShorts(homeTeam, awayTeam, awayColor)
     private val homeSkin = Color(0.80f, 0.60f, 0.45f, 1f)
     private val awaySkin = Color(0.58f, 0.42f, 0.30f, 1f)
 
@@ -714,11 +714,55 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
     private fun attackDir(team: Int): Float = if (team == directTeam) 1f else -1f
 
+    private fun colorDistance(a: Color, b: Color): Float {
+        val dr = a.r - b.r
+        val dg = a.g - b.g
+        val db = a.b - b.b
+        return dr * dr + dg * dg + db * db
+    }
+
+    private fun resolveAwayKit(home: Team, away: Team): Color {
+        if (colorDistance(home.primary, away.primary) >= 0.08f) return away.primary.cpy()
+        if (colorDistance(home.primary, away.secondary) >= 0.08f) return away.secondary.cpy()
+        val fallbacks = listOf(
+            Color(0.95f, 0.96f, 0.99f, 1f),
+            Color(0.14f, 0.16f, 0.22f, 1f),
+            Color(0.98f, 0.78f, 0.08f, 1f),
+            Color(0.14f, 0.80f, 0.42f, 1f)
+        )
+        return fallbacks.maxByOrNull { colorDistance(it, home.primary) } ?: Color.WHITE.cpy()
+    }
+
+    private fun resolveAwayShorts(home: Team, away: Team, awayJersey: Color): Color {
+        val cand = away.secondary.cpy()
+        return if (colorDistance(cand, awayJersey) < 0.03f) {
+            if (colorDistance(Color.WHITE, awayJersey) >= 0.08f) Color.WHITE.cpy()
+            else Color(0.12f, 0.14f, 0.19f, 1f)
+        } else {
+            cand
+        }
+    }
+
+    private fun resolveGkKit(outfieldKit: Color, otherOutfieldKit: Color, preferred: Color): Color {
+        val candidates = listOf(
+            preferred.cpy(),
+            Color(0.96f, 0.82f, 0.12f, 1f),
+            Color(0.10f, 0.86f, 0.36f, 1f),
+            Color(0.98f, 0.38f, 0.18f, 1f),
+            Color(0.14f, 0.16f, 0.22f, 1f)
+        )
+        return candidates.maxByOrNull { c ->
+            min(colorDistance(c, outfieldKit), colorDistance(c, otherOutfieldKit))
+        } ?: Color(0.96f, 0.82f, 0.12f, 1f)
+    }
+
     private fun setNodeMat(inst: ModelInstance, nodeId: String, mat: Material) {
         val node = inst.getNode(nodeId) ?: return
         val parts = node.parts
         if (parts != null) {
-            for (p in parts) p.material = mat
+            for (p in parts) {
+                p.material = mat.copy()
+            }
         }
     }
 
@@ -753,7 +797,11 @@ class MatchScreen(private val game: UdlGame) : Screen {
     private fun applyEntityKitColors(e: Entity) {
         val mi = e.modelInstance ?: return
         val jerseyCol = if (e.isGK) {
-            if (e.team == 0) Color(0.95f, 0.82f, 0.15f, 1f).cpy() else Color(0.12f, 0.82f, 0.32f, 1f).cpy()
+            if (e.team == 0) {
+                resolveGkKit(homeColor, awayColor, Color(0.96f, 0.82f, 0.12f, 1f))
+            } else {
+                resolveGkKit(awayColor, homeColor, Color(0.10f, 0.86f, 0.36f, 1f))
+            }
         } else {
             if (e.team == 0) homeColor.cpy() else awayColor.cpy()
         }
@@ -773,21 +821,21 @@ class MatchScreen(private val game: UdlGame) : Screen {
             skinCol.cpy()
         }
 
-        setNodeMat(mi, "torso", Material("jersey", ColorAttribute.createDiffuse(jerseyCol)))
-        setNodeMat(mi, "trim", Material("trim", ColorAttribute.createDiffuse(trimCol)))
-        setNodeMat(mi, "shoulders", Material("jersey", ColorAttribute.createDiffuse(jerseyCol)))
-        setNodeMat(mi, "leftArm", Material("jersey", ColorAttribute.createDiffuse(jerseyCol)))
-        setNodeMat(mi, "rightArm", Material("jersey", ColorAttribute.createDiffuse(jerseyCol)))
-        setNodeMat(mi, "shorts", Material("shorts", ColorAttribute.createDiffuse(shortsCol)))
-        setNodeMat(mi, "head", Material("skin", ColorAttribute.createDiffuse(skinCol)))
-        setNodeMat(mi, "neck", Material("skin", ColorAttribute.createDiffuse(skinCol)))
-        setNodeMat(mi, "hair", Material("hair", ColorAttribute.createDiffuse(hairCol)))
-        setNodeMat(mi, "leftLeg", Material("socks", ColorAttribute.createDiffuse(socksCol)))
-        setNodeMat(mi, "rightLeg", Material("socks", ColorAttribute.createDiffuse(socksCol)))
-        setNodeMat(mi, "leftBoot", Material("boots", ColorAttribute.createDiffuse(bootsCol)))
-        setNodeMat(mi, "rightBoot", Material("boots", ColorAttribute.createDiffuse(bootsCol)))
-        setNodeMat(mi, "leftGlove", Material("glove", ColorAttribute.createDiffuse(gloveCol)))
-        setNodeMat(mi, "rightGlove", Material("glove", ColorAttribute.createDiffuse(gloveCol)))
+        setNodeMat(mi, "torso", Material("jersey_${e.team}_${e.number}", ColorAttribute.createDiffuse(jerseyCol)))
+        setNodeMat(mi, "trim", Material("trim_${e.team}_${e.number}", ColorAttribute.createDiffuse(trimCol)))
+        setNodeMat(mi, "shoulders", Material("shoulders_${e.team}_${e.number}", ColorAttribute.createDiffuse(jerseyCol)))
+        setNodeMat(mi, "leftArm", Material("larm_${e.team}_${e.number}", ColorAttribute.createDiffuse(jerseyCol)))
+        setNodeMat(mi, "rightArm", Material("rarm_${e.team}_${e.number}", ColorAttribute.createDiffuse(jerseyCol)))
+        setNodeMat(mi, "shorts", Material("shorts_${e.team}_${e.number}", ColorAttribute.createDiffuse(shortsCol)))
+        setNodeMat(mi, "head", Material("head_${e.team}_${e.number}", ColorAttribute.createDiffuse(skinCol)))
+        setNodeMat(mi, "neck", Material("neck_${e.team}_${e.number}", ColorAttribute.createDiffuse(skinCol)))
+        setNodeMat(mi, "hair", Material("hair_${e.team}_${e.number}", ColorAttribute.createDiffuse(hairCol)))
+        setNodeMat(mi, "leftLeg", Material("lleg_${e.team}_${e.number}", ColorAttribute.createDiffuse(socksCol)))
+        setNodeMat(mi, "rightLeg", Material("rleg_${e.team}_${e.number}", ColorAttribute.createDiffuse(socksCol)))
+        setNodeMat(mi, "leftBoot", Material("lboot_${e.team}_${e.number}", ColorAttribute.createDiffuse(bootsCol)))
+        setNodeMat(mi, "rightBoot", Material("rboot_${e.team}_${e.number}", ColorAttribute.createDiffuse(bootsCol)))
+        setNodeMat(mi, "leftGlove", Material("lglove_${e.team}_${e.number}", ColorAttribute.createDiffuse(gloveCol)))
+        setNodeMat(mi, "rightGlove", Material("rglove_${e.team}_${e.number}", ColorAttribute.createDiffuse(gloveCol)))
         mi.calculateTransforms()
     }
 
@@ -2469,7 +2517,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         shapes.rect(pauseRect.x + 15f, pauseRect.y + 12f, 6.5f, 24f)
         shapes.rect(pauseRect.x + 29f, pauseRect.y + 12f, 6.5f, 24f)
 
-        // AI Help toggle button
         val aiBg = if (aiHelpEnabled) Color(0.14f, 0.62f, 0.32f, 0.96f)
         else Color(0.05f, 0.08f, 0.14f, 0.90f)
         val aiBorder = if (aiHelpEnabled) Palette.ACCENT_GOLD.cpy()
@@ -2533,7 +2580,6 @@ class MatchScreen(private val game: UdlGame) : Screen {
         roundedRect(shapes, possX, possY, possW * homePossFrac, possH, 3f, homeColor.cpy())
         roundedRect(shapes, possX + possW * homePossFrac, possY, possW * (1f - homePossFrac), possH, 3f, awayColor.cpy())
 
-        // OUT -> IN Substitution Banner
         val activeSub = subBanners.firstOrNull()
         if (activeSub != null && !paused && !halftimePaused && !gameOver) {
             val alpha = (activeSub.timer / 1.0f).coerceIn(0f, 1f)
@@ -2693,7 +2739,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
             shapes.setColor(1f, 1f, 1f, 0.95f)
             shapes.circle(dx, dy, 3.4f, 10)
             val col = if (e.isGK) {
-                if (e.team == 0) Color(0.95f, 0.82f, 0.15f, 1f) else Color(0.12f, 0.82f, 0.32f, 1f)
+                if (e.team == 0) Color(0.96f, 0.82f, 0.12f, 1f) else Color(0.10f, 0.86f, 0.36f, 1f)
             } else {
                 if (e.team == 0) homeColor else awayColor
             }
