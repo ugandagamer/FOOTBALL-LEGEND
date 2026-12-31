@@ -74,7 +74,7 @@ object SaveManager {
         val raw = p.getString(KEY_CAREER_JSON, "")
         if (raw.isNotBlank()) {
             try {
-                val loaded = json.fromJson(CareerState::class.java, raw)
+                val loaded: CareerStats? = json.fromJson(CareerStats::class.java, raw)
                 if (loaded != null) {
                     game.career = loaded
                     return
@@ -112,6 +112,7 @@ object SaveManager {
         if (csv.isNotBlank()) {
             val parsed = csv.split(",")
                 .mapNotNull { it.trim().toIntOrNull() }
+                .toMutableList()
             if (parsed.isNotEmpty()) {
                 game.playerSquad = parsed
             }
@@ -166,7 +167,7 @@ object SaveManager {
         if (raw.isBlank()) return
 
         try {
-            val payload = json.fromJson(SavedLeague::class.java, raw) ?: return
+            val payload: SavedLeague = json.fromJson(SavedLeague::class.java, raw) ?: return
             if (payload.teamShorts.isEmpty()) return
 
             val allTeams = Db.allTeams()
@@ -192,20 +193,20 @@ object SaveManager {
                 }
             }.toMutableList()
 
-            val fixtures = payload.rounds.map { round ->
+            val fixtures: MutableList<List<Pair<Int, Int>>> = payload.rounds.map { round ->
                 round.map { fx -> fx.first to fx.second }
-            }
+            }.toMutableList()
 
             val safePlayerIdx = payload.playerTeamIdx.coerceIn(0, teams.lastIndex)
+            val safeRound = payload.currentRound.coerceIn(0, fixtures.size)
             val state = LeagueState(
                 name = payload.name,
                 teams = teams,
                 playerTeamIdx = safePlayerIdx,
+                currentRound = safeRound,
                 standings = standings,
                 fixtures = fixtures
-            ).apply {
-                currentRound = payload.currentRound.coerceIn(0, fixtures.size)
-            }
+            )
 
             game.leagueState = state
             game.playerTeam = teams[safePlayerIdx]
