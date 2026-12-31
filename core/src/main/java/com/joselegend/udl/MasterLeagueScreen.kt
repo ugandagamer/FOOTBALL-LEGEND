@@ -259,7 +259,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         game.matchContext = MatchContext.MASTER_LEAGUE
 
         // Show pre-match lineup / squad screen before launching MatchScreen
-        game.setScreen(SquadScreen(game))
+        game.setScreen(LineupScreen(game))
     }
 
     private fun simulateWeek() {
