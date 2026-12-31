@@ -70,7 +70,6 @@ object MasterLeagueCalendarOps {
 
     fun seasonStartDate(seasonNumber: Int): LocalDate {
         val year = 2026 + max(0, seasonNumber - 1)
-        // Saturday mid-August season opener
         var d = LocalDate.of(year, 8, 15)
         while (d.dayOfWeek.value != 6) d = d.plusDays(1)
         return d
@@ -96,7 +95,7 @@ object MasterLeagueCalendarOps {
         val home = ml.playerTeam.name
         val away = fix.opponent?.name ?: "OPP"
         val time = fixtureKickoffTime(ml, round, home, away)
-        return "${matchDate.format(dateFmt)} · ${time} EAT"
+        return "${matchDate.format(dateFmt)} · $time EAT"
     }
 
     fun stateFor(ml: MasterLeagueState): CalendarRuntimeState =
@@ -108,10 +107,6 @@ object MasterLeagueCalendarOps {
             )
         }
 
-    /**
-     * True ONLY when there is an unplayed fixture for the current week AND
-     * we are on the matchday slot (day 7 of the cycle, or after stepping to matchday).
-     */
     fun isMatchday(ml: MasterLeagueState): Boolean {
         val st = stateFor(ml)
         if (ml.userFixture() == null) return false
@@ -121,10 +116,9 @@ object MasterLeagueCalendarOps {
     }
 
     fun actionButtonLabel(ml: MasterLeagueState): String =
-        if (isMatchday(ml)) "PLAY MATCH" else "NEXT DAY"
+        if (isMatchday(ml)) "PLAY" else "NEXT DAY"
 
     fun calendarLabel(ml: MasterLeagueState): String {
-        val st = stateFor(ml)
         val dateStr = currentDate(ml).format(dateFmt)
         val tag = if (isMatchday(ml)) "MATCHDAY" else "W${ml.currentWeek + 1}"
         return "$dateStr · $tag"
@@ -163,10 +157,6 @@ object MasterLeagueCalendarOps {
         return item
     }
 
-    /**
-     * Advances 1 real calendar day. If a fixture was already marked played for the
-     * current week and we wrap past the matchday cycle, advances ml.currentWeek once.
-     */
     fun advanceDay(ml: MasterLeagueState, rng: Random = Random.Default): List<PendingNegotiation> {
         val st = stateFor(ml)
         st.absoluteDay += 1
