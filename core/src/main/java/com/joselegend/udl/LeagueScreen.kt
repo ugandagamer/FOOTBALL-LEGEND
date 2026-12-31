@@ -129,7 +129,7 @@ class LeagueScreen(private val game: UdlGame) : Screen {
         game.matchContext = MatchContext.LEAGUE
 
         // Show pre-match lineup / squad screen before launching MatchScreen
-        game.setScreen(SquadScreen(game))
+        game.setScreen(LineupScreen(game))
     }
 
     private fun applyResult(league: LeagueState, result: MatchResult) {
