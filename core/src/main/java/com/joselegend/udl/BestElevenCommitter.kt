@@ -1,8 +1,11 @@
 package com.joselegend.udl
 
-import org.json.JSONArray
-import org.json.JSONObject
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.utils.JsonReader
+import com.badlogic.gdx.utils.JsonValue
+import com.badlogic.gdx.utils.JsonWriter
 import java.io.File
+import java.io.StringWriter
 
 data class CommittedLineup(
     val formation: String,
@@ -12,10 +15,43 @@ data class CommittedLineup(
 
 object BestElevenCommitter {
     private fun fileFor(ml: MasterLeagueState): File {
-        val dir = runCatching { GdxSafeStorage.dir() }
-            .getOrElse { File(com.badlogic.gdx.Gdx.files.localStoragePath) }
+        val basePath: String = runCatching { Gdx.files?.localStoragePath }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: "."
+        val dir = File(basePath)
         val slug = ml.playerTeam.name.lowercase().replace(Regex("[^a-z0-9]+"), "_")
         return File(dir, "lineup_${slug}.json")
+    }
+
+    private fun currentFormationLabel(game: UdlGame, fallback: String = "4-3-3"): String {
+        val propVal: Any? = runCatching { game.playerFormation }.getOrNull()
+        return when (propVal) {
+            is String -> propVal
+            null -> fallback
+            else -> runCatching {
+                propVal.javaClass.getField("name").get(propVal) as? String
+            }.getOrNull() ?: propVal.toString()
+        }
+    }
+
+    private fun applyFormationToGame(game: UdlGame, formationLabel: String) {
+        val matched = runCatching {
+            Db.formationByName(formationLabel)
+                ?: Db.formations.firstOrNull { it.name.equals(formationLabel, ignoreCase = true) }
+        }.getOrNull()
+
+        if (matched != null) {
+            runCatching { game.playerFormation = matched }
+        } else {
+            runCatching {
+                val field = game.javaClass.getDeclaredField("playerFormation")
+                field.isAccessible = true
+                if (field.type == String::class.java) {
+                    field.set(game, formationLabel)
+                }
+            }
+        }
     }
 
     fun commit(
@@ -34,8 +70,8 @@ object BestElevenCommitter {
         roster.addAll(xi)
         roster.addAll(bench)
 
-        // Sync UdlGame fields if present in your project (safe reflection fallback)
-        game.playerFormation = formation
+        applyFormationToGame(game, formation)
+
         runCatching {
             val field = game.javaClass.getDeclaredField("playerSquad")
             field.isAccessible = true
@@ -55,32 +91,42 @@ object BestElevenCommitter {
     }
 
     fun save(ml: MasterLeagueState, formation: String, xi: List<Player>) {
-        val root = JSONObject().apply {
-            put("teamName", ml.playerTeam.name)
-            put("formation", formation)
-            val arr = JSONArray()
-            xi.forEach { p -> arr.put("${p.number}:${p.name}") }
-            put("startingEleven", arr)
+        runCatching {
+            val out = StringWriter()
+            val writer = JsonWriter(out)
+            writer.`object`()
+                .set("teamName", ml.playerTeam.name)
+                .set("formation", formation)
+                .array("startingEleven")
+            xi.forEach { p -> writer.value("${p.number}:${p.name}") }
+            writer.pop().pop()
+            fileFor(ml).writeText(out.toString())
         }
-        runCatching { fileFor(ml).writeText(root.toString()) }
     }
 
     fun restoreOrder(game: UdlGame, ml: MasterLeagueState): String? {
         val f = fileFor(ml)
         if (!f.exists()) return null
         return runCatching {
-            val root = JSONObject(f.readText())
-            val formation = root.optString("formation", game.playerFormation ?: "4-3-3")
-            val arr = root.optJSONArray("startingEleven") ?: return@runCatching formation
+            val root: JsonValue = JsonReader().parse(f.readText())
+            val fallback = currentFormationLabel(game, "4-3-3")
+            val formation = root.getString("formation", fallback)
+            val arr = root.get("startingEleven") ?: return@runCatching formation
 
             val savedKeys = mutableListOf<String>()
-            for (i in 0 until arr.length()) savedKeys.add(arr.optString(i))
+            var child: JsonValue? = arr.child
+            while (child != null) {
+                val v = child.asString()
+                if (v != null) savedKeys.add(v)
+                child = child.next
+            }
 
             val roster = ml.playerTeam.players
             val byKey = roster.associateBy { "${it.number}:${it.name}" }
             val byName = roster.associateBy { it.name }
 
-            val xi = savedKeys.mapNotNull { key -> byKey[key] ?: byName[key.substringAfter(":", key)] }
+            val xi = savedKeys
+                .mapNotNull { key -> byKey[key] ?: byName[key.substringAfter(":", key)] }
                 .distinctBy { it.name }
                 .take(11)
 
@@ -90,7 +136,7 @@ object BestElevenCommitter {
                 roster.clear()
                 roster.addAll(xi)
                 roster.addAll(bench)
-                game.playerFormation = formation
+                applyFormationToGame(game, formation)
             }
             formation
         }.getOrNull()
