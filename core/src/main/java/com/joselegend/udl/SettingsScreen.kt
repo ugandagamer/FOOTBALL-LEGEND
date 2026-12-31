@@ -55,6 +55,8 @@ class SettingsScreen(private val game: UdlGame) : Screen {
         "Pink" to Color.PINK
     )
 
+    private val cameraOrder = listOf("TV", "GOAL_TO_GOAL", "SIDELINE", "BALL")
+
     override fun show() {
         pressedKey = null
         downAction = null
@@ -105,7 +107,7 @@ class SettingsScreen(private val game: UdlGame) : Screen {
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
                 scroll.touchDragged(tmp.y)
-                if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f || scroll.moved) {
+                if (abs(tmp.x - downX) > 14f || abs(tmp.y - downY) > 14f) {
                     touchMoved = true
                     pressedKey = null
                 }
@@ -122,66 +124,83 @@ class SettingsScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    private fun snapDistance(value: Int): Int {
-        val snapped = Math.round(value / 5f) * 5
-        return snapped.coerceIn(10, 100)
-    }
+    private fun snapDistance(value: Int): Int =
+        (Math.round(value / 5f) * 5).coerceIn(10, 100)
 
     private fun adjustCameraDistance(delta: Int) {
         val s = game.settings
         val current = readCameraDistance(s)
-        val next = snapDistance(current + delta)
+        val rawNext = current + delta
+        val next = when {
+            rawNext > 100 -> 10
+            rawNext < 10 -> 100
+            else -> snapDistance(rawNext)
+        }
         writeCameraDistance(s, next)
         s.save()
     }
 
     private fun readCameraDistance(s: Any): Int {
-        val raw = runCatching { s.javaClass.getField("cameraDistance").getInt(s) }.getOrElse { 50 }
+        val raw = runCatching { s.javaClass.getField("cameraDistance").getInt(s) }
+            .getOrElse { Gdx.app.getPreferences("udl_settings").getInteger("cameraDistance", 50) }
         return snapDistance(raw)
     }
 
     private fun writeCameraDistance(s: Any, value: Int) {
         val snapped = snapDistance(value)
         runCatching { s.javaClass.getField("cameraDistance").setInt(s, snapped) }
-        runCatching {
-            val prefs = Gdx.app.getPreferences("udl_settings")
-            prefs.putInteger("cameraDistance", snapped)
-            prefs.flush()
+        Gdx.app.getPreferences("udl_settings").putInteger("cameraDistance", snapped).flush()
+    }
+
+    private fun currentCameraKey(angle: CameraAngle): String {
+        val pref = Gdx.app.getPreferences("udl_settings").getString("camera_mode", "")
+        if (pref in cameraOrder) return pref
+        return when {
+            angle.name.contains("GOAL", true) -> "GOAL_TO_GOAL"
+            angle.name.contains("SIDE", true) -> "SIDELINE"
+            angle.name.contains("BALL", true) -> "BALL"
+            angle.name.contains("TV", true) -> "TV"
+            else -> "TV"
         }
     }
 
-    private fun readAutoSubs(s: Any): Boolean =
-        runCatching { s.javaClass.getField("autoSubs").getBoolean(s) }
-            .getOrElse { Gdx.app.getPreferences("udl_settings").getBoolean("autoSubs", false) }
-
-    private fun writeAutoSubs(s: Any, value: Boolean) {
-        runCatching { s.javaClass.getField("autoSubs").setBoolean(s, value) }
-        runCatching {
-            val prefs = Gdx.app.getPreferences("udl_settings")
-            prefs.putBoolean("autoSubs", value)
-            prefs.flush()
-        }
+    private fun cameraLabelFromKey(key: String): String = when (key) {
+        "GOAL_TO_GOAL" -> "Goal to Goal"
+        "SIDELINE" -> "Sideline"
+        "BALL" -> "Ball"
+        else -> "TV"
     }
 
-    private fun readAiSubs(s: Any): Boolean =
-        runCatching { s.javaClass.getField("aiSubsEnabled").getBoolean(s) }
-            .getOrElse { Gdx.app.getPreferences("udl_settings").getBoolean("aiSubsEnabled", true) }
+    private fun cycleCameraMode() {
+        val s = game.settings
+        val curKey = currentCameraKey(s.camera)
+        val nextKey = cameraOrder[(cameraOrder.indexOf(curKey) + 1).coerceAtLeast(0) % cameraOrder.size]
+        Gdx.app.getPreferences("udl_settings").putString("camera_mode", nextKey).flush()
 
-    private fun writeAiSubs(s: Any, value: Boolean) {
-        runCatching { s.javaClass.getField("aiSubsEnabled").setBoolean(s, value) }
-        runCatching {
-            val prefs = Gdx.app.getPreferences("udl_settings")
-            prefs.putBoolean("aiSubsEnabled", value)
-            prefs.flush()
+        val all = CameraAngle.values()
+        val matched = all.firstOrNull { enumVal ->
+            when (nextKey) {
+                "GOAL_TO_GOAL" -> enumVal.name.contains("GOAL", true)
+                "SIDELINE" -> enumVal.name.contains("SIDE", true)
+                "BALL" -> enumVal.name.contains("BALL", true)
+                else -> enumVal.name.contains("TV", true)
+            }
         }
+        if (matched != null) {
+            s.camera = matched
+        } else if (all.isNotEmpty()) {
+            s.camera = all[(s.camera.ordinal + 1) % all.size]
+        }
+        s.save()
     }
 
-    private fun cameraLabel(angle: CameraAngle): String = when {
-        angle.name.contains("GOAL", true) -> "Goal to Goal"
-        angle.name.contains("SIDE", true) -> "Sideline"
-        angle.name.contains("TV", true) -> "TV"
-        angle.name.contains("BALL", true) -> "Ball"
-        else -> angle.label
+    private fun readBoolPref(fieldName: String, defaultVal: Boolean): Boolean =
+        runCatching { game.settings.javaClass.getField(fieldName).getBoolean(game.settings) }
+            .getOrElse { Gdx.app.getPreferences("udl_settings").getBoolean(fieldName, defaultVal) }
+
+    private fun writeBoolPref(fieldName: String, value: Boolean) {
+        runCatching { game.settings.javaClass.getField(fieldName).setBoolean(game.settings, value) }
+        Gdx.app.getPreferences("udl_settings").putBoolean(fieldName, value).flush()
     }
 
     override fun render(delta: Float) {
@@ -203,9 +222,10 @@ class SettingsScreen(private val game: UdlGame) : Screen {
 
         val ballColorName = ballColors.firstOrNull { it.second == s.ballColor }?.first ?: "White"
         val currentMin = (s.matchSeconds / 60).let { m -> if (m in durationMinutes) m else 5 }
+        val camKey = currentCameraKey(s.camera)
         val camDist = readCameraDistance(s)
-        val autoSubs = readAutoSubs(s)
-        val aiSubs = readAiSubs(s)
+        val autoSubs = readBoolPref("autoSubs", false)
+        val aiSubs = readBoolPref("aiSubsEnabled", true)
 
         val rowW = w - margin * 2f
         val topPad = 28f
@@ -220,12 +240,8 @@ class SettingsScreen(private val game: UdlGame) : Screen {
             action: () -> Unit
         ) {
             val rect = Rectangle(margin, y, rowW, rowH)
-            val minusRect = if (stepControls) {
-                Rectangle(rect.x + rect.width - 330f, rect.y + 18f, 50f, 42f)
-            } else null
-            val plusRect = if (stepControls) {
-                Rectangle(rect.x + rect.width - 74f, rect.y + 18f, 50f, 42f)
-            } else null
+            val minusRect = if (stepControls) Rectangle(rect.x + rect.width - 330f, rect.y + 18f, 50f, 42f) else null
+            val plusRect = if (stepControls) Rectangle(rect.x + rect.width - 74f, rect.y + 18f, 50f, 42f) else null
             rows.add(SettingRow(rect, title, subtitle, value, accent, minusRect, plusRect, action))
             y -= rowH + rowGap
         }
@@ -243,10 +259,8 @@ class SettingsScreen(private val game: UdlGame) : Screen {
             s.save()
         }
 
-        addRow("CAMERA VIEW", "Goal to Goal, Sideline, TV, Ball", cameraLabel(s.camera), Color(0.3f, 0.85f, 0.45f, 1f)) {
-            val all = CameraAngle.values()
-            s.camera = all[(s.camera.ordinal + 1) % all.size]
-            s.save()
+        addRow("CAMERA VIEW", "TV, Goal to Goal, Sideline, Ball", cameraLabelFromKey(camKey), Color(0.3f, 0.85f, 0.45f, 1f)) {
+            cycleCameraMode()
         }
 
         addRow("CAMERA DISTANCE", "range 10–100 (step -5 / +5)", "$camDist", Color(0.35f, 0.82f, 0.95f, 1f), stepControls = true) {
@@ -256,14 +270,14 @@ class SettingsScreen(private val game: UdlGame) : Screen {
         addRow("QUICK SUBS", "user substitutions mode", if (autoSubs) "AUTO" else "MANUAL",
             if (autoSubs) Palette.ACCENT_GREEN else Palette.ACCENT_GOLD
         ) {
-            writeAutoSubs(s, !autoSubs)
+            writeBoolPref("autoSubs", !autoSubs)
             s.save()
         }
 
         addRow("AI SUBS", "show AI teams making subs", if (aiSubs) "ON" else "OFF",
             if (aiSubs) Palette.ACCENT_GREEN else Palette.DANGER_RED
         ) {
-            writeAiSubs(s, !aiSubs)
+            writeBoolPref("aiSubsEnabled", !aiSubs)
             s.save()
         }
 
@@ -286,32 +300,17 @@ class SettingsScreen(private val game: UdlGame) : Screen {
         val backPressed = pressedKey == "back"
         val backYOff = if (backPressed) -2f else 0f
 
-        // ============ SHAPES ============
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-
-        roundedGradient(
-            game.shapes, 0f, 0f, w, h, 0f,
-            Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18
-        )
+        roundedGradient(game.shapes, 0f, 0f, w, h, 0f, Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18)
 
         rows.forEach { row ->
             if (row.rect.y + row.rect.height < 0f || row.rect.y > h - headerH) return@forEach
             val isPressed = pressedKey == "row:${row.title}"
             val cardBg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
-
-            Ui.shadow(
-                game.shapes, row.rect.x, row.rect.y, row.rect.width, row.rect.height,
-                14f, if (isPressed) 0.15f else 0.32f
-            )
-            Ui.roundedRectBordered(
-                game.shapes, row.rect.x, row.rect.y,
-                row.rect.width, row.rect.height, 14f, cardBg, Palette.BORDER, 2f
-            )
-            Ui.roundedRectFilled(
-                game.shapes, row.rect.x + 6f, row.rect.y + 10f,
-                8f, row.rect.height - 20f, 4f, row.accent
-            )
+            Ui.shadow(game.shapes, row.rect.x, row.rect.y, row.rect.width, row.rect.height, 14f, if (isPressed) 0.15f else 0.32f)
+            Ui.roundedRectBordered(game.shapes, row.rect.x, row.rect.y, row.rect.width, row.rect.height, 14f, cardBg, Palette.BORDER, 2f)
+            Ui.roundedRectFilled(game.shapes, row.rect.x + 6f, row.rect.y + 10f, 8f, row.rect.height - 20f, 4f, row.accent)
 
             val borderCol = row.accent.cpy().apply { a = 0.7f }
             if (row.minusRect != null && row.plusRect != null) {
@@ -319,51 +318,29 @@ class SettingsScreen(private val game: UdlGame) : Screen {
                 val pillH = 42f
                 val pillX = row.minusRect.x + row.minusRect.width + 6f
                 val pillY = row.rect.y + (row.rect.height - pillH) / 2f
-
-                val minusBg = if (pressedKey == "minus:${row.title}") Color(0.22f, 0.30f, 0.44f, 1f)
-                              else Color(0.14f, 0.20f, 0.30f, 1f)
-                val plusBg = if (pressedKey == "plus:${row.title}") Color(0.22f, 0.30f, 0.44f, 1f)
-                             else Color(0.14f, 0.20f, 0.30f, 1f)
-
-                Ui.roundedRectBordered(
-                    game.shapes, row.minusRect.x, row.minusRect.y,
-                    row.minusRect.width, row.minusRect.height, 10f, minusBg, borderCol, 2f
-                )
-                Ui.roundedRectBordered(
-                    game.shapes, pillX, pillY, pillW, pillH, pillH / 2f,
-                    Color(0.08f, 0.12f, 0.20f, 1f), borderCol, 2f
-                )
-                Ui.roundedRectBordered(
-                    game.shapes, row.plusRect.x, row.plusRect.y,
-                    row.plusRect.width, row.plusRect.height, 10f, plusBg, borderCol, 2f
-                )
+                val minusBg = if (pressedKey == "minus:${row.title}") Color(0.22f, 0.30f, 0.44f, 1f) else Color(0.14f, 0.20f, 0.30f, 1f)
+                val plusBg = if (pressedKey == "plus:${row.title}") Color(0.22f, 0.30f, 0.44f, 1f) else Color(0.14f, 0.20f, 0.30f, 1f)
+                Ui.roundedRectBordered(game.shapes, row.minusRect.x, row.minusRect.y, row.minusRect.width, row.minusRect.height, 10f, minusBg, borderCol, 2f)
+                Ui.roundedRectBordered(game.shapes, pillX, pillY, pillW, pillH, pillH / 2f, Color(0.08f, 0.12f, 0.20f, 1f), borderCol, 2f)
+                Ui.roundedRectBordered(game.shapes, row.plusRect.x, row.plusRect.y, row.plusRect.width, row.plusRect.height, 10f, plusBg, borderCol, 2f)
             } else {
                 val pillW = 200f
                 val pillH = 42f
                 val pillX = row.rect.x + row.rect.width - pillW - 20f
                 val pillY = row.rect.y + (row.rect.height - pillH) / 2f
-                Ui.roundedRectBordered(
-                    game.shapes, pillX, pillY, pillW, pillH, pillH / 2f,
-                    Color(0.08f, 0.12f, 0.20f, 1f), borderCol, 2f
-                )
+                Ui.roundedRectBordered(game.shapes, pillX, pillY, pillW, pillH, pillH / 2f, Color(0.08f, 0.12f, 0.20f, 1f), borderCol, 2f)
             }
         }
 
-        // Header bar on top of scrolling rows
         game.shapes.color = Color(0.03f, 0.05f, 0.09f, 0.96f)
         game.shapes.rect(0f, h - headerH, w, headerH)
         game.shapes.color = Palette.ACCENT_GOLD
         game.shapes.rect(0f, h - headerH - 2f, w, 2f)
 
         val backBg = if (backPressed) Palette.SURFACE_HI.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
-        Ui.roundedRectBordered(
-            game.shapes, backRect.x, backRect.y + backYOff,
-            backRect.width, backRect.height, 10f, backBg, Palette.BORDER, 2f
-        )
-
+        Ui.roundedRectBordered(game.shapes, backRect.x, backRect.y + backYOff, backRect.width, backRect.height, 10f, backBg, Palette.BORDER, 2f)
         game.shapes.end()
 
-        // ============ TEXT ============
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
@@ -373,26 +350,11 @@ class SettingsScreen(private val game: UdlGame) : Screen {
             drawLeft(row.subtitle, row.rect.x + 30f, row.rect.y + row.rect.height / 2f - 18f, 0.72f, Palette.TEXT_MUTED)
 
             if (row.minusRect != null && row.plusRect != null) {
-                drawCentered(
-                    "-5",
-                    row.minusRect.x + row.minusRect.width / 2f,
-                    row.minusRect.y + row.minusRect.height / 2f,
-                    0.82f, row.accent
-                )
+                drawCentered("-5", row.minusRect.x + row.minusRect.width / 2f, row.minusRect.y + row.minusRect.height / 2f, 0.82f, row.accent)
                 val pillW = 196f
                 val pillX = row.minusRect.x + row.minusRect.width + 6f
-                drawCentered(
-                    row.value,
-                    pillX + pillW / 2f,
-                    row.rect.y + row.rect.height / 2f,
-                    1.05f, row.accent
-                )
-                drawCentered(
-                    "+5",
-                    row.plusRect.x + row.plusRect.width / 2f,
-                    row.plusRect.y + row.plusRect.height / 2f,
-                    0.82f, row.accent
-                )
+                drawCentered(row.value, pillX + pillW / 2f, row.rect.y + row.rect.height / 2f, 1.05f, row.accent)
+                drawCentered("+5", row.plusRect.x + row.plusRect.width / 2f, row.plusRect.y + row.plusRect.height / 2f, 0.82f, row.accent)
             } else {
                 val pillW = 200f
                 val pillX = row.rect.x + row.rect.width - pillW - 20f
@@ -402,24 +364,15 @@ class SettingsScreen(private val game: UdlGame) : Screen {
         }
 
         drawCentered("SETTINGS", w / 2f, h - headerH / 2f, 1.7f, Palette.TEXT_PRIMARY)
-        drawCentered(
-            "<",
-            backRect.x + backRect.width / 2f,
-            backRect.y + backYOff + backRect.height / 2f,
-            1.4f, Palette.TEXT_PRIMARY
-        )
+        drawCentered("<", backRect.x + backRect.width / 2f, backRect.y + backYOff + backRect.height / 2f, 1.4f, Palette.TEXT_PRIMARY)
 
         game.font.data.setScale(1f)
         game.font.color.set(Color.WHITE)
-
         game.batch.end()
         Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
-    private fun roundedGradient(
-        shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float,
-        radius: Float, topColor: Color, bottomColor: Color, steps: Int
-    ) {
+    private fun roundedGradient(shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float, radius: Float, topColor: Color, bottomColor: Color, steps: Int) {
         val r = radius.coerceAtMost(min(w, h) / 2f)
         val sh = h / steps
         for (i in 0 until steps) {
@@ -434,14 +387,8 @@ class SettingsScreen(private val game: UdlGame) : Screen {
             if (r > 0f) {
                 val distBottom = sc - y
                 val distTop = (y + h) - sc
-                if (distBottom < r) {
-                    val d = r - distBottom
-                    inset = maxOf(inset, r - sqrt(maxOf(0f, r * r - d * d)))
-                }
-                if (distTop < r) {
-                    val d = r - distTop
-                    inset = maxOf(inset, r - sqrt(maxOf(0f, r * r - d * d)))
-                }
+                if (distBottom < r) { val d = r - distBottom; inset = maxOf(inset, r - sqrt(maxOf(0f, r * r - d * d))) }
+                if (distTop < r) { val d = r - distTop; inset = maxOf(inset, r - sqrt(maxOf(0f, r * r - d * d))) }
             }
             shapes.setColor(cr, cg, cb, ca)
             shapes.rect(x + inset, ys - 0.5f, w - inset * 2f, sh + 1f)
@@ -451,37 +398,25 @@ class SettingsScreen(private val game: UdlGame) : Screen {
     private fun fitText(str: String, maxW: Float, scale: Float): String {
         game.font.data.setScale(scale)
         layout.setText(game.font, str)
-        if (layout.width <= maxW) {
-            game.font.data.setScale(1f)
-            return str
-        }
+        if (layout.width <= maxW) { game.font.data.setScale(1f); return str }
         var s = str
         while (s.length > 3) {
             s = s.dropLast(1)
             layout.setText(game.font, "$s..")
-            if (layout.width <= maxW) {
-                game.font.data.setScale(1f)
-                return "$s.."
-            }
+            if (layout.width <= maxW) { game.font.data.setScale(1f); return "$s.." }
         }
         game.font.data.setScale(1f)
         return "$s.."
     }
 
     private fun drawCentered(str: String, cx: Float, centerY: Float, scale: Float, color: Color) {
-        game.font.data.setScale(scale)
-        game.font.color.set(color)
-        layout.setText(game.font, str)
-        game.font.draw(game.batch, layout, cx - layout.width / 2f, centerY + layout.height / 2f)
-        game.font.data.setScale(1f)
+        game.font.data.setScale(scale); game.font.color.set(color); layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, cx - layout.width / 2f, centerY + layout.height / 2f); game.font.data.setScale(1f)
     }
 
     private fun drawLeft(str: String, x: Float, centerY: Float, scale: Float, color: Color) {
-        game.font.data.setScale(scale)
-        game.font.color.set(color)
-        layout.setText(game.font, str)
-        game.font.draw(game.batch, layout, x, centerY + layout.height / 2f)
-        game.font.data.setScale(1f)
+        game.font.data.setScale(scale); game.font.color.set(color); layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, x, centerY + layout.height / 2f); game.font.data.setScale(1f)
     }
 
     override fun resize(width: Int, height: Int) { viewport.update(width, height, true) }
