@@ -28,6 +28,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val mySquadPriceRects = mutableListOf<Pair<Rectangle, Pair<Player, Long>>>()
     private val mySquadListRects = mutableListOf<Pair<Rectangle, Player>>()
     private val offerRects = mutableListOf<Pair<Rectangle, TransferOffer>>()
+    private val queuedCommitRects = mutableListOf<Pair<Rectangle, CalendarNegotiation>>()
     private val incomingAcceptRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
     private val incomingAdvanceRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
     private val incomingRejectRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
@@ -119,6 +120,77 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private fun setBanner(msg: String, duration: Float = 3.5f) {
         statusBannerText = msg
         statusBannerTimer = duration
+    }
+
+    private fun syncGameReferences(ml: MasterLeagueState) {
+        game.masterLeague = ml
+        game.masterWorld = ml
+        game.playerTeam = ml.playerTeam
+    }
+
+    private fun findPlayerInWorld(ml: MasterLeagueState, playerName: String): Pair<Player, Team?>? {
+        ml.freeAgents.firstOrNull { it.name == playerName }?.let { return it to null }
+        for ((_, ls) in ml.allLeagues) {
+            for (team in ls.teams) {
+                val found = team.players.firstOrNull { it.name == playerName }
+                if (found != null) return found to team
+            }
+        }
+        return null
+    }
+
+    private fun commitPlayerToSquad(
+        ml: MasterLeagueState,
+        playerName: String,
+        fallbackPlayer: Player? = null,
+        fromClubHint: String = "",
+        fee: Long = 0L,
+        isLoan: Boolean = false,
+        years: Int = 3
+    ): Boolean {
+        val myTeam = ml.playerTeam
+        val foundPair = findPlayerInWorld(ml, playerName)
+        val player = foundPair?.first ?: fallbackPlayer ?: return false
+        val sourceTeam = foundPair?.second
+
+        // Remove from free agents if present
+        ml.freeAgents.removeAll { it.name == player.name }
+
+        // Remove from selling club (unless loan, where club keeps ownership reference if desired)
+        if (!isLoan && sourceTeam != null && sourceTeam.name != myTeam.name) {
+            sourceTeam.players.removeAll { it.name == player.name }
+        }
+
+        // Add once to player's squad
+        if (myTeam.players.none { it.name == player.name }) {
+            myTeam.players.add(player)
+        }
+
+        ml.contractYears[player.name] = years.coerceAtLeast(1)
+
+        val originLabel = when {
+            sourceTeam != null -> sourceTeam.name
+            fromClubHint.isNotBlank() -> fromClubHint
+            else -> "Free Agent"
+        }
+        val alreadyLogged = ml.transferLog.any {
+            it.playerName == player.name && it.toTeam == myTeam.name && it.fromTeam == originLabel
+        }
+        if (!alreadyLogged) {
+            runCatching {
+                ml.transferLog.add(
+                    TransferRecord(
+                        playerName = player.name,
+                        fromTeam = originLabel,
+                        toTeam = myTeam.name,
+                        fee = fee.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    )
+                )
+            }
+        }
+
+        syncGameReferences(ml)
+        return true
     }
 
     private fun leagueTier(league: String): Int = when (league.lowercase()) {
@@ -223,11 +295,12 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private fun posChips(): List<String> = listOf("All", "GK", "DEF", "MID", "ATT")
 
     override fun show() {
-        val ml = game.masterLeague
+        val ml = game.masterLeague ?: game.masterWorld
         if (ml == null) {
             game.setScreen(MasterLeagueScreen(game))
             return
         }
+        syncGameReferences(ml)
         MasterLeagueLoopHooks.onSessionLoaded(ml)
         MasterLeagueCalendarOps.load(ml)
         ensureFreeAgentsSeeded(ml)
@@ -305,6 +378,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                             pressedKey = "inAccept:${offer.id}"
                             downAction = {
                                 ml.acceptIncomingOffer(offer)
+                                syncGameReferences(ml)
                                 MasterLeagueLoopHooks.onSaveAll(ml)
                                 setBanner("Accepted offer from ${offer.fromTeam.name}")
                             }
@@ -321,6 +395,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                             pressedKey = "inReject:${offer.id}"
                             downAction = {
                                 ml.rejectIncomingOffer(offer)
+                                syncGameReferences(ml)
                                 MasterLeagueLoopHooks.onSaveAll(ml)
                                 setBanner("Rejected offer from ${offer.fromTeam.name}")
                             }
@@ -337,6 +412,31 @@ class TransferScreen(private val game: UdlGame) : Screen {
                     }
                     5 -> handleRenewalTap(tmp.x, tmp.y)
                     6 -> {
+                        queuedCommitRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
+                            val neg = it.second
+                            pressedKey = "commit:${neg.id}"
+                            downAction = {
+                                val isLoan = neg.kind == CalendarNegKind.LOAN_IN
+                                val committed = commitPlayerToSquad(
+                                    ml = ml,
+                                    playerName = neg.playerName,
+                                    fromClubHint = neg.fromClub,
+                                    fee = neg.fee,
+                                    isLoan = isLoan,
+                                    years = draftYears
+                                )
+                                if (committed) {
+                                    neg.status = CalendarNegStatus.ACCEPTED
+                                    if (neg.resolutionNote.isBlank()) neg.resolutionNote = "Signed to squad"
+                                    MasterLeagueLoopHooks.onSaveAll(ml)
+                                    MasterLeagueCalendarOps.save(ml)
+                                    setBanner("${neg.playerName} added to your squad!")
+                                } else {
+                                    setBanner("Could not locate ${neg.playerName} in world pool")
+                                }
+                            }
+                            return true
+                        }
                         offerRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                             val offer = it.second
                             pressedKey = "offer:${offer.id}"
@@ -580,26 +680,33 @@ class TransferScreen(private val game: UdlGame) : Screen {
                     val feeToQueue = when (kind) {
                         CalendarNegKind.FREE_AGENT -> 0L
                         CalendarNegKind.LOAN_IN -> (effectiveAskingPrice(ml, offer.player, offer.fromTeam) * 0.05).roundToLong()
-                        CalendarNegKind.BUY_PLAYER, CalendarNegKind.SELL_PLAYER -> draftFee
                         else -> draftFee
                     }
-                    val neg = MasterLeagueCalendarOps.queueNegotiation(
-                        ml = ml,
-                        kind = kind,
-                        player = offer.player,
-                        fromClub = if (kind == CalendarNegKind.FREE_AGENT) "Free Agent" else offer.fromTeam.name,
-                        toClub = ml.playerTeam.name,
-                        fee = feeToQueue,
-                        weeklyWage = draftWage,
-                        useClubBudget = true,
-                        negotiationDays = if (kind == CalendarNegKind.FREE_AGENT) 1 else 2
-                    )
-                    MasterLeagueCalendarOps.save(ml)
-                    offer.status = NegotiationStatus.PENDING
-                    offer.message = "Queued (${neg.daysRemaining}d left). Outcome arrives on NEXT DAY!"
-                    setBanner("Negotiation queued for ${offer.player.name}. Check NEXT DAY.")
+                    if (kind != CalendarNegKind.FREE_AGENT && ml.budget < feeToQueue) {
+                        setBanner("Insufficient budget for $${"%,d".format(feeToQueue)} bid")
+                    } else {
+                        val neg = MasterLeagueCalendarOps.queueNegotiation(
+                            ml = ml,
+                            kind = kind,
+                            player = offer.player,
+                            fromClub = if (kind == CalendarNegKind.FREE_AGENT) "Free Agent" else offer.fromTeam.name,
+                            toClub = ml.playerTeam.name,
+                            fee = feeToQueue,
+                            weeklyWage = draftWage,
+                            useClubBudget = true,
+                            negotiationDays = if (kind == CalendarNegKind.FREE_AGENT) 1 else 2
+                        )
+                        MasterLeagueCalendarOps.save(ml)
+                        offer.status = NegotiationStatus.PENDING
+                        offer.message = "Queued (${neg.daysRemaining}d left). Outcome arrives on NEXT DAY!"
+                        setBanner("Negotiation queued for ${offer.player.name}. Check NEXT DAY.")
+                    }
                 }
-                "acceptCounter" -> ml.acceptCounter(offer)
+                "acceptCounter" -> {
+                    ml.acceptCounter(offer)
+                    offer.status = NegotiationStatus.COMPLETED
+                    setBanner("Counter accepted for ${offer.player.name} — tap FINALIZE")
+                }
                 "loanToggle" -> {
                     isLoanMode = !isLoanMode
                     if (!isLoanMode) buyClauseEnabled = false
@@ -628,12 +735,41 @@ class TransferScreen(private val game: UdlGame) : Screen {
                         offer.message = "Club agreed, but ${offer.player.name} rejected the move"
                     } else {
                         ml.placeContractOffer(offer, draftWage.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), draftYears)
+                        offer.status = NegotiationStatus.COMPLETED
+                        offer.message = "Terms agreed — tap FINALIZE SIGNING"
                     }
                 }
                 "finalize" -> {
-                    if (offer.type == TransferType.LOAN) ml.finalizeLoan(offer)
-                    else ml.finalizeTransfer(offer)
+                    val feeUsed = if (isLoanMode) {
+                        (effectiveAskingPrice(ml, offer.player, offer.fromTeam) * 0.05).roundToLong()
+                    } else {
+                        draftFee
+                    }
+                    if (feeUsed > 0L && ml.budget >= feeUsed) {
+                        ml.budget = (ml.budget - feeUsed).coerceAtLeast(0)
+                    }
+                    if (offer.type == TransferType.LOAN || isLoanMode) {
+                        runCatching { ml.finalizeLoan(offer) }
+                    } else {
+                        runCatching { ml.finalizeTransfer(offer) }
+                    }
+                    val ok = commitPlayerToSquad(
+                        ml = ml,
+                        playerName = offer.player.name,
+                        fallbackPlayer = offer.player,
+                        fromClubHint = offer.fromTeam.name,
+                        fee = feeUsed,
+                        isLoan = offer.type == TransferType.LOAN || isLoanMode,
+                        years = draftYears
+                    )
+                    offer.status = NegotiationStatus.COMPLETED
                     MasterLeagueLoopHooks.onSaveAll(ml)
+                    MasterLeagueCalendarOps.save(ml)
+                    if (ok) {
+                        setBanner("${offer.player.name} signed and added to your squad!")
+                    } else {
+                        setBanner("Signed ${offer.player.name} (check MY SQUAD)")
+                    }
                 }
                 "cancel" -> {
                     if (offer.status != NegotiationStatus.COMPLETED) ml.cancelOffer(offer)
@@ -672,6 +808,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                     if (ok || ml.budget >= fee) {
                         if (!ok) ml.budget = (ml.budget - fee).coerceAtLeast(0)
                         ml.contractYears[player.name] = renewDraftYears
+                        syncGameReferences(ml)
                         MasterLeagueLoopHooks.onSaveAll(ml)
                         setBanner("Renewed ${player.name} for $renewDraftYears yrs")
                         mode = 3
@@ -732,6 +869,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
             10 -> { mode = 2; activeIncomingCounter = null; scroll.reset() }
             else -> {
                 game.masterLeague?.let {
+                    syncGameReferences(it)
                     MasterLeagueLoopHooks.onSaveAll(it)
                     MasterLeagueCalendarOps.save(it)
                 }
@@ -763,7 +901,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         }
 
         tabRects.clear(); chipRects.clear(); playerRects.clear(); freeAgentRects.clear()
-        mySquadPriceRects.clear(); mySquadListRects.clear(); offerRects.clear()
+        mySquadPriceRects.clear(); mySquadListRects.clear(); offerRects.clear(); queuedCommitRects.clear()
         incomingAcceptRects.clear(); incomingAdvanceRects.clear(); incomingRejectRects.clear()
         contractRects.clear()
 
@@ -810,7 +948,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 trackTop = contentTop
             }
             6 -> {
-                contentH = ml.activeOffers().size * 100f
+                val queuedSize = MasterLeagueCalendarOps.stateFor(ml).negotiations.size
+                contentH = max(queuedSize, ml.activeOffers().size) * 100f
                 visibleH = (contentTop - contentBottom).coerceAtLeast(1f)
                 trackTop = contentTop
             }
@@ -1080,7 +1219,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
         editPriceMinus.set(margin + pad + btnSize * 1.4f + 10f, rowY, btnSize, btnSize)
         editPricePlus.set(w - margin - pad - btnSize * 2.4f - 10f, rowY, btnSize, btnSize)
         editPricePlusBig.set(w - margin - pad - btnSize * 1.4f, rowY, btnSize * 1.4f, btnSize)
-        listOf(editPriceMinusBig, editPriceMinus, editPricePlus, editPricePlusBig).forEach { drawMiniButton(it, false) }
+        drawMiniButton(editPriceMinusBig, pressedKey == "pMinusBig")
+        drawMiniButton(editPriceMinus, pressedKey == "pMinus")
+        drawMiniButton(editPricePlus, pressedKey == "pPlus")
+        drawMiniButton(editPricePlusBig, pressedKey == "pPlusBig")
         editPriceSaveBtn.set(margin + pad, rowY - 104f, (w - margin * 2f - pad * 3f) / 2f, 64f)
         editPriceCancelBtn.set(editPriceSaveBtn.x + editPriceSaveBtn.width + pad, rowY - 104f, editPriceSaveBtn.width, 64f)
         Ui.roundedRectBordered(game.shapes, editPriceSaveBtn.x, editPriceSaveBtn.y, editPriceSaveBtn.width, editPriceSaveBtn.height, 12f, Color(0.24f, 0.76f, 0.34f, 1f), Palette.BORDER, 2f)
@@ -1137,12 +1279,22 @@ class TransferScreen(private val game: UdlGame) : Screen {
             feeMinus.set(margin + pad + btnSize * 1.4f + 8f, y, btnSize, btnSize)
             feePlus.set(w - margin - pad - btnSize * 2.4f - 8f, y, btnSize, btnSize)
             feePlusBig.set(w - margin - pad - btnSize * 1.4f, y, btnSize * 1.4f, btnSize)
-            listOf(feeMinusBig, feeMinus, feePlus, feePlusBig).forEach { drawMiniButton(it, false) }
+            drawMiniButton(feeMinusBig, pressedKey == "feeMinusBig")
+            drawMiniButton(feeMinus, pressedKey == "feeMinus")
+            drawMiniButton(feePlus, pressedKey == "feePlus")
+            drawMiniButton(feePlusBig, pressedKey == "feePlusBig")
             y -= 72f
         }
 
-        bidBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 62f)
+        val halfW = (w - margin * 2f - pad * 3f) / 2f
+        bidBtn.set(margin + pad, y, halfW, 58f)
+        submitContractBtn.set(bidBtn.x + halfW + pad, y, halfW, 58f)
         Ui.roundedRectBordered(game.shapes, bidBtn.x, bidBtn.y, bidBtn.width, bidBtn.height, 12f, Color(0.24f, 0.76f, 0.34f, 1f), Palette.BORDER, 2f)
+        Ui.roundedRectBordered(game.shapes, submitContractBtn.x, submitContractBtn.y, submitContractBtn.width, submitContractBtn.height, 12f, Color(0.24f, 0.60f, 0.98f, 1f), Palette.ACCENT_GOLD, 2f)
+
+        y -= 68f
+        finalizeBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 56f)
+        Ui.roundedRectBordered(game.shapes, finalizeBtn.x, finalizeBtn.y, finalizeBtn.width, finalizeBtn.height, 12f, Palette.ACCENT_GOLD, Palette.BORDER, 2f)
 
         cancelBtn.set(margin + pad, contentBottom + 12f, w - margin * 2f - pad * 2f, 52f)
         Ui.roundedRectBordered(game.shapes, cancelBtn.x, cancelBtn.y, cancelBtn.width, cancelBtn.height, 12f, Color(0.55f, 0.20f, 0.20f, 1f), Palette.BORDER, 2f)
@@ -1173,7 +1325,9 @@ class TransferScreen(private val game: UdlGame) : Screen {
             drawCentered("+25M", feePlusBig.x + feePlusBig.width / 2f, y + 27f, 0.76f, Palette.TEXT_PRIMARY)
             y -= 72f
         }
-        drawCentered(if (isLoanMode) "QUEUE LOAN REQUEST (2D)" else "QUEUE BID (2D · CHECK NEXT DAY)", w / 2f, y + 31f, 1.05f, Palette.TEXT_PRIMARY)
+        drawCentered(if (isLoanMode) "QUEUE LOAN (2D)" else "QUEUE BID (2D)", bidBtn.x + bidBtn.width / 2f, y + 29f, 0.95f, Palette.TEXT_PRIMARY)
+        drawCentered("OFFER WAGE $${"%,d".format(draftWage)}/wk", submitContractBtn.x + submitContractBtn.width / 2f, y + 29f, 0.88f, Palette.TEXT_PRIMARY)
+        drawCentered("FINALIZE & SIGN TO SQUAD", finalizeBtn.x + finalizeBtn.width / 2f, finalizeBtn.y + 28f, 1.0f, Color(0.08f, 0.10f, 0.14f, 1f))
         if (offer.message.isNotBlank()) drawCentered(fitText(offer.message, w - 80f, 0.9f), w / 2f, contentBottom + 86f, 0.9f, Palette.ACCENT_GOLD)
         drawCentered("CANCEL / BACK", w / 2f, cancelBtn.y + 26f, 1.0f, Palette.TEXT_PRIMARY)
     }
@@ -1222,7 +1376,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
         editPriceMinus.set(margin + pad + btnSize * 1.3f + 8f, rowY, btnSize, btnSize)
         editPricePlus.set(w - margin - pad - btnSize * 2.3f - 8f, rowY, btnSize, btnSize)
         editPricePlusBig.set(w - margin - pad - btnSize * 1.3f, rowY, btnSize * 1.3f, btnSize)
-        listOf(editPriceMinusBig, editPriceMinus, editPricePlus, editPricePlusBig).forEach { drawMiniButton(it, false) }
+        drawMiniButton(editPriceMinusBig, pressedKey == "cMinusBig")
+        drawMiniButton(editPriceMinus, pressedKey == "cMinus")
+        drawMiniButton(editPricePlus, pressedKey == "cPlus")
+        drawMiniButton(editPricePlusBig, pressedKey == "cPlusBig")
         counterSwapCycleBtn.set(margin + pad, rowY - 78f, w - margin * 2f - pad * 2f, 54f)
         Ui.roundedRectBordered(game.shapes, counterSwapCycleBtn.x, counterSwapCycleBtn.y, counterSwapCycleBtn.width, 54f, 10f, Color(0.18f, 0.28f, 0.44f, 1f), Palette.ACCENT_GOLD, 1.5f)
         counterSendBtn.set(margin + pad, counterSwapCycleBtn.y - 74f, (w - margin * 2f - pad * 3f) / 2f, 58f)
@@ -1243,14 +1400,26 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun drawOffersShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
-        val queued = MasterLeagueCalendarOps.stateFor(ml).negotiations
-        val total = max(queued.size, ml.activeOffers().size)
-        for (i in 0 until total) {
-            val y = contentTop - 100f - i * 100f + scroll.offset
-            if (y + 96f < contentBottom || y > contentTop) continue
-            ml.activeOffers().getOrNull(i)?.let { offer ->
-                offerRects.add(Rectangle(margin, y, w - margin * 2f, 96f) to offer)
+        val queued = MasterLeagueCalendarOps.stateFor(ml).negotiations.asReversed()
+        if (queued.isNotEmpty()) {
+            queued.forEachIndexed { i, neg ->
+                val y = contentTop - 100f - i * 100f + scroll.offset
+                if (y + 96f < contentBottom || y > contentTop) return@forEachIndexed
+                Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 96f, 12f, Palette.SURFACE, Palette.BORDER, 1.5f)
+                if (neg.status == CalendarNegStatus.ACCEPTED && neg.kind != CalendarNegKind.SELL_PLAYER) {
+                    val commitRect = Rectangle(w - margin - 176f, y + 26f, 160f, 44f)
+                    queuedCommitRects.add(commitRect to neg)
+                    Ui.roundedRectBordered(game.shapes, commitRect.x, commitRect.y, commitRect.width, commitRect.height, 8f,
+                        Color(0.24f, 0.76f, 0.34f, 1f), Palette.ACCENT_GOLD, 1.4f)
+                }
             }
+            return
+        }
+        val offers = ml.activeOffers()
+        offers.forEachIndexed { i, offer ->
+            val y = contentTop - 100f - i * 100f + scroll.offset
+            if (y + 96f < contentBottom || y > contentTop) return@forEachIndexed
+            offerRects.add(Rectangle(margin, y, w - margin * 2f, 96f) to offer)
             Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 96f, 12f, Palette.SURFACE, Palette.BORDER, 1.5f)
         }
     }
@@ -1272,7 +1441,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
                     else -> Color(0.92f, 0.35f, 0.35f, 1f)
                 }
                 drawLeft(fitText("${neg.playerName} (${neg.kind.name})", w - 420f, 1.05f), margin + 22f, y + 66f, 1.05f, Palette.TEXT_PRIMARY)
-                drawLeft(fitText(statusLabel, w - 80f, 0.85f), margin + 22f, y + 32f, 0.85f, col)
+                drawLeft(fitText(statusLabel, w - 260f, 0.85f), margin + 22f, y + 32f, 0.85f, col)
+                if (neg.status == CalendarNegStatus.ACCEPTED && neg.kind != CalendarNegKind.SELL_PLAYER) {
+                    drawCentered("SIGN TO SQUAD", w - margin - 96f, y + 48f, 0.78f, Palette.TEXT_PRIMARY)
+                }
             }
             return
         }
@@ -1310,10 +1482,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
         Ui.roundedRectBordered(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f, Palette.SURFACE, Palette.BORDER, 2f)
         var y = cardY - 76f; val btnSize = 56f
         renewWageMinus.set(margin + pad, y, btnSize, btnSize); renewWagePlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
-        drawMiniButton(renewWageMinus, false); drawMiniButton(renewWagePlus, false)
+        drawMiniButton(renewWageMinus, pressedKey == "wMinus"); drawMiniButton(renewWagePlus, pressedKey == "wPlus")
         y -= 74f
         renewYearsMinus.set(margin + pad, y, btnSize, btnSize); renewYearsPlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
-        drawMiniButton(renewYearsMinus, false); drawMiniButton(renewYearsPlus, false)
+        drawMiniButton(renewYearsMinus, pressedKey == "yMinus"); drawMiniButton(renewYearsPlus, pressedKey == "yPlus")
         y -= 82f
         renewSubmitBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 64f)
         Ui.roundedRectBordered(game.shapes, renewSubmitBtn.x, renewSubmitBtn.y, renewSubmitBtn.width, renewSubmitBtn.height, 12f, Color(0.24f, 0.76f, 0.34f, 1f), Palette.BORDER, 2f)
