@@ -1,53 +1,68 @@
 package com.joselegend.udl
 
-import org.json.JSONArray
-import org.json.JSONObject
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.utils.JsonReader
+import com.badlogic.gdx.utils.JsonValue
+import com.badlogic.gdx.utils.JsonWriter
 import java.io.File
+import java.io.StringWriter
 
 object BoardOpsPersistence {
     private fun fileFor(ml: MasterLeagueState): File {
-        val dir = GdxSafeStorage.dir()
-        return File(dir, "board_ops_${ml.playerTeam.name.lowercase().replace(Regex("[^a-z0-9]+"), "_")}.json")
+        val basePath: String = runCatching { Gdx.files?.localStoragePath }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: "."
+        val dir = File(basePath)
+        val slug = ml.playerTeam.name.lowercase().replace(Regex("[^a-z0-9]+"), "_")
+        return File(dir, "board_ops_${slug}.json")
     }
 
     fun save(ml: MasterLeagueState) {
         val st = ManagerBoardOps.stateFor(ml)
-        val root = JSONObject().apply {
-            put("managerWallet", st.managerWallet)
-            put("heatLevel", st.heatLevel)
+        runCatching {
+            val out = StringWriter()
+            val w = JsonWriter(out)
+            w.`object`()
+                .set("managerWallet", st.managerWallet)
+                .set("heatLevel", st.heatLevel)
 
-            val slipsArr = JSONArray()
+            w.array("slips")
             st.slips.forEach { s ->
-                slipsArr.put(JSONObject().apply {
-                    put("id", s.id)
-                    put("matchKey", s.matchKey)
-                    put("pool", s.pool.name)
-                    put("pick", s.pick.name)
-                    put("stake", s.stake)
-                    put("odds", s.odds)
-                    put("settled", s.settled)
-                    put("won", s.won)
-                    put("payout", s.payout)
-                })
+                w.`object`()
+                    .set("id", s.id)
+                    .set("matchKey", s.matchKey)
+                    .set("pool", s.pool.name)
+                    .set("pick", s.pick.name)
+                    .set("stake", s.stake)
+                    .set("odds", s.odds)
+                    .set("settled", s.settled)
+                    .set("won", s.won)
+                    .set("payout", s.payout)
+                    .pop()
             }
-            put("slips", slipsArr)
+            w.pop()
 
-            val stakesArr = JSONArray()
+            w.array("stakes")
             st.stakes.values.forEach { k ->
-                stakesArr.put(JSONObject().apply {
-                    put("clubName", k.clubName)
-                    put("ownershipPct", k.ownershipPct)
-                    put("investedTotal", k.investedTotal)
-                    put("dividendPool", k.dividendPool)
-                })
+                w.`object`()
+                    .set("clubName", k.clubName)
+                    .set("ownershipPct", k.ownershipPct)
+                    .set("investedTotal", k.investedTotal)
+                    .set("dividendPool", k.dividendPool)
+                    .pop()
             }
-            put("stakes", stakesArr)
+            w.pop()
 
-            val fixesObj = JSONObject()
-            st.matchFixes.forEach { (k, v) -> fixesObj.put(k, v.name) }
-            put("matchFixes", fixesObj)
+            w.`object`("matchFixes")
+            st.matchFixes.entries.forEach { (k, v) ->
+                w.set(k, v.name)
+            }
+            w.pop()
+
+            w.pop()
+            fileFor(ml).writeText(out.toString())
         }
-        runCatching { fileFor(ml).writeText(root.toString()) }
     }
 
     fun load(ml: MasterLeagueState) {
@@ -55,52 +70,61 @@ object BoardOpsPersistence {
         if (!f.exists()) return
         val st = ManagerBoardOps.stateFor(ml)
         runCatching {
-            val root = JSONObject(f.readText())
-            st.managerWallet = root.optLong("managerWallet", st.managerWallet)
-            st.heatLevel = root.optInt("heatLevel", st.heatLevel)
+            val root: JsonValue = JsonReader().parse(f.readText())
+            st.managerWallet = root.getLong("managerWallet", st.managerWallet)
+            st.heatLevel = root.getInt("heatLevel", st.heatLevel)
 
             st.slips.clear()
-            val slipsArr = root.optJSONArray("slips") ?: JSONArray()
-            for (i in 0 until slipsArr.length()) {
-                val o = slipsArr.getJSONObject(i)
+            var slipNode: JsonValue? = root.get("slips")?.child
+            while (slipNode != null) {
+                val poolName = slipNode.getString("pool", BetPool.MANAGER_WALLET.name)
+                val pickName = slipNode.getString("pick", BetOutcome.DRAW.name)
                 st.slips.add(
                     MatchBetSlip(
-                        id = o.optString("id"),
-                        matchKey = o.optString("matchKey"),
-                        pool = runCatching { BetPool.valueOf(o.optString("pool")) }.getOrDefault(BetPool.MANAGER_WALLET),
-                        pick = runCatching { BetOutcome.valueOf(o.optString("pick")) }.getOrDefault(BetOutcome.DRAW),
-                        stake = o.optLong("stake"),
-                        odds = o.optDouble("odds", 1.0),
-                        settled = o.optBoolean("settled"),
-                        won = o.optBoolean("won"),
-                        payout = o.optLong("payout")
+                        id = slipNode.getString("id", ""),
+                        matchKey = slipNode.getString("matchKey", ""),
+                        pool = runCatching { BetPool.valueOf(poolName) }.getOrDefault(BetPool.MANAGER_WALLET),
+                        pick = runCatching { BetOutcome.valueOf(pickName) }.getOrDefault(BetOutcome.DRAW),
+                        stake = slipNode.getLong("stake", 0L),
+                        odds = slipNode.getDouble("odds", 1.0),
+                        settled = slipNode.getBoolean("settled", false),
+                        won = slipNode.getBoolean("won", false),
+                        payout = slipNode.getLong("payout", 0L)
                     )
                 )
+                slipNode = slipNode.next
             }
 
             st.stakes.clear()
-            val stakesArr = root.optJSONArray("stakes") ?: JSONArray()
-            for (i in 0 until stakesArr.length()) {
-                val o = stakesArr.getJSONObject(i)
-                val name = o.optString("clubName")
+            var stakeNode: JsonValue? = root.get("stakes")?.child
+            while (stakeNode != null) {
+                val name = stakeNode.getString("clubName", "")
                 if (name.isNotBlank()) {
                     st.stakes[name] = ClubStake(
                         clubName = name,
-                        ownershipPct = o.optInt("ownershipPct"),
-                        investedTotal = o.optLong("investedTotal"),
-                        dividendPool = o.optLong("dividendPool")
+                        ownershipPct = stakeNode.getInt("ownershipPct", 0),
+                        investedTotal = stakeNode.getLong("investedTotal", 0L),
+                        dividendPool = stakeNode.getLong("dividendPool", 0L)
                     )
                 }
+                stakeNode = stakeNode.next
             }
 
             st.matchFixes.clear()
-            val fixesObj = root.optJSONObject("matchFixes")
-            if (fixesObj != null) {
-                fixesObj.keys().forEach { key ->
-                    val dir = runCatching { FixDirective.valueOf(fixesObj.optString(key)) }.getOrDefault(FixDirective.NONE)
+            var fixNode: JsonValue? = root.get("matchFixes")?.child
+            while (fixNode != null) {
+                val key = fixNode.name
+                val rawDir = fixNode.asString() ?: FixDirective.NONE.name
+                if (key != null) {
+                    val dir = runCatching { FixDirective.valueOf(rawDir) }.getOrDefault(FixDirective.NONE)
                     if (dir != FixDirective.NONE) st.matchFixes[key] = dir
                 }
+                fixNode = fixNode.next
             }
         }
+    }
+
+    fun loadInto(ml: MasterLeagueState) {
+        load(ml)
     }
 }
