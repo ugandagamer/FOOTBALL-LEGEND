@@ -101,6 +101,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
         if (ml != null) {
             MasterLeagueLoopHooks.onSessionLoaded(ml)
+            syncCommittedLineup(ml)
             mode = 1
             if (dashTab !in 0..5) dashTab = 0
             if (viewLeague == null || ml.allLeagues[viewLeague] == null) {
@@ -245,6 +246,17 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         }
     }
 
+    private fun syncCommittedLineup(ml: MasterLeagueState) {
+        val restoredLabel = BestElevenCommitter.restoreOrder(game, ml)
+        if (restoredLabel != null) {
+            val matched = Db.formationByName(restoredLabel)
+                ?: Db.formations.firstOrNull { it.name == restoredLabel }
+            if (matched != null) {
+                game.playerFormation = matched
+            }
+        }
+    }
+
     private fun ensureMarketStateInitialized(ml: MasterLeagueState) {
         val askingMap = ml.customAskingPrices
         val listedSet = ml.listedPlayers
@@ -370,6 +382,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         game.masterLeague = world
         game.masterWorld = world
         game.playerTeam = world.playerTeam
+        game.playerFormation = game.playerFormation ?: Db.formations.firstOrNull()
         game.playerSquad = null
         game.matchContext = MatchContext.MASTER_LEAGUE
         ensureMarketStateInitialized(world)
@@ -399,6 +412,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         game.masterLeague = newWorld
         game.masterWorld = newWorld
         game.playerTeam = newWorld.playerTeam
+        syncCommittedLineup(newWorld)
         viewLeague = newWorld.league.name
         dashTab = 0
         scroll.reset()
@@ -412,9 +426,12 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val playerIdx = ls.playerTeamIdx
         val oppIdx = if (pair.first == playerIdx) pair.second else pair.first
 
+        val activeForm = game.playerFormation ?: Db.formations.first()
+        game.playerFormation = activeForm
+        BestElevenCommitter.commit(game, ml, activeForm.name, saveToDisk = false)
+
         game.playerTeam = ml.playerTeam
         game.opponentTeam = ls.teams[oppIdx]
-        game.playerFormation = game.playerFormation ?: Db.formations.first()
         game.matchContext = MatchContext.MASTER_LEAGUE
 
         // Show pre-match LineupScreen before launching MatchScreen
