@@ -96,11 +96,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val margin = 20f
     private val tabNames = listOf("BROWSE", "FREE AGENTS", "MY SQUAD", "OFFERS", "INCOMING", "CONTRACTS", "LOG")
 
-    // Local fallback market state (until wired to MasterLeagueState fields)
-    private val customAskingPrices = mutableMapOf<String, Long>()
-    private val listedPlayers = mutableSetOf<String>()
-    private val freeAgentPool = mutableListOf<Player>()
-
     private fun playerKey(p: Player, teamName: String = ""): String = "$teamName:${p.number}:${p.name}"
 
     private fun tabForMode(m: Int): Int = when (m) {
@@ -128,7 +123,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
 
     private fun performanceMarketValue(player: Player, clubLeague: String = "League"): Long {
         val r = player.effectiveRating.coerceIn(50, 99)
-        // Steep curve anchored so ~91-94 OVR stars like Mbappe sit around $210M-$260M
         val base = 950_000.0 * 1.0635.pow((r - 60).toDouble())
         val ageMult = when {
             player.age <= 20 -> 1.24
@@ -151,13 +145,12 @@ class TransferScreen(private val game: UdlGame) : Screen {
             else -> 0.78
         }
         val raw = (base * ageMult * posMult * tierMult).roundToLong()
-        // Round to nearest 500k for clean transfer boards
         return ((raw + 250_000L) / 500_000L * 500_000L).coerceAtLeast(500_000L)
     }
 
     private fun effectiveAskingPrice(ml: MasterLeagueState, player: Player, team: Team): Long {
         val key = playerKey(player, team.name)
-        customAskingPrices[key]?.let { return it }
+        ml.customAskingPrices[key]?.let { return it }
         val mlPrice = runCatching { ml.playerAskingPrice(player, team).toLong() }.getOrDefault(0L)
         val perfPrice = performanceMarketValue(player, team.league)
         return max(mlPrice, perfPrice)
@@ -176,7 +169,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun ensureFreeAgentsSeeded(ml: MasterLeagueState) {
-        if (freeAgentPool.isNotEmpty()) return
+        if (ml.freeAgents.isNotEmpty()) return
         val seen = mutableSetOf<String>()
         val candidates = mutableListOf<Player>()
         for ((_, ls) in ml.allLeagues) {
@@ -187,7 +180,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 }
             }
         }
-        freeAgentPool.addAll(candidates.sortedByDescending { it.effectiveRating }.take(28))
+        ml.freeAgents.addAll(candidates.sortedByDescending { it.effectiveRating }.take(28))
     }
 
     private fun allPlayers(): List<Pair<Player, Team>> {
@@ -236,11 +229,12 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private fun posChips(): List<String> = listOf("All", "GK", "DEF", "MID", "ATT")
 
     override fun show() {
-        if (game.masterLeague == null) {
+        val ml = game.masterLeague
+        if (ml == null) {
             game.setScreen(MasterLeagueScreen(game))
             return
         }
-        ensureFreeAgentsSeeded(game.masterLeague!!)
+        ensureFreeAgentsSeeded(ml)
         scroll.reset()
         mode = 0
         negotiationReturnMode = 0
@@ -269,12 +263,12 @@ class TransferScreen(private val game: UdlGame) : Screen {
                     pressedKey = "tab:$idx"
                     downAction = {
                         mode = when (idx) {
-                            1 -> 7 // FREE AGENTS
-                            2 -> 8 // MY SQUAD
-                            3 -> 6 // OFFERS
-                            4 -> 2 // INCOMING
-                            5 -> 3 // CONTRACTS
-                            6 -> 4 // LOG
+                            1 -> 7
+                            2 -> 8
+                            3 -> 6
+                            4 -> 2
+                            5 -> 3
+                            6 -> 4
                             else -> 0
                         }
                         activeOffer = null
@@ -312,7 +306,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
                             val offer = it.second
                             pressedKey = "inAccept:${offer.id}"
                             downAction = {
-                                game.masterLeague?.acceptIncomingOffer(offer)
+                                ml.acceptIncomingOffer(offer)
+                                ml.saveToFile()
                                 setBanner("Accepted offer from ${offer.fromTeam.name}")
                             }
                             return true
@@ -321,7 +316,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
                             val offer = it.second
                             pressedKey = "inReject:${offer.id}"
                             downAction = {
-                                game.masterLeague?.rejectIncomingOffer(offer)
+                                ml.rejectIncomingOffer(offer)
+                                ml.saveToFile()
                                 setBanner("Rejected offer from ${offer.fromTeam.name}")
                             }
                             return true
@@ -348,22 +344,25 @@ class TransferScreen(private val game: UdlGame) : Screen {
                         freeAgentRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                             val fa = it.second
                             pressedKey = "fa:${fa.name}"
-                            downAction = { attemptFreeAgentSigning(fa) }
+                            downAction = { attemptFreeAgentSigning(ml, fa) }
                             return true
                         }
                     }
                     8 -> {
                         mySquadListRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                             val p = it.second
-                            val key = playerKey(p, game.masterLeague!!.playerTeam.name)
+                            val key = playerKey(p, ml.playerTeam.name)
                             pressedKey = "list:${p.name}"
                             downAction = {
-                                if (listedPlayers.contains(key)) {
-                                    listedPlayers.remove(key)
+                                if (ml.listedPlayers.contains(key)) {
+                                    ml.listedPlayers.remove(key)
+                                    ml.saveToFile()
                                     setBanner("${p.name} removed from market")
                                 } else {
-                                    listedPlayers.add(key)
-                                    val price = effectiveAskingPrice(game.masterLeague!!, p, game.masterLeague!!.playerTeam)
+                                    ml.listedPlayers.add(key)
+                                    val price = effectiveAskingPrice(ml, p, ml.playerTeam)
+                                    ml.customAskingPrices[key] = price
+                                    ml.saveToFile()
                                     setBanner("${p.name} listed at $${"%,d".format(price)}")
                                 }
                             }
@@ -406,8 +405,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    private fun attemptFreeAgentSigning(fa: Player) {
-        val ml = game.masterLeague ?: return
+    private fun attemptFreeAgentSigning(ml: MasterLeagueState, fa: Player) {
         val tierGap = (leagueTier(ml.playerTeam.league) - 1).coerceAtLeast(0)
         val ratingGap = (fa.effectiveRating - ml.playerTeam.overall).coerceAtLeast(0)
 
@@ -422,10 +420,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
             setBanner("Not enough budget for $${"%,d".format(signingBonus)} signing fee")
             return
         }
-        // Player can still reject even if terms match
         val acceptChance = (0.85f - ratingGap * 0.05f - tierGap * 0.14f).coerceIn(0.10f, 0.90f)
-        val roll = kotlin.random.Random.nextFloat()
-        if (roll > acceptChance) {
+        if (kotlin.random.Random.nextFloat() > acceptChance) {
             setBanner("${fa.name} turned down the free-agent move")
             return
         }
@@ -434,7 +430,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
             ml.playerTeam.players.add(fa)
         }
         ml.contractYears[fa.name] = 3
-        freeAgentPool.remove(fa)
+        ml.freeAgents.removeAll { it.name == fa.name }
         ml.saveToFile()
         setBanner("Signed free agent ${fa.name}!")
     }
@@ -460,8 +456,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 "pPlusBig" -> draftAskingPrice = (draftAskingPrice + 10_000_000L).coerceAtMost(500_000_000L)
                 "save" -> {
                     val key = playerKey(player, ml.playerTeam.name)
-                    customAskingPrices[key] = draftAskingPrice
-                    listedPlayers.add(key)
+                    ml.customAskingPrices[key] = draftAskingPrice
+                    ml.listedPlayers.add(key)
                     ml.saveToFile()
                     setBanner("${player.name} price set to $${"%,d".format(draftAskingPrice)}")
                     priceEditPlayer = null
@@ -735,7 +731,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 trackTop = contentTop
             }
             7 -> {
-                contentH = freeAgentPool.size * 68f
+                contentH = ml.freeAgents.size * 68f
                 visibleH = (contentTop - contentBottom).coerceAtLeast(1f)
                 trackTop = contentTop
             }
@@ -780,9 +776,9 @@ class TransferScreen(private val game: UdlGame) : Screen {
             4 -> drawLogShapes(ml, w, contentTop, contentBottom)
             5 -> drawRenewalShapes(ml, w, contentTop, contentBottom)
             6 -> drawOffersShapes(ml, w, contentTop, contentBottom)
-            7 -> drawFreeAgentsShapes(w, contentTop, contentBottom)
+            7 -> drawFreeAgentsShapes(ml, w, contentTop, contentBottom)
             8 -> drawMySquadShapes(ml, w, contentTop, contentBottom)
-            9 -> drawPriceEditShapes(ml, w, contentTop, contentBottom)
+            9 -> drawPriceEditShapes(ml, w, contentTop)
         }
 
         if (showScroll) {
@@ -832,7 +828,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         tabRects.forEach { (rect, idx) ->
             val label = tabNames[idx]
             val count = when (idx) {
-                1 -> freeAgentPool.size
+                1 -> ml.freeAgents.size
                 3 -> ml.activeOffers().size
                 4 -> ml.pendingIncomingOffers().size
                 5 -> ml.expiringContracts().size
@@ -943,8 +939,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
 
     // ============ FREE AGENTS ============
 
-    private fun drawFreeAgentsShapes(w: Float, contentTop: Float, contentBottom: Float) {
-        freeAgentPool.forEachIndexed { i, fa ->
+    private fun drawFreeAgentsShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        ml.freeAgents.forEachIndexed { i, fa ->
             val y = contentTop - 68f - i * 68f + scroll.offset
             if (y + 64f < contentBottom || y > contentTop) return@forEachIndexed
             val rect = Rectangle(margin, y, w - margin * 2f, 64f)
@@ -958,11 +954,11 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun drawFreeAgentsText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
-        if (freeAgentPool.isEmpty()) {
+        if (ml.freeAgents.isEmpty()) {
             drawCentered("NO FREE AGENTS AVAILABLE", w / 2f, contentTop - 100f, 1.1f, Palette.TEXT_MUTED)
             return
         }
-        freeAgentPool.forEachIndexed { i, fa ->
+        ml.freeAgents.forEachIndexed { i, fa ->
             val y = contentTop - 68f - i * 68f + scroll.offset
             if (y + 64f < contentBottom || y > contentTop) return@forEachIndexed
             val cy = y + 32f
@@ -985,7 +981,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
             if (y + 64f < contentBottom || y > contentTop) return@forEachIndexed
             val key = playerKey(p, ml.playerTeam.name)
             val ask = effectiveAskingPrice(ml, p, ml.playerTeam)
-            val listed = listedPlayers.contains(key)
+            val listed = ml.listedPlayers.contains(key)
 
             Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f,
                 Palette.SURFACE, Palette.BORDER, 1.5f)
@@ -1012,7 +1008,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
             val cy = y + 32f
             val key = playerKey(p, ml.playerTeam.name)
             val ask = effectiveAskingPrice(ml, p, ml.playerTeam)
-            val listed = listedPlayers.contains(key)
+            val listed = ml.listedPlayers.contains(key)
 
             drawLeft(fitText(p.name, w - 580f, 1.02f), margin + 20f, cy + 12f, 1.02f, Palette.TEXT_PRIMARY)
             drawLeft("${p.position}  ·  ${p.rating} OVR  ·  Age ${p.age}",
