@@ -26,6 +26,7 @@ class UdlGame : Game() {
     var playerTeam: Team? = null
     var opponentTeam: Team? = null
     var playerFormation: Formation? = null
+    var playerSquad: List<Int>? = null
     var currentTournament: TournamentState? = null
     var leagueState: LeagueState? = null
     var masterLeague: MasterLeagueState? = null
@@ -45,11 +46,13 @@ class UdlGame : Game() {
         }
 
         settings = GameSettings.load()
+        SaveManager.loadAll(this)
         setScreen(SplashScreen(this))
     }
 
     override fun dispose() {
         masterLeague?.saveToFile()
+        SaveManager.saveAll(this)
         batch.dispose()
         shapes.dispose()
         font.dispose()
@@ -57,6 +60,7 @@ class UdlGame : Game() {
 
     override fun pause() {
         masterLeague?.saveToFile()
+        SaveManager.saveAll(this)
     }
 }
 
