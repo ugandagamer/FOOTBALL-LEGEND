@@ -12,6 +12,7 @@ import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 class SettingsScreen(private val game: UdlGame) : Screen {
@@ -54,8 +55,6 @@ class SettingsScreen(private val game: UdlGame) : Screen {
         "Cyan" to Color.CYAN,
         "Pink" to Color.PINK
     )
-
-    private val cameraOrder = listOf("TV", "GOAL_TO_GOAL", "SIDELINE", "BALL")
 
     override fun show() {
         pressedKey = null
@@ -125,82 +124,24 @@ class SettingsScreen(private val game: UdlGame) : Screen {
     }
 
     private fun snapDistance(value: Int): Int =
-        (Math.round(value / 5f) * 5).coerceIn(10, 100)
+        ((value / 5f).roundToInt() * 5).coerceIn(10, 100)
 
     private fun adjustCameraDistance(delta: Int) {
         val s = game.settings
-        val current = readCameraDistance(s)
-        val rawNext = current + delta
-        val next = when {
+        val rawNext = snapDistance(s.cameraDistance) + delta
+        s.cameraDistance = when {
             rawNext > 100 -> 10
             rawNext < 10 -> 100
             else -> snapDistance(rawNext)
         }
-        writeCameraDistance(s, next)
         s.save()
-    }
-
-    private fun readCameraDistance(s: Any): Int {
-        val raw = runCatching { s.javaClass.getField("cameraDistance").getInt(s) }
-            .getOrElse { Gdx.app.getPreferences("udl_settings").getInteger("cameraDistance", 50) }
-        return snapDistance(raw)
-    }
-
-    private fun writeCameraDistance(s: Any, value: Int) {
-        val snapped = snapDistance(value)
-        runCatching { s.javaClass.getField("cameraDistance").setInt(s, snapped) }
-        Gdx.app.getPreferences("udl_settings").putInteger("cameraDistance", snapped).flush()
-    }
-
-    private fun currentCameraKey(angle: CameraAngle): String {
-        val pref = Gdx.app.getPreferences("udl_settings").getString("camera_mode", "")
-        if (pref in cameraOrder) return pref
-        return when {
-            angle.name.contains("GOAL", true) -> "GOAL_TO_GOAL"
-            angle.name.contains("SIDE", true) -> "SIDELINE"
-            angle.name.contains("BALL", true) -> "BALL"
-            angle.name.contains("TV", true) -> "TV"
-            else -> "TV"
-        }
-    }
-
-    private fun cameraLabelFromKey(key: String): String = when (key) {
-        "GOAL_TO_GOAL" -> "Goal to Goal"
-        "SIDELINE" -> "Sideline"
-        "BALL" -> "Ball"
-        else -> "TV"
     }
 
     private fun cycleCameraMode() {
         val s = game.settings
-        val curKey = currentCameraKey(s.camera)
-        val nextKey = cameraOrder[(cameraOrder.indexOf(curKey) + 1).coerceAtLeast(0) % cameraOrder.size]
-        Gdx.app.getPreferences("udl_settings").putString("camera_mode", nextKey).flush()
-
-        val all = CameraAngle.values()
-        val matched = all.firstOrNull { enumVal ->
-            when (nextKey) {
-                "GOAL_TO_GOAL" -> enumVal.name.contains("GOAL", true)
-                "SIDELINE" -> enumVal.name.contains("SIDE", true)
-                "BALL" -> enumVal.name.contains("BALL", true)
-                else -> enumVal.name.contains("TV", true)
-            }
-        }
-        if (matched != null) {
-            s.camera = matched
-        } else if (all.isNotEmpty()) {
-            s.camera = all[(s.camera.ordinal + 1) % all.size]
-        }
+        val all = CameraAngle.entries
+        s.camera = all[(s.camera.ordinal + 1) % all.size]
         s.save()
-    }
-
-    private fun readBoolPref(fieldName: String, defaultVal: Boolean): Boolean =
-        runCatching { game.settings.javaClass.getField(fieldName).getBoolean(game.settings) }
-            .getOrElse { Gdx.app.getPreferences("udl_settings").getBoolean(fieldName, defaultVal) }
-
-    private fun writeBoolPref(fieldName: String, value: Boolean) {
-        runCatching { game.settings.javaClass.getField(fieldName).setBoolean(game.settings, value) }
-        Gdx.app.getPreferences("udl_settings").putBoolean(fieldName, value).flush()
     }
 
     override fun render(delta: Float) {
@@ -222,10 +163,7 @@ class SettingsScreen(private val game: UdlGame) : Screen {
 
         val ballColorName = ballColors.firstOrNull { it.second == s.ballColor }?.first ?: "White"
         val currentMin = (s.matchSeconds / 60).let { m -> if (m in durationMinutes) m else 5 }
-        val camKey = currentCameraKey(s.camera)
-        val camDist = readCameraDistance(s)
-        val autoSubs = readBoolPref("autoSubs", false)
-        val aiSubs = readBoolPref("aiSubsEnabled", true)
+        val camDist = snapDistance(s.cameraDistance)
 
         val rowW = w - margin * 2f
         val topPad = 28f
@@ -240,14 +178,18 @@ class SettingsScreen(private val game: UdlGame) : Screen {
             action: () -> Unit
         ) {
             val rect = Rectangle(margin, y, rowW, rowH)
-            val minusRect = if (stepControls) Rectangle(rect.x + rect.width - 330f, rect.y + 18f, 50f, 42f) else null
-            val plusRect = if (stepControls) Rectangle(rect.x + rect.width - 74f, rect.y + 18f, 50f, 42f) else null
+            val minusRect = if (stepControls) {
+                Rectangle(rect.x + rect.width - 330f, rect.y + 18f, 50f, 42f)
+            } else null
+            val plusRect = if (stepControls) {
+                Rectangle(rect.x + rect.width - 74f, rect.y + 18f, 50f, 42f)
+            } else null
             rows.add(SettingRow(rect, title, subtitle, value, accent, minusRect, plusRect, action))
             y -= rowH + rowGap
         }
 
         addRow("DIFFICULTY", "tap to change", s.difficulty.label, Palette.ACCENT_GOLD) {
-            val all = Difficulty.values()
+            val all = Difficulty.entries
             s.difficulty = all[(s.difficulty.ordinal + 1) % all.size]
             s.save()
         }
@@ -259,7 +201,7 @@ class SettingsScreen(private val game: UdlGame) : Screen {
             s.save()
         }
 
-        addRow("CAMERA VIEW", "TV, Goal to Goal, Sideline, Ball", cameraLabelFromKey(camKey), Color(0.3f, 0.85f, 0.45f, 1f)) {
+        addRow("CAMERA VIEW", "TV, Sideline, Goal to Goal, Ball", s.camera.label, Color(0.3f, 0.85f, 0.45f, 1f)) {
             cycleCameraMode()
         }
 
@@ -267,17 +209,21 @@ class SettingsScreen(private val game: UdlGame) : Screen {
             adjustCameraDistance(+5)
         }
 
-        addRow("QUICK SUBS", "user substitutions mode", if (autoSubs) "AUTO" else "MANUAL",
-            if (autoSubs) Palette.ACCENT_GREEN else Palette.ACCENT_GOLD
+        addRow(
+            "QUICK SUBS", "user substitutions mode",
+            if (s.autoSubs) "AUTO" else "MANUAL",
+            if (s.autoSubs) Palette.ACCENT_GREEN else Palette.ACCENT_GOLD
         ) {
-            writeBoolPref("autoSubs", !autoSubs)
+            s.autoSubs = !s.autoSubs
             s.save()
         }
 
-        addRow("AI SUBS", "show AI teams making subs", if (aiSubs) "ON" else "OFF",
-            if (aiSubs) Palette.ACCENT_GREEN else Palette.DANGER_RED
+        addRow(
+            "AI SUBS", "show AI teams making subs",
+            if (s.aiSubsEnabled) "ON" else "OFF",
+            if (s.aiSubsEnabled) Palette.ACCENT_GREEN else Palette.DANGER_RED
         ) {
-            writeBoolPref("aiSubsEnabled", !aiSubs)
+            s.aiSubsEnabled = !s.aiSubsEnabled
             s.save()
         }
 
@@ -287,7 +233,9 @@ class SettingsScreen(private val game: UdlGame) : Screen {
             s.save()
         }
 
-        addRow("SOUND", "tap to change", if (s.soundOn) "ON" else "OFF",
+        addRow(
+            "SOUND", "tap to change",
+            if (s.soundOn) "ON" else "OFF",
             if (s.soundOn) Palette.ACCENT_GREEN else Palette.DANGER_RED
         ) {
             s.soundOn = !s.soundOn
@@ -372,7 +320,10 @@ class SettingsScreen(private val game: UdlGame) : Screen {
         Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
-    private fun roundedGradient(shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float, radius: Float, topColor: Color, bottomColor: Color, steps: Int) {
+    private fun roundedGradient(
+        shapes: ShapeRenderer, x: Float, y: Float, w: Float, h: Float,
+        radius: Float, topColor: Color, bottomColor: Color, steps: Int
+    ) {
         val r = radius.coerceAtMost(min(w, h) / 2f)
         val sh = h / steps
         for (i in 0 until steps) {
