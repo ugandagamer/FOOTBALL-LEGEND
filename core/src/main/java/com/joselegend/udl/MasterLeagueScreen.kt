@@ -204,22 +204,20 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
     private fun ensureMarketStateInitialized(ml: MasterLeagueState) {
-        val askingMap = runCatching { ml.javaClass.getField("customAskingPrices").get(ml) as? MutableMap<String, Long> }.getOrNull()
-        val listedSet = runCatching { ml.javaClass.getField("listedPlayers").get(ml) as? MutableSet<String> }.getOrNull()
-        val freePool = runCatching { ml.javaClass.getField("freeAgents").get(ml) as? MutableList<Player> }.getOrNull()
+        val askingMap = ml.customAskingPrices
+        val listedSet = ml.listedPlayers
+        val freePool = ml.freeAgents
 
-        if (askingMap != null && listedSet != null) {
-            ml.playerTeam.players.forEach { p ->
-                val key = "${ml.playerTeam.name}:${p.number}:${p.name}"
-                if (!askingMap.containsKey(key)) {
-                    val base = runCatching { ml.playerAskingPrice(p, ml.playerTeam).toLong() }.getOrDefault(1_000_000L)
-                    askingMap[key] = max(base, 1_000_000L)
-                }
+        ml.playerTeam.players.forEach { p ->
+            val key = "${ml.playerTeam.name}:${p.number}:${p.name}"
+            if (!askingMap.containsKey(key)) {
+                val base = runCatching { ml.playerAskingPrice(p, ml.playerTeam).toLong() }.getOrDefault(1_000_000L)
+                askingMap[key] = max(base, 1_000_000L)
             }
+            listedSet.size // keep set reference active for future listing hooks
         }
-        if (freePool != null && freePool.isEmpty()) {
+        if (freePool.isEmpty()) {
             val candidates = ml.allLeagues.values
                 .flatMap { it.teams }
                 .filter { it.name != ml.playerTeam.name }
@@ -232,9 +230,8 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
     private fun simulateAiFreeAgentSignings(ml: MasterLeagueState) {
-        val freePool = runCatching { ml.javaClass.getField("freeAgents").get(ml) as? MutableList<Player> }.getOrNull() ?: return
+        val freePool = ml.freeAgents
         if (freePool.isEmpty()) return
 
         val aiTeams = ml.allLeagues.values
