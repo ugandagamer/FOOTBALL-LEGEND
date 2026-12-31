@@ -10,9 +10,9 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
+import java.util.WeakHashMap
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.pow
 import kotlin.math.roundToLong
 
 class TransferScreen(private val game: UdlGame) : Screen {
@@ -31,6 +31,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val offerRects = mutableListOf<Pair<Rectangle, TransferOffer>>()
     private val incomingRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
     private val incomingAcceptRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
+    private val incomingAdvanceRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
     private val incomingRejectRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
     private val contractRects = mutableListOf<Pair<Rectangle, Player>>()
 
@@ -41,6 +42,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val bidBtn = Rectangle()
     private val acceptCounterBtn = Rectangle()
     private val loanToggleBtn = Rectangle()
+    private val loanDurationBtn = Rectangle()
+    private val buyClauseToggleBtn = Rectangle()
     private val wageMinus = Rectangle()
     private val wagePlus = Rectangle()
     private val yearsMinus = Rectangle()
@@ -63,14 +66,22 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val editPriceSaveBtn = Rectangle()
     private val editPriceCancelBtn = Rectangle()
 
+    // Counter / Advance modal rects (mode 10)
+    private val counterSwapCycleBtn = Rectangle()
+    private val counterSendBtn = Rectangle()
+    private val counterCancelBtn = Rectangle()
+
     // modes:
     // 0 browse, 1 negotiate, 2 incoming, 3 contracts, 4 log, 5 renewal, 6 offers list,
-    // 7 free agents, 8 my squad (edit asking price & list), 9 edit asking price
+    // 7 free agents, 8 my squad (edit asking price & list), 9 edit asking price, 10 advance/counter incoming
     private var mode = 0
     private var negotiationReturnMode = 0
     private var selectedLeague = "All"
     private var selectedPos = "All"
     private var activeOffer: TransferOffer? = null
+    private var activeIncomingCounter: IncomingOffer? = null
+    private var counterSwapCandidates: List<String> = emptyList()
+    private var counterSwapIndex = -1 // -1 = none, 0..n-1 = player swap
     private var renewPlayer: Player? = null
     private var priceEditPlayer: Player? = null
     private var draftAskingPrice: Long = 0L
@@ -81,6 +92,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private var renewDraftWage: Long = 0L
     private var renewDraftYears = 3
     private var isLoanMode = false
+    private var loanDuration = LoanDuration.SIX_MONTHS
+    private var buyClauseEnabled = false
     private var isFreeAgentNegotiation = false
 
     private var statusBannerText: String = ""
@@ -96,6 +109,17 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val margin = 20f
     private val tabNames = listOf("BROWSE", "FREE AGENTS", "MY SQUAD", "OFFERS", "INCOMING", "CONTRACTS", "LOG")
 
+    private object TransferQueueBridge {
+        private val queues = WeakHashMap<MasterLeagueState, MutableList<MarketNegotiation>>()
+        private val dates = WeakHashMap<MasterLeagueState, GameDate>()
+
+        fun queue(ml: MasterLeagueState): MutableList<MarketNegotiation> =
+            queues.getOrPut(ml) { mutableListOf() }
+
+        fun date(ml: MasterLeagueState): GameDate =
+            dates.getOrPut(ml) { GameDate(season = ml.seasonNumber, dayIndex = ml.currentWeek * 7) }
+    }
+
     private fun playerKey(p: Player, teamName: String = ""): String = "$teamName:${p.number}:${p.name}"
 
     private fun tabForMode(m: Int): Int = when (m) {
@@ -103,13 +127,13 @@ class TransferScreen(private val game: UdlGame) : Screen {
         7 -> 1
         8, 9 -> 2
         1, 6 -> 3
-        2 -> 4
+        2, 10 -> 4
         3, 5 -> 5
         4 -> 6
         else -> 0
     }
 
-    private fun setBanner(msg: String, duration: Float = 3.2f) {
+    private fun setBanner(msg: String, duration: Float = 3.5f) {
         statusBannerText = msg
         statusBannerTimer = duration
     }
@@ -122,35 +146,22 @@ class TransferScreen(private val game: UdlGame) : Screen {
     }
 
     private fun performanceMarketValue(player: Player, clubLeague: String = "League"): Long {
-        val r = player.effectiveRating.coerceIn(50, 99)
-        val base = 950_000.0 * 1.0635.pow((r - 60).toDouble())
-        val ageMult = when {
-            player.age <= 20 -> 1.24
-            player.age <= 24 -> 1.22
-            player.age <= 27 -> 1.12
-            player.age <= 30 -> 0.82
-            player.age <= 33 -> 0.48
-            else -> 0.24
-        }
-        val posMult = when (player.position.uppercase()) {
-            "ST", "CF", "LW", "RW" -> 1.24
-            "CAM", "CM", "CDM" -> 1.08
-            "CB", "LB", "RB", "LWB", "RWB" -> 1.02
-            "GK" -> 0.76
-            else -> 1.0
-        }
         val tierMult = when (leagueTier(clubLeague)) {
-            1 -> 1.12
-            2 -> 0.92
-            else -> 0.78
+            1 -> 1.12f
+            2 -> 0.96f
+            else -> 0.85f
         }
-        val raw = (base * ageMult * posMult * tierMult).roundToLong()
-        return ((raw + 250_000L) / 500_000L * 500_000L).coerceAtLeast(500_000L)
+        val base = MasterLeagueEconomy.calculatePlayerValue(
+            rating = player.effectiveRating,
+            age = player.age,
+            countryPrestige = tierMult
+        )
+        return ((base + 250_000L) / 500_000L * 500_000L).coerceAtLeast(10_000_000L)
     }
 
     private fun effectiveAskingPrice(ml: MasterLeagueState, player: Player, team: Team): Long {
         val key = playerKey(player, team.name)
-        ml.customAskingPrices[key]?.let { return it }
+        ml.customAskingPrices[key]?.let { return@effectiveAskingPrice it }
         val mlPrice = runCatching { ml.playerAskingPrice(player, team).toLong() }.getOrDefault(0L)
         val perfPrice = performanceMarketValue(player, team.league)
         return max(mlPrice, perfPrice)
@@ -241,6 +252,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         selectedLeague = "All"
         selectedPos = "All"
         activeOffer = null
+        activeIncomingCounter = null
         renewPlayer = null
         priceEditPlayer = null
         pressedKey = null
@@ -272,6 +284,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                             else -> 0
                         }
                         activeOffer = null
+                        activeIncomingCounter = null
                         renewPlayer = null
                         priceEditPlayer = null
                         scroll.reset()
@@ -312,6 +325,12 @@ class TransferScreen(private val game: UdlGame) : Screen {
                             }
                             return true
                         }
+                        incomingAdvanceRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
+                            val offer = it.second
+                            pressedKey = "inAdvance:${offer.id}"
+                            downAction = { openIncomingCounter(ml, offer) }
+                            return true
+                        }
                         incomingRejectRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                             val offer = it.second
                             pressedKey = "inReject:${offer.id}"
@@ -344,7 +363,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                         freeAgentRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
                             val fa = it.second
                             pressedKey = "fa:${fa.name}"
-                            downAction = { attemptFreeAgentSigning(ml, fa) }
+                            downAction = { queueFreeAgentNegotiation(ml, fa) }
                             return true
                         }
                     }
@@ -381,6 +400,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                         }
                     }
                     9 -> handlePriceEditTap(tmp.x, tmp.y)
+                    10 -> handleIncomingCounterTap(tmp.x, tmp.y)
                 }
                 return true
             }
@@ -405,34 +425,90 @@ class TransferScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    private fun attemptFreeAgentSigning(ml: MasterLeagueState, fa: Player) {
-        val tierGap = (leagueTier(ml.playerTeam.league) - 1).coerceAtLeast(0)
-        val ratingGap = (fa.effectiveRating - ml.playerTeam.overall).coerceAtLeast(0)
-
-        if (ratingGap >= 14 && tierGap >= 2) {
-            setBanner("${fa.name} rejects: club/league prestige is too low")
-            return
-        }
+    private fun queueFreeAgentNegotiation(ml: MasterLeagueState, fa: Player) {
+        val cal = TransferQueueBridge.date(ml)
+        val queue = TransferQueueBridge.queue(ml)
         val wage = effectiveDemandedWage(ml, fa, ml.playerTeam, ml.playerTeam)
-        val signingBonus = (wage * 40L).coerceAtLeast(500_000L)
-        val budgetLong = ml.budget.toLong()
-        if (budgetLong < signingBonus) {
-            setBanner("Not enough budget for $${"%,d".format(signingBonus)} signing fee")
-            return
+        submitNegotiation(
+            queue = queue,
+            date = cal,
+            kind = NegotiationKind.FREE_AGENT,
+            playerName = fa.name,
+            fromClub = "",
+            toClub = ml.playerTeam.name,
+            fee = 0L,
+            wage = wage,
+            years = 3
+        )
+        setBanner("Free agent terms sent on ${cal.dayOfWeek.short}. Check back tomorrow!")
+    }
+
+    private fun openIncomingCounter(ml: MasterLeagueState, offer: IncomingOffer) {
+        activeIncomingCounter = offer
+        counterSwapCandidates = offer.fromTeam.players
+            .sortedByDescending { it.rating }
+            .take(8)
+            .map { it.name }
+        counterSwapIndex = -1
+        draftAskingPrice = max(offer.fee.toLong(), effectiveAskingPrice(ml, offer.player, ml.playerTeam))
+        mode = 10
+        scroll.reset()
+    }
+
+    private fun handleIncomingCounterTap(x: Float, y: Float) {
+        val offer = activeIncomingCounter ?: return
+        val ml = game.masterLeague ?: return
+        val hitting: String? = when {
+            editPriceMinusBig.contains(x, y) -> "cMinusBig"
+            editPriceMinus.contains(x, y) -> "cMinus"
+            editPricePlus.contains(x, y) -> "cPlus"
+            editPricePlusBig.contains(x, y) -> "cPlusBig"
+            counterSwapCycleBtn.contains(x, y) -> "swapCycle"
+            counterSendBtn.contains(x, y) -> "sendCounter"
+            counterCancelBtn.contains(x, y) -> "cancelCounter"
+            else -> null
+        } ?: return
+        pressedKey = hitting
+        downAction = {
+            when (hitting) {
+                "cMinusBig" -> draftAskingPrice = (draftAskingPrice - 10_000_000L).coerceAtLeast(10_000_000L)
+                "cMinus" -> draftAskingPrice = (draftAskingPrice - 2_000_000L).coerceAtLeast(10_000_000L)
+                "cPlus" -> draftAskingPrice = (draftAskingPrice + 2_000_000L).coerceAtMost(2_000_000_000L)
+                "cPlusBig" -> draftAskingPrice = (draftAskingPrice + 10_000_000L).coerceAtMost(2_000_000_000L)
+                "swapCycle" -> {
+                    if (counterSwapCandidates.isNotEmpty()) {
+                        counterSwapIndex = if (counterSwapIndex + 1 >= counterSwapCandidates.size) -1 else counterSwapIndex + 1
+                    }
+                }
+                "sendCounter" -> {
+                    val cal = TransferQueueBridge.date(ml)
+                    val queue = TransferQueueBridge.queue(ml)
+                    val swapName = if (counterSwapIndex in counterSwapCandidates.indices) counterSwapCandidates[counterSwapIndex] else null
+                    val neg = submitNegotiation(
+                        queue = queue,
+                        date = cal,
+                        kind = NegotiationKind.SELL_TO_CLUB,
+                        playerName = offer.player.name,
+                        fromClub = ml.playerTeam.name,
+                        toClub = offer.fromTeam.name,
+                        fee = draftAskingPrice,
+                        wage = 0L,
+                        swapPlayerName = swapName
+                    )
+                    counterIncomingOffer(neg, cal, draftAskingPrice, swapName)
+                    ml.customAskingPrices[playerKey(offer.player, ml.playerTeam.name)] = draftAskingPrice
+                    offer.fee = draftAskingPrice.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    ml.saveToFile()
+                    setBanner("Counter sent on ${cal.dayOfWeek.short}. Reply arrives tomorrow!")
+                    activeIncomingCounter = null
+                    mode = 2
+                }
+                "cancelCounter" -> {
+                    activeIncomingCounter = null
+                    mode = 2
+                }
+            }
         }
-        val acceptChance = (0.85f - ratingGap * 0.05f - tierGap * 0.14f).coerceIn(0.10f, 0.90f)
-        if (kotlin.random.Random.nextFloat() > acceptChance) {
-            setBanner("${fa.name} turned down the free-agent move")
-            return
-        }
-        ml.budget = (budgetLong - signingBonus).coerceAtLeast(0L).toInt()
-        if (!ml.playerTeam.players.any { it.name == fa.name }) {
-            ml.playerTeam.players.add(fa)
-        }
-        ml.contractYears[fa.name] = 3
-        ml.freeAgents.removeAll { it.name == fa.name }
-        ml.saveToFile()
-        setBanner("Signed free agent ${fa.name}!")
     }
 
     private fun handlePriceEditTap(x: Float, y: Float) {
@@ -450,10 +526,10 @@ class TransferScreen(private val game: UdlGame) : Screen {
         pressedKey = hitting
         downAction = {
             when (hitting) {
-                "pMinusBig" -> draftAskingPrice = (draftAskingPrice - 10_000_000L).coerceAtLeast(500_000L)
-                "pMinus" -> draftAskingPrice = (draftAskingPrice - 1_000_000L).coerceAtLeast(500_000L)
-                "pPlus" -> draftAskingPrice = (draftAskingPrice + 1_000_000L).coerceAtMost(500_000_000L)
-                "pPlusBig" -> draftAskingPrice = (draftAskingPrice + 10_000_000L).coerceAtMost(500_000_000L)
+                "pMinusBig" -> draftAskingPrice = (draftAskingPrice - 25_000_000L).coerceAtLeast(10_000_000L)
+                "pMinus" -> draftAskingPrice = (draftAskingPrice - 5_000_000L).coerceAtLeast(10_000_000L)
+                "pPlus" -> draftAskingPrice = (draftAskingPrice + 5_000_000L).coerceAtMost(2_000_000_000L)
+                "pPlusBig" -> draftAskingPrice = (draftAskingPrice + 25_000_000L).coerceAtMost(2_000_000_000L)
                 "save" -> {
                     val key = playerKey(player, ml.playerTeam.name)
                     ml.customAskingPrices[key] = draftAskingPrice
@@ -482,6 +558,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
             bidBtn.contains(x, y) -> "bid"
             acceptCounterBtn.contains(x, y) -> "acceptCounter"
             loanToggleBtn.contains(x, y) -> "loanToggle"
+            loanDurationBtn.contains(x, y) -> "loanDuration"
+            buyClauseToggleBtn.contains(x, y) -> "buyClause"
             wageMinus.contains(x, y) -> "wageMinus"
             wagePlus.contains(x, y) -> "wagePlus"
             yearsMinus.contains(x, y) -> "yearsMinus"
@@ -493,8 +571,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
         } ?: return
         pressedKey = hitting
         downAction = {
-            val feeStepSmall = 1_000_000L
-            val feeStepBig = 10_000_000L
+            val feeStepSmall = 5_000_000L
+            val feeStepBig = 25_000_000L
             val wageStep = 10_000L
             val budgetLong = ml.budget.toLong()
             when (hitting) {
@@ -503,27 +581,43 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 "feePlus" -> draftFee = (draftFee + feeStepSmall).coerceAtMost(budgetLong)
                 "feePlusBig" -> draftFee = (draftFee + feeStepBig).coerceAtMost(budgetLong)
                 "bid" -> {
-                    val asking = effectiveAskingPrice(ml, offer.player, offer.fromTeam)
-                    val ratingGap = (offer.player.effectiveRating - ml.playerTeam.overall).coerceAtLeast(0)
-                    val tierGap = (leagueTier(ml.playerTeam.league) - leagueTier(offer.fromTeam.league)).coerceAtLeast(0)
-                    if (ratingGap >= 14 && tierGap >= 2) {
-                        offer.status = NegotiationStatus.CLUB_REJECTED
-                        offer.message = "Club/league prestige is far below ${offer.player.name}"
-                    } else {
-                        ml.placeBid(offer, draftFee.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
-                        if (draftFee < asking && offer.status == NegotiationStatus.PENDING) {
-                            offer.status = NegotiationStatus.CLUB_COUNTER
-                            offer.counterFee = asking.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                            offer.message = "Club wants $${"%,d".format(asking)}"
-                        }
-                    }
+                    val cal = TransferQueueBridge.date(ml)
+                    val queue = TransferQueueBridge.queue(ml)
+                    val kind = if (isLoanMode) NegotiationKind.LOAN_IN else NegotiationKind.BUY_FROM_CLUB
+                    val clauseFee = if (isLoanMode && buyClauseEnabled) {
+                        effectiveAskingPrice(ml, offer.player, offer.fromTeam)
+                    } else null
+                    submitNegotiation(
+                        queue = queue,
+                        date = cal,
+                        kind = kind,
+                        playerName = offer.player.name,
+                        fromClub = offer.fromTeam.name,
+                        toClub = ml.playerTeam.name,
+                        fee = if (isLoanMode) (effectiveAskingPrice(ml, offer.player, offer.fromTeam) * 0.05).roundToLong() else draftFee,
+                        wage = draftWage,
+                        years = draftYears,
+                        loanDuration = if (isLoanMode) loanDuration else null,
+                        buyClauseFee = clauseFee
+                    )
+                    offer.status = NegotiationStatus.PENDING
+                    offer.message = "Submitted on ${cal.dayOfWeek.short}. Outcome arrives Tuesday / next day!"
+                    setBanner("Request submitted. Cannot finalize on the same day.")
                 }
                 "acceptCounter" -> ml.acceptCounter(offer)
                 "loanToggle" -> {
                     isLoanMode = !isLoanMode
+                    if (!isLoanMode) buyClauseEnabled = false
                     offer.type = if (isLoanMode) TransferType.LOAN else TransferType.PERMANENT
                     offer.status = NegotiationStatus.PENDING
-                    offer.message = if (isLoanMode) "Loan mode: press REQUEST LOAN" else "Permanent: press MAKE BID"
+                    offer.message = if (isLoanMode) "Loan (${loanDuration.label}): submit request" else "Permanent: submit bid"
+                }
+                "loanDuration" -> {
+                    val values = LoanDuration.entries
+                    loanDuration = values[(values.indexOf(loanDuration) + 1) % values.size]
+                }
+                "buyClause" -> {
+                    if (isLoanMode) buyClauseEnabled = !buyClauseEnabled
                 }
                 "wageMinus" -> draftWage = (draftWage - wageStep).coerceAtLeast(0L)
                 "wagePlus" -> draftWage = (draftWage + wageStep).coerceAtMost(1_000_000L)
@@ -580,14 +674,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
                     val ok = runCatching {
                         ml.renewContract(player, renewDraftYears, renewDraftWage.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
                     }.getOrDefault(false)
-                    if (ok) {
-                        ml.contractYears[player.name] = renewDraftYears
-                        ml.saveToFile()
-                        setBanner("Renewed ${player.name} for $renewDraftYears yrs")
-                        mode = 3
-                        renewPlayer = null
-                    } else if (ml.budget >= fee) {
-                        ml.budget = (ml.budget - fee).coerceAtLeast(0)
+                    if (ok || ml.budget >= fee) {
+                        if (!ok) ml.budget = (ml.budget - fee).coerceAtLeast(0)
                         ml.contractYears[player.name] = renewDraftYears
                         ml.saveToFile()
                         setBanner("Renewed ${player.name} for $renewDraftYears yrs")
@@ -597,10 +685,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                         setBanner("Not enough budget to renew ${player.name}")
                     }
                 }
-                "cancel" -> {
-                    mode = 3
-                    renewPlayer = null
-                }
+                "cancel" -> { mode = 3; renewPlayer = null }
             }
         }
     }
@@ -611,8 +696,9 @@ class TransferScreen(private val game: UdlGame) : Screen {
         activeOffer = offer
         isFreeAgentNegotiation = isFreeAgent
         isLoanMode = type == TransferType.LOAN
+        buyClauseEnabled = false
         val ask = effectiveAskingPrice(ml, player, fromTeam)
-        draftFee = if (offer.fee > 0) offer.fee.toLong() else (ask * 0.90).roundToLong()
+        draftFee = if (offer.fee > 0) offer.fee.toLong() else ask
         draftWage = if (offer.wage > 0) offer.wage.toLong() else effectiveDemandedWage(ml, player, ml.playerTeam, fromTeam)
         draftYears = if (offer.years > 0) offer.years else 3
         negotiationReturnMode = if (isFreeAgent) 7 else 0
@@ -648,6 +734,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
             5 -> { mode = 3; renewPlayer = null; scroll.reset() }
             6 -> { mode = 0; scroll.reset() }
             9 -> { mode = 8; priceEditPlayer = null; scroll.reset() }
+            10 -> { mode = 2; activeIncomingCounter = null; scroll.reset() }
             else -> {
                 game.masterLeague?.saveToFile()
                 game.setScreen(MasterLeagueScreen(game))
@@ -672,15 +759,14 @@ class TransferScreen(private val game: UdlGame) : Screen {
         val w = viewport.worldWidth
         val h = viewport.worldHeight
 
-        val ml = game.masterLeague
-        if (ml == null) {
+        val ml = game.masterLeague ?: run {
             game.setScreen(MasterLeagueScreen(game))
             return
         }
 
         tabRects.clear(); chipRects.clear(); playerRects.clear(); freeAgentRects.clear()
         mySquadPriceRects.clear(); mySquadListRects.clear(); offerRects.clear()
-        incomingRects.clear(); incomingAcceptRects.clear(); incomingRejectRects.clear()
+        incomingRects.clear(); incomingAcceptRects.clear(); incomingAdvanceRects.clear(); incomingRejectRects.clear()
         contractRects.clear()
 
         backRect.set(16f, h - headerH + 8f, 56f, 54f)
@@ -751,8 +837,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         game.shapes.color = Palette.BG_DARK
         game.shapes.rect(0f, 0f, w, h)
 
-        Ui.roundedRectBordered(game.shapes, margin, infoY, w - margin * 2f, infoH, 10f,
-            Palette.SURFACE, Palette.BORDER, 2f)
+        Ui.roundedRectBordered(game.shapes, margin, infoY, w - margin * 2f, infoH, 10f, Palette.SURFACE, Palette.BORDER, 2f)
         Ui.roundedRectFilled(game.shapes, margin + 6f, infoY + 8f, 6f, infoH - 16f, 3f, Palette.ACCENT_GOLD)
 
         tabRects.forEach { (rect, idx) ->
@@ -770,7 +855,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
 
         when (mode) {
             0 -> drawBrowseShapes(ml, w, contentTop, contentBottom)
-            1 -> drawNegotiationShapes(ml, w, contentTop, contentBottom)
+            1 -> drawNegotiationShapes(w, contentTop, contentBottom)
             2 -> drawIncomingShapes(ml, w, contentTop, contentBottom)
             3 -> drawContractsShapes(ml, w, contentTop, contentBottom)
             4 -> drawLogShapes(ml, w, contentTop, contentBottom)
@@ -779,6 +864,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
             7 -> drawFreeAgentsShapes(ml, w, contentTop, contentBottom)
             8 -> drawMySquadShapes(ml, w, contentTop, contentBottom)
             9 -> drawPriceEditShapes(ml, w, contentTop)
+            10 -> drawIncomingCounterShapes(ml, w, contentTop)
         }
 
         if (showScroll) {
@@ -803,8 +889,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         game.shapes.color = Palette.ACCENT_GOLD
         game.shapes.rect(0f, h - headerH - 2f, w, 2f)
         val backBg = if (pressedKey == "back") Palette.SURFACE_HI.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
-        Ui.roundedRectBordered(game.shapes, backRect.x, backRect.y, backRect.width, backRect.height, 10f,
-            backBg, Palette.BORDER, 2f)
+        Ui.roundedRectBordered(game.shapes, backRect.x, backRect.y, backRect.width, backRect.height, 10f, backBg, Palette.BORDER, 2f)
 
         game.shapes.end()
 
@@ -815,15 +900,14 @@ class TransferScreen(private val game: UdlGame) : Screen {
         drawCentered("<", backRect.x + backRect.width / 2f, backRect.y + backRect.height / 2f, 1.4f, Palette.TEXT_PRIMARY)
 
         drawLeft("BUDGET: $${"%,d".format(ml.budget)}", margin + 22f, infoY + infoH / 2f, 0.9f, Palette.TEXT_PRIMARY)
-        drawCentered("WAGES: $${"%,d".format(ml.weeklyWageBill())} / $${"%,d".format(ml.wageBudget)}",
-            w / 2f, infoY + infoH / 2f, 0.85f, Palette.TEXT_PRIMARY)
-        val winLabel = ml.currentWindow.label.uppercase()
+        drawCentered("QUEUE: ${TransferQueueBridge.queue(ml).count { it.stage == NegotiationStage.AWAITING_REPLY }} PENDING",
+            w / 2f, infoY + infoH / 2f, 0.85f, Palette.ACCENT_GOLD)
         val winColor = when (ml.currentWindow) {
             TransferWindow.SUMMER -> Color(0.35f, 0.85f, 0.45f, 1f)
             TransferWindow.WINTER -> Color(0.28f, 0.62f, 1f, 1f)
             TransferWindow.CLOSED -> Color(0.9f, 0.35f, 0.35f, 1f)
         }
-        drawRight(winLabel, w - margin - 20f, infoY + infoH / 2f, 0.9f, winColor)
+        drawRight(ml.currentWindow.label.uppercase(), w - margin - 20f, infoY + infoH / 2f, 0.9f, winColor)
 
         tabRects.forEach { (rect, idx) ->
             val label = tabNames[idx]
@@ -835,8 +919,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                 else -> 0
             }
             val finalLabel = if (count > 0) "$label ($count)" else label
-            drawCentered(fitText(finalLabel, rect.width - 6f, 0.70f),
-                rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.70f, Palette.TEXT_PRIMARY)
+            drawCentered(fitText(finalLabel, rect.width - 6f, 0.70f), rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.70f, Palette.TEXT_PRIMARY)
         }
 
         when (mode) {
@@ -850,11 +933,11 @@ class TransferScreen(private val game: UdlGame) : Screen {
             7 -> drawFreeAgentsText(ml, w, contentTop, contentBottom)
             8 -> drawMySquadText(ml, w, contentTop, contentBottom)
             9 -> drawPriceEditText(ml, w, contentTop)
+            10 -> drawIncomingCounterText(w, contentTop)
         }
 
         if (statusBannerText.isNotBlank()) {
-            drawCentered(fitText(statusBannerText, w - margin * 2f - 260f, 0.84f),
-                w / 2f, contentBottom + 17f, 0.84f, Palette.ACCENT_GOLD)
+            drawCentered(fitText(statusBannerText, w - margin * 2f - 260f, 0.84f), w / 2f, contentBottom + 17f, 0.84f, Palette.ACCENT_GOLD)
         }
 
         game.font.data.setScale(1f)
@@ -863,14 +946,13 @@ class TransferScreen(private val game: UdlGame) : Screen {
         Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
-    // ============ BROWSE ============
+    // ============ BROWSE / FREE AGENTS / MY SQUAD / PRICE EDIT ============
 
     private fun drawBrowseShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         val chipRow1Y = contentTop - 32f
         val chipRow2Y = chipRow1Y - 8f - 32f
         val leagues = leagueChips()
         val pos = posChips()
-
         val chipGap = 6f
         val lChipW = (w - margin * 2f - chipGap * (leagues.size - 1)) / leagues.size
         leagues.forEachIndexed { i, lg ->
@@ -878,32 +960,27 @@ class TransferScreen(private val game: UdlGame) : Screen {
             val rect = Rectangle(x, chipRow1Y, lChipW, 32f)
             chipRects.add(rect to "L:$lg")
             val sel = lg == selectedLeague
-            val bg = if (sel) Color(0.24f, 0.60f, 0.98f, 1f) else Palette.SURFACE
-            val bd = if (sel) Color(1f, 1f, 1f, 0.5f) else Palette.BORDER
-            Ui.roundedRectBordered(game.shapes, x, chipRow1Y, lChipW, 32f, 8f, bg, bd, 1.5f)
+            Ui.roundedRectBordered(game.shapes, x, chipRow1Y, lChipW, 32f, 8f,
+                if (sel) Color(0.24f, 0.60f, 0.98f, 1f) else Palette.SURFACE,
+                if (sel) Color(1f, 1f, 1f, 0.5f) else Palette.BORDER, 1.5f)
         }
-
         val pChipW = (w - margin * 2f - chipGap * (pos.size - 1)) / pos.size
         pos.forEachIndexed { i, pg ->
             val x = margin + i * (pChipW + chipGap)
             val rect = Rectangle(x, chipRow2Y, pChipW, 32f)
             chipRects.add(rect to "P:$pg")
             val sel = pg == selectedPos
-            val bg = if (sel) Color(0.24f, 0.60f, 0.98f, 1f) else Palette.SURFACE
-            val bd = if (sel) Color(1f, 1f, 1f, 0.5f) else Palette.BORDER
-            Ui.roundedRectBordered(game.shapes, x, chipRow2Y, pChipW, 32f, 8f, bg, bd, 1.5f)
+            Ui.roundedRectBordered(game.shapes, x, chipRow2Y, pChipW, 32f, 8f,
+                if (sel) Color(0.24f, 0.60f, 0.98f, 1f) else Palette.SURFACE,
+                if (sel) Color(1f, 1f, 1f, 0.5f) else Palette.BORDER, 1.5f)
         }
-
         val listTop = chipRow2Y - 8f
         allPlayers().forEachIndexed { i, pair ->
             val y = listTop - 68f - i * 68f + scroll.offset
             if (y + 64f < contentBottom || y > listTop) return@forEachIndexed
             val (p, t) = pair
-            val rect = Rectangle(margin, y, w - margin * 2f, 64f)
-            playerRects.add(rect to (p to t))
-            val isPressed = pressedKey == "player:${p.name}"
-            val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
-            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f, bg, Palette.BORDER, 1.5f)
+            playerRects.add(Rectangle(margin, y, w - margin * 2f, 64f) to (p to t))
+            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f, Palette.SURFACE, Palette.BORDER, 1.5f)
             Ui.roundedRectFilled(game.shapes, margin + 4f, y + 6f, 6f, 52f, 3f, posColor(p.position))
             drawRatingPill(w - margin - 24f - 52f, y + 18f, p.rating)
         }
@@ -913,8 +990,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
         val chipRow1Y = contentTop - 32f
         val chipRow2Y = chipRow1Y - 8f - 32f
         chipRects.forEach { (rect, chip) ->
-            val label = chip.removePrefix("L:").removePrefix("P:")
-            drawCentered(fitText(label, rect.width - 6f, 0.78f),
+            drawCentered(fitText(chip.removePrefix("L:").removePrefix("P:"), rect.width - 6f, 0.78f),
                 rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.78f, Palette.TEXT_PRIMARY)
         }
         val listTop = chipRow2Y - 8f
@@ -923,31 +999,22 @@ class TransferScreen(private val game: UdlGame) : Screen {
             if (y + 64f < contentBottom || y > listTop) return@forEachIndexed
             val (p, t) = pair
             val cy = y + 32f
-
             drawLeft(fitText(p.name, w - 540f, 1.05f), margin + 20f, cy + 12f, 1.05f, Palette.TEXT_PRIMARY)
-            drawLeft("${p.position}  ·  Age ${p.age}  ·  ${t.short}  ·  ${t.name}",
-                margin + 20f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
-
+            drawLeft("${p.position}  ·  Age ${p.age}  ·  ${t.short}  ·  ${t.name}", margin + 20f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
             val asking = effectiveAskingPrice(ml, p, t)
             val wage = effectiveDemandedWage(ml, p, ml.playerTeam, t)
             drawRight("$${"%,d".format(asking)}", w - margin - 90f, cy + 10f, 0.95f, Palette.ACCENT_GOLD)
             drawRight("$${"%,d".format(wage)}/wk", w - margin - 90f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
-
             drawCentered("${p.rating}", w - margin - 24f - 26f, cy, 1.0f, Color.WHITE)
         }
     }
-
-    // ============ FREE AGENTS ============
 
     private fun drawFreeAgentsShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         ml.freeAgents.forEachIndexed { i, fa ->
             val y = contentTop - 68f - i * 68f + scroll.offset
             if (y + 64f < contentBottom || y > contentTop) return@forEachIndexed
-            val rect = Rectangle(margin, y, w - margin * 2f, 64f)
-            freeAgentRects.add(rect to fa)
-            val isPressed = pressedKey == "fa:${fa.name}"
-            val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
-            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f, bg, Palette.BORDER, 1.5f)
+            freeAgentRects.add(Rectangle(margin, y, w - margin * 2f, 64f) to fa)
+            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f, Palette.SURFACE, Palette.BORDER, 1.5f)
             Ui.roundedRectFilled(game.shapes, margin + 4f, y + 6f, 6f, 52f, 3f, Color(0.35f, 0.85f, 0.45f, 1f))
             drawRatingPill(w - margin - 24f - 52f, y + 18f, fa.rating)
         }
@@ -963,17 +1030,12 @@ class TransferScreen(private val game: UdlGame) : Screen {
             if (y + 64f < contentBottom || y > contentTop) return@forEachIndexed
             val cy = y + 32f
             val wage = effectiveDemandedWage(ml, fa, ml.playerTeam, ml.playerTeam)
-            val bonus = (wage * 40L).coerceAtLeast(500_000L)
             drawLeft(fitText(fa.name, w - 540f, 1.05f), margin + 20f, cy + 12f, 1.05f, Palette.TEXT_PRIMARY)
-            drawLeft("${fa.position}  ·  Age ${fa.age}  ·  FREE AGENT",
-                margin + 20f, cy - 14f, 0.72f, Color(0.35f, 0.85f, 0.45f, 1f))
-            drawRight("Fee $${"%,d".format(bonus)}", w - margin - 90f, cy + 10f, 0.90f, Palette.ACCENT_GOLD)
-            drawRight("$${"%,d".format(wage)}/wk · TAP TO SIGN", w - margin - 90f, cy - 14f, 0.70f, Palette.TEXT_MUTED)
+            drawLeft("${fa.position}  ·  Age ${fa.age}  ·  FREE AGENT", margin + 20f, cy - 14f, 0.72f, Color(0.35f, 0.85f, 0.45f, 1f))
+            drawRight("$${"%,d".format(wage)}/wk · TAP TO NEGOTIATE", w - margin - 90f, cy, 0.78f, Palette.ACCENT_GOLD)
             drawCentered("${fa.rating}", w - margin - 24f - 26f, cy, 1.0f, Color.WHITE)
         }
     }
-
-    // ============ MY SQUAD (ASKING PRICE + LISTING) ============
 
     private fun drawMySquadShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         ml.playerTeam.players.sortedByDescending { it.rating }.forEachIndexed { i, p ->
@@ -982,20 +1044,14 @@ class TransferScreen(private val game: UdlGame) : Screen {
             val key = playerKey(p, ml.playerTeam.name)
             val ask = effectiveAskingPrice(ml, p, ml.playerTeam)
             val listed = ml.listedPlayers.contains(key)
-
-            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f,
-                Palette.SURFACE, Palette.BORDER, 1.5f)
-            Ui.roundedRectFilled(game.shapes, margin + 4f, y + 6f, 6f, 52f, 3f,
-                if (listed) Color(0.35f, 0.85f, 0.45f, 1f) else posColor(p.position))
-
+            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f, Palette.SURFACE, Palette.BORDER, 1.5f)
+            Ui.roundedRectFilled(game.shapes, margin + 4f, y + 6f, 6f, 52f, 3f, if (listed) Color(0.35f, 0.85f, 0.45f, 1f) else posColor(p.position))
             val listRect = Rectangle(w - margin - 130f, y + 14f, 114f, 36f)
             val priceRect = Rectangle(w - margin - 285f, y + 14f, 145f, 36f)
             mySquadListRects.add(listRect to p)
             mySquadPriceRects.add(priceRect to (p to ask))
-
-            val lBg = if (listed) Color(0.20f, 0.62f, 0.30f, 1f) else Color(0.24f, 0.30f, 0.40f, 1f)
             Ui.roundedRectBordered(game.shapes, listRect.x, listRect.y, listRect.width, listRect.height, 8f,
-                lBg, Palette.BORDER, 1.2f)
+                if (listed) Color(0.20f, 0.62f, 0.30f, 1f) else Color(0.24f, 0.30f, 0.40f, 1f), Palette.BORDER, 1.2f)
             Ui.roundedRectBordered(game.shapes, priceRect.x, priceRect.y, priceRect.width, priceRect.height, 8f,
                 Color(0.16f, 0.22f, 0.34f, 1f), Palette.ACCENT_GOLD, 1.2f)
         }
@@ -1009,318 +1065,141 @@ class TransferScreen(private val game: UdlGame) : Screen {
             val key = playerKey(p, ml.playerTeam.name)
             val ask = effectiveAskingPrice(ml, p, ml.playerTeam)
             val listed = ml.listedPlayers.contains(key)
-
             drawLeft(fitText(p.name, w - 580f, 1.02f), margin + 20f, cy + 12f, 1.02f, Palette.TEXT_PRIMARY)
-            drawLeft("${p.position}  ·  ${p.rating} OVR  ·  Age ${p.age}",
-                margin + 20f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
-
+            drawLeft("${p.position}  ·  ${p.rating} OVR  ·  Age ${p.age}", margin + 20f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
             val priceRect = Rectangle(w - margin - 285f, y + 14f, 145f, 36f)
             val listRect = Rectangle(w - margin - 130f, y + 14f, 114f, 36f)
-            drawCentered(fitText("$${"%,d".format(ask)}", priceRect.width - 8f, 0.72f),
-                priceRect.x + priceRect.width / 2f, priceRect.y + priceRect.height / 2f, 0.72f, Palette.ACCENT_GOLD)
-            drawCentered(if (listed) "ON MARKET" else "LIST",
-                listRect.x + listRect.width / 2f, listRect.y + listRect.height / 2f, 0.72f, Palette.TEXT_PRIMARY)
+            drawCentered(fitText("$${"%,d".format(ask)}", priceRect.width - 8f, 0.72f), priceRect.x + priceRect.width / 2f, priceRect.y + priceRect.height / 2f, 0.72f, Palette.ACCENT_GOLD)
+            drawCentered(if (listed) "ON MARKET" else "LIST", listRect.x + listRect.width / 2f, listRect.y + listRect.height / 2f, 0.72f, Palette.TEXT_PRIMARY)
         }
     }
 
-    // ============ EDIT ASKING PRICE ============
-
     private fun drawPriceEditShapes(ml: MasterLeagueState, w: Float, contentTop: Float) {
         val player = priceEditPlayer ?: return
-        val pad = 16f
-        val cardH = 110f
-        val cardY = contentTop - cardH
-        Ui.roundedRectBordered(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f,
-            Palette.SURFACE, Palette.BORDER, 2f)
-        Ui.roundedRectFilled(game.shapes, margin + 6f, cardY + 12f, 8f, cardH - 24f, 4f, ml.playerTeam.primary)
-
-        val rowY = cardY - 96f
-        val btnSize = 62f
+        val pad = 16f; val cardH = 110f; val cardY = contentTop - cardH
+        Ui.roundedRectBordered(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f, Palette.SURFACE, Palette.BORDER, 2f)
+        val rowY = cardY - 96f; val btnSize = 62f
         editPriceMinusBig.set(margin + pad, rowY, btnSize * 1.4f, btnSize)
         editPriceMinus.set(margin + pad + btnSize * 1.4f + 10f, rowY, btnSize, btnSize)
         editPricePlus.set(w - margin - pad - btnSize * 2.4f - 10f, rowY, btnSize, btnSize)
         editPricePlusBig.set(w - margin - pad - btnSize * 1.4f, rowY, btnSize * 1.4f, btnSize)
-
-        drawMiniButton(editPriceMinusBig, pressedKey == "pMinusBig")
-        drawMiniButton(editPriceMinus, pressedKey == "pMinus")
-        drawMiniButton(editPricePlus, pressedKey == "pPlus")
-        drawMiniButton(editPricePlusBig, pressedKey == "pPlusBig")
-
+        listOf(editPriceMinusBig, editPriceMinus, editPricePlus, editPricePlusBig).forEach { drawMiniButton(it, false) }
         editPriceSaveBtn.set(margin + pad, rowY - 104f, (w - margin * 2f - pad * 3f) / 2f, 64f)
         editPriceCancelBtn.set(editPriceSaveBtn.x + editPriceSaveBtn.width + pad, rowY - 104f, editPriceSaveBtn.width, 64f)
-
-        Ui.roundedRectBordered(game.shapes, editPriceSaveBtn.x, editPriceSaveBtn.y, editPriceSaveBtn.width, editPriceSaveBtn.height,
-            12f, Color(0.24f, 0.76f, 0.34f, 1f), Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
-        Ui.roundedRectBordered(game.shapes, editPriceCancelBtn.x, editPriceCancelBtn.y, editPriceCancelBtn.width, editPriceCancelBtn.height,
-            12f, Color(0.55f, 0.20f, 0.20f, 1f), Color(0.85f, 0.4f, 0.4f, 0.4f), 2f)
+        Ui.roundedRectBordered(game.shapes, editPriceSaveBtn.x, editPriceSaveBtn.y, editPriceSaveBtn.width, editPriceSaveBtn.height, 12f, Color(0.24f, 0.76f, 0.34f, 1f), Palette.BORDER, 2f)
+        Ui.roundedRectBordered(game.shapes, editPriceCancelBtn.x, editPriceCancelBtn.y, editPriceCancelBtn.width, editPriceCancelBtn.height, 12f, Color(0.55f, 0.20f, 0.20f, 1f), Palette.BORDER, 2f)
     }
 
     private fun drawPriceEditText(ml: MasterLeagueState, w: Float, contentTop: Float) {
         val player = priceEditPlayer ?: return
-        val cardH = 110f
-        val cardY = contentTop - cardH
-        val valEst = performanceMarketValue(player, ml.playerTeam.league)
+        val cardH = 110f; val cardY = contentTop - cardH; val rowY = cardY - 96f
         drawLeft(fitText(player.name, w - 300f, 1.35f), margin + 26f, cardY + 74f, 1.35f, Palette.TEXT_PRIMARY)
-        drawLeft("${player.position}  ·  ${player.rating} OVR  ·  Value guide $${"%,d".format(valEst)}",
-            margin + 26f, cardY + 38f, 0.85f, Palette.ACCENT_GOLD)
-
-        val rowY = cardY - 96f
+        drawLeft("${player.position}  ·  ${player.rating} OVR", margin + 26f, cardY + 38f, 0.85f, Palette.ACCENT_GOLD)
         drawCentered("$${"%,d".format(draftAskingPrice)}", w / 2f, rowY + 31f, 1.45f, Palette.ACCENT_GOLD)
-        drawCentered("-10M", editPriceMinusBig.x + editPriceMinusBig.width / 2f, rowY + 31f, 0.82f, Palette.TEXT_PRIMARY)
-        drawCentered("-1M", editPriceMinus.x + editPriceMinus.width / 2f, rowY + 31f, 0.82f, Palette.TEXT_PRIMARY)
-        drawCentered("+1M", editPricePlus.x + editPricePlus.width / 2f, rowY + 31f, 0.82f, Palette.TEXT_PRIMARY)
-        drawCentered("+10M", editPricePlusBig.x + editPricePlusBig.width / 2f, rowY + 31f, 0.82f, Palette.TEXT_PRIMARY)
-
+        drawCentered("-25M", editPriceMinusBig.x + editPriceMinusBig.width / 2f, rowY + 31f, 0.78f, Palette.TEXT_PRIMARY)
+        drawCentered("-5M", editPriceMinus.x + editPriceMinus.width / 2f, rowY + 31f, 0.78f, Palette.TEXT_PRIMARY)
+        drawCentered("+5M", editPricePlus.x + editPricePlus.width / 2f, rowY + 31f, 0.78f, Palette.TEXT_PRIMARY)
+        drawCentered("+25M", editPricePlusBig.x + editPricePlusBig.width / 2f, rowY + 31f, 0.78f, Palette.TEXT_PRIMARY)
         drawCentered("SAVE ASKING PRICE", editPriceSaveBtn.x + editPriceSaveBtn.width / 2f, editPriceSaveBtn.y + 32f, 1.0f, Palette.TEXT_PRIMARY)
         drawCentered("CANCEL", editPriceCancelBtn.x + editPriceCancelBtn.width / 2f, editPriceCancelBtn.y + 32f, 1.0f, Palette.TEXT_PRIMARY)
     }
 
-    // ============ OFFERS LIST ============
-
-    private fun drawOffersShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
-        ml.activeOffers().forEachIndexed { i, offer ->
-            val y = contentTop - 100f - i * 100f + scroll.offset
-            if (y + 96f < contentBottom || y > contentTop) return@forEachIndexed
-            val rect = Rectangle(margin, y, w - margin * 2f, 96f)
-            offerRects.add(rect to offer)
-            val isPressed = pressedKey == "offer:${offer.id}"
-            val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
-            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 96f, 12f, bg, Palette.BORDER, 1.5f)
-            val statusCol = when (offer.status) {
-                NegotiationStatus.CLUB_COUNTER, NegotiationStatus.PLAYER_COUNTER -> Palette.ACCENT_GOLD
-                NegotiationStatus.READY_TO_SIGN -> Color(0.35f, 0.85f, 0.45f, 1f)
-                NegotiationStatus.CLUB_REJECTED, NegotiationStatus.PLAYER_REJECTED,
-                NegotiationStatus.WINDOW_CLOSED -> Color(0.9f, 0.35f, 0.35f, 1f)
-                else -> Color(0.35f, 0.42f, 0.55f, 1f)
-            }
-            Ui.roundedRectFilled(game.shapes, margin + 4f, y + 8f, 6f, 80f, 3f, statusCol)
-        }
-    }
-
-    private fun drawOffersText(w: Float, contentTop: Float, contentBottom: Float) {
-        val offers = game.masterLeague?.activeOffers().orEmpty()
-        if (offers.isEmpty()) {
-            drawCentered("NO OPEN NEGOTIATIONS", w / 2f, contentTop - 100f, 1.1f, Palette.TEXT_MUTED)
-            drawCentered("Tap a player in BROWSE to start one", w / 2f, contentTop - 130f, 0.82f, Palette.TEXT_MUTED)
-            return
-        }
-        offers.forEachIndexed { i, offer ->
-            val y = contentTop - 100f - i * 100f + scroll.offset
-            if (y + 96f < contentBottom || y > contentTop) return@forEachIndexed
-            drawLeft(fitText(offer.player.name, w - 500f, 1.1f), margin + 22f, y + 72f, 1.1f, Palette.TEXT_PRIMARY)
-            drawLeft("${offer.player.position}  ·  Age ${offer.player.age}  ·  ${offer.fromTeam.name}",
-                margin + 22f, y + 46f, 0.78f, Palette.TEXT_MUTED)
-            drawLeft(offer.status.label, margin + 22f, y + 20f, 0.85f, Palette.ACCENT_GOLD)
-            drawRight(if (offer.fee > 0) "$${"%,d".format(offer.fee)}" else "—",
-                w - margin - 20f, y + 72f, 1.05f, Palette.ACCENT_GOLD)
-            drawRight("Tap to continue", w - margin - 20f, y + 20f, 0.72f, Palette.TEXT_MUTED)
-        }
-    }
-
-    // ============ NEGOTIATION ============
+    // ============ NEGOTIATION (LOAN 3m/6m/1y + BUY CLAUSE) ============
 
     private fun clearNegotiationRects() {
-        feeMinusBig.set(0f, 0f, 0f, 0f); feeMinus.set(0f, 0f, 0f, 0f)
-        feePlus.set(0f, 0f, 0f, 0f); feePlusBig.set(0f, 0f, 0f, 0f)
+        feeMinusBig.set(0f, 0f, 0f, 0f); feeMinus.set(0f, 0f, 0f, 0f); feePlus.set(0f, 0f, 0f, 0f); feePlusBig.set(0f, 0f, 0f, 0f)
         bidBtn.set(0f, 0f, 0f, 0f); acceptCounterBtn.set(0f, 0f, 0f, 0f)
-        loanToggleBtn.set(0f, 0f, 0f, 0f)
-        wageMinus.set(0f, 0f, 0f, 0f); wagePlus.set(0f, 0f, 0f, 0f)
-        yearsMinus.set(0f, 0f, 0f, 0f); yearsPlus.set(0f, 0f, 0f, 0f)
-        submitContractBtn.set(0f, 0f, 0f, 0f); finalizeBtn.set(0f, 0f, 0f, 0f)
-        cancelBtn.set(0f, 0f, 0f, 0f)
+        loanToggleBtn.set(0f, 0f, 0f, 0f); loanDurationBtn.set(0f, 0f, 0f, 0f); buyClauseToggleBtn.set(0f, 0f, 0f, 0f)
+        wageMinus.set(0f, 0f, 0f, 0f); wagePlus.set(0f, 0f, 0f, 0f); yearsMinus.set(0f, 0f, 0f, 0f); yearsPlus.set(0f, 0f, 0f, 0f)
+        submitContractBtn.set(0f, 0f, 0f, 0f); finalizeBtn.set(0f, 0f, 0f, 0f); cancelBtn.set(0f, 0f, 0f, 0f)
     }
 
-    private fun drawNegotiationShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+    private fun drawNegotiationShapes(w: Float, contentTop: Float, contentBottom: Float) {
         clearNegotiationRects()
         val offer = activeOffer ?: return
-        val pad = 16f
-        val cardH = 120f
-        val cardY = contentTop - cardH
+        val pad = 16f; val cardH = 110f; val cardY = contentTop - cardH
+        Ui.roundedRectBordered(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f, Palette.SURFACE, Palette.BORDER, 2f)
 
-        Ui.shadow(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f, 0.35f)
-        Ui.roundedRectBordered(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f,
-            Palette.SURFACE, Palette.BORDER, 2f)
-        Ui.roundedRectFilled(game.shapes, margin + 6f, cardY + 12f, 8f, cardH - 24f, 4f, offer.fromTeam.primary)
-
-        val status = offer.status
-        val isClubStage = status == NegotiationStatus.PENDING ||
-            status == NegotiationStatus.CLUB_COUNTER ||
-            status == NegotiationStatus.CLUB_REJECTED ||
-            status == NegotiationStatus.WINDOW_CLOSED
-        val isPlayerStage = status == NegotiationStatus.PLAYER_STAGE ||
-            status == NegotiationStatus.PLAYER_COUNTER ||
-            status == NegotiationStatus.PLAYER_REJECTED
-        val isReady = status == NegotiationStatus.READY_TO_SIGN
-
-        var y = cardY - 24f
-        val btnSize = 56f
-
+        var y = cardY - 56f
         if (offer.status != NegotiationStatus.COMPLETED && offer.status != NegotiationStatus.CANCELLED) {
-            val ltW = 200f
-            loanToggleBtn.set(w - margin - pad - ltW, y, ltW, 44f)
-            val ltBg = if (isLoanMode) Color(0.28f, 0.62f, 1f, 1f) else Color(0.28f, 0.42f, 0.58f, 1f)
-            Ui.roundedRectBordered(game.shapes, loanToggleBtn.x, loanToggleBtn.y, ltW, 44f, 8f, ltBg,
-                Color(1f, 1f, 1f, 0.3f), 1.5f)
-            y -= 44f + 16f
+            loanToggleBtn.set(margin + pad, y, 180f, 44f)
+            Ui.roundedRectBordered(game.shapes, loanToggleBtn.x, loanToggleBtn.y, 180f, 44f, 8f,
+                if (isLoanMode) Color(0.28f, 0.62f, 1f, 1f) else Color(0.28f, 0.42f, 0.58f, 1f), Palette.BORDER, 1.5f)
+            if (isLoanMode) {
+                loanDurationBtn.set(margin + pad + 192f, y, 180f, 44f)
+                Ui.roundedRectBordered(game.shapes, loanDurationBtn.x, loanDurationBtn.y, 180f, 44f, 8f,
+                    Color(0.22f, 0.48f, 0.72f, 1f), Palette.ACCENT_GOLD, 1.5f)
+                buyClauseToggleBtn.set(margin + pad + 384f, y, 220f, 44f)
+                Ui.roundedRectBordered(game.shapes, buyClauseToggleBtn.x, buyClauseToggleBtn.y, 220f, 44f, 8f,
+                    if (buyClauseEnabled) Color(0.24f, 0.76f, 0.34f, 1f) else Color(0.24f, 0.30f, 0.40f, 1f), Palette.BORDER, 1.5f)
+            }
+            y -= 64f
         }
 
-        if (isClubStage) {
-            val rowY = y
-            feeMinusBig.set(margin + pad, rowY, btnSize * 1.4f, btnSize)
-            feeMinus.set(margin + pad + btnSize * 1.4f + 8f, rowY, btnSize, btnSize)
-            feePlus.set(w - margin - pad - btnSize * 2.4f - 8f, rowY, btnSize, btnSize)
-            feePlusBig.set(w - margin - pad - btnSize * 1.4f, rowY, btnSize * 1.4f, btnSize)
-            if (!isLoanMode) {
-                drawMiniButton(feeMinusBig, pressedKey == "feeMinusBig")
-                drawMiniButton(feeMinus, pressedKey == "feeMinus")
-                drawMiniButton(feePlus, pressedKey == "feePlus")
-                drawMiniButton(feePlusBig, pressedKey == "feePlusBig")
-            } else {
-                feeMinusBig.set(0f, 0f, 0f, 0f); feeMinus.set(0f, 0f, 0f, 0f)
-                feePlus.set(0f, 0f, 0f, 0f); feePlusBig.set(0f, 0f, 0f, 0f)
-            }
-            y -= btnSize + 18f
-
-            bidBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 64f)
-            val bBg = if (pressedKey == "bid") Color(0.16f, 0.56f, 0.24f, 1f) else Color(0.24f, 0.76f, 0.34f, 1f)
-            Ui.roundedRectBordered(game.shapes, bidBtn.x, bidBtn.y, bidBtn.width, bidBtn.height, 12f,
-                bBg, Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
-            y -= 64f + 18f
-
-            if (status == NegotiationStatus.CLUB_COUNTER && !isLoanMode) {
-                acceptCounterBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 56f)
-                Ui.roundedRectBordered(game.shapes, acceptCounterBtn.x, acceptCounterBtn.y,
-                    acceptCounterBtn.width, acceptCounterBtn.height, 12f, Color(0.55f, 0.42f, 0.14f, 1f),
-                    Color(0.9f, 0.75f, 0.4f, 0.4f), 2f)
-            }
-        } else if (isPlayerStage) {
-            val rowY = y
-            wageMinus.set(margin + pad, rowY, btnSize, btnSize)
-            wagePlus.set(w - margin - pad - btnSize, rowY, btnSize, btnSize)
-            drawMiniButton(wageMinus, pressedKey == "wageMinus")
-            drawMiniButton(wagePlus, pressedKey == "wagePlus")
-            y -= btnSize + 18f
-
-            yearsMinus.set(margin + pad, rowY - (btnSize + 18f), btnSize, btnSize)
-            yearsPlus.set(w - margin - pad - btnSize, rowY - (btnSize + 18f), btnSize, btnSize)
-            drawMiniButton(yearsMinus, pressedKey == "yearsMinus")
-            drawMiniButton(yearsPlus, pressedKey == "yearsPlus")
-            y -= btnSize + 18f
-
-            submitContractBtn.set(margin + pad, y - (btnSize + 18f), w - margin * 2f - pad * 2f, 64f)
-            Ui.roundedRectBordered(game.shapes, submitContractBtn.x, submitContractBtn.y,
-                submitContractBtn.width, submitContractBtn.height, 12f, Color(0.24f, 0.76f, 0.34f, 1f),
-                Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
-        } else if (isReady) {
-            finalizeBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 72f)
-            Ui.roundedRectBordered(game.shapes, finalizeBtn.x, finalizeBtn.y, finalizeBtn.width,
-                finalizeBtn.height, 12f, Color(0.24f, 0.76f, 0.34f, 1f), Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
+        val btnSize = 54f
+        if (!isLoanMode) {
+            feeMinusBig.set(margin + pad, y, btnSize * 1.4f, btnSize)
+            feeMinus.set(margin + pad + btnSize * 1.4f + 8f, y, btnSize, btnSize)
+            feePlus.set(w - margin - pad - btnSize * 2.4f - 8f, y, btnSize, btnSize)
+            feePlusBig.set(w - margin - pad - btnSize * 1.4f, y, btnSize * 1.4f, btnSize)
+            listOf(feeMinusBig, feeMinus, feePlus, feePlusBig).forEach { drawMiniButton(it, false) }
+            y -= 72f
         }
+
+        bidBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 62f)
+        Ui.roundedRectBordered(game.shapes, bidBtn.x, bidBtn.y, bidBtn.width, bidBtn.height, 12f, Color(0.24f, 0.76f, 0.34f, 1f), Palette.BORDER, 2f)
 
         cancelBtn.set(margin + pad, contentBottom + 12f, w - margin * 2f - pad * 2f, 52f)
-        Ui.roundedRectBordered(game.shapes, cancelBtn.x, cancelBtn.y, cancelBtn.width, cancelBtn.height,
-            12f, Color(0.55f, 0.20f, 0.20f, 1f), Color(0.85f, 0.4f, 0.4f, 0.4f), 2f)
-    }
-
-    private fun drawMiniButton(rect: Rectangle, pressed: Boolean) {
-        val bg = if (pressed) Color(0.14f, 0.42f, 0.62f, 1f) else Color(0.20f, 0.55f, 0.82f, 1f)
-        Ui.roundedRectBordered(game.shapes, rect.x, rect.y, rect.width, rect.height, 10f, bg,
-            Color(1f, 1f, 1f, 0.4f), 2f)
+        Ui.roundedRectBordered(game.shapes, cancelBtn.x, cancelBtn.y, cancelBtn.width, cancelBtn.height, 12f, Color(0.55f, 0.20f, 0.20f, 1f), Palette.BORDER, 2f)
     }
 
     private fun drawNegotiationText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         val offer = activeOffer ?: return
-        val cardH = 120f
-        val cardY = contentTop - cardH
-        val pad = 16f
-        val asking = effectiveAskingPrice(ml, offer.player, offer.fromTeam)
-
-        drawLeft(fitText(offer.player.name, w - 520f, 1.4f), margin + 26f, cardY + 78f, 1.4f, Palette.TEXT_PRIMARY)
-        drawLeft("${offer.player.position}  ·  Age ${offer.player.age}  ·  ${offer.fromTeam.name}",
-            margin + 26f, cardY + 48f, 0.82f, Palette.TEXT_MUTED)
-        drawLeft("${offer.player.rating} OVR  ·  Ask $${"%,d".format(asking)}",
-            margin + 26f, cardY + 22f, 0.78f, Palette.ACCENT_GOLD)
-        drawRight(offer.fromTeam.short, w - margin - 20f, cardY + cardH / 2f, 1.4f, contrastText(offer.fromTeam.primary))
+        val cardH = 110f; val cardY = contentTop - cardH; val pad = 16f
+        val ask = effectiveAskingPrice(ml, offer.player, offer.fromTeam)
+        drawLeft(fitText(offer.player.name, w - 400f, 1.35f), margin + 26f, cardY + 72f, 1.35f, Palette.TEXT_PRIMARY)
+        drawLeft("${offer.player.position}  ·  ${offer.fromTeam.name}  ·  Ask $${"%,d".format(ask)}", margin + 26f, cardY + 34f, 0.85f, Palette.ACCENT_GOLD)
 
         if (loanToggleBtn.width > 0f) {
-            drawCentered(if (isLoanMode) "LOAN MODE" else "PERMANENT",
-                loanToggleBtn.x + loanToggleBtn.width / 2f,
-                loanToggleBtn.y + loanToggleBtn.height / 2f, 0.85f, Palette.TEXT_PRIMARY)
-        }
-
-        val status = offer.status
-        val isClubStage = status == NegotiationStatus.PENDING ||
-            status == NegotiationStatus.CLUB_COUNTER ||
-            status == NegotiationStatus.CLUB_REJECTED ||
-            status == NegotiationStatus.WINDOW_CLOSED
-        val isPlayerStage = status == NegotiationStatus.PLAYER_STAGE ||
-            status == NegotiationStatus.PLAYER_COUNTER ||
-            status == NegotiationStatus.PLAYER_REJECTED
-        val isReady = status == NegotiationStatus.READY_TO_SIGN
-
-        var y = cardY - 24f
-        if (loanToggleBtn.width > 0f) y -= 44f + 16f
-        val btnSize = 56f
-
-        if (isClubStage) {
-            if (!isLoanMode) {
-                drawCentered("$${"%,d".format(draftFee)}", w / 2f, y + btnSize / 2f, 1.45f, Palette.ACCENT_GOLD)
-                drawCentered("-10M", feeMinusBig.x + feeMinusBig.width / 2f, feeMinusBig.y + feeMinusBig.height / 2f, 0.76f, Palette.TEXT_PRIMARY)
-                drawCentered("-1M", feeMinus.x + feeMinus.width / 2f, feeMinus.y + feeMinus.height / 2f, 0.82f, Palette.TEXT_PRIMARY)
-                drawCentered("+1M", feePlus.x + feePlus.width / 2f, feePlus.y + feePlus.height / 2f, 0.82f, Palette.TEXT_PRIMARY)
-                drawCentered("+10M", feePlusBig.x + feePlusBig.width / 2f, feePlusBig.y + feePlusBig.height / 2f, 0.76f, Palette.TEXT_PRIMARY)
-            } else {
-                drawCentered("LOAN REQUEST (free)", w / 2f, y + btnSize / 2f, 1.2f, Palette.ACCENT_GOLD)
+            drawCentered(if (isLoanMode) "LOAN MODE" else "PERMANENT", loanToggleBtn.x + 90f, loanToggleBtn.y + 22f, 0.82f, Palette.TEXT_PRIMARY)
+            if (isLoanMode) {
+                drawCentered(loanDuration.label.uppercase(), loanDurationBtn.x + 90f, loanDurationBtn.y + 22f, 0.82f, Palette.ACCENT_GOLD)
+                drawCentered(if (buyClauseEnabled) "BUY CLAUSE: ON" else "BUY CLAUSE: OFF", buyClauseToggleBtn.x + 110f, buyClauseToggleBtn.y + 22f, 0.80f, Palette.TEXT_PRIMARY)
             }
-            y -= btnSize + 18f
-            drawCentered(if (isLoanMode) "REQUEST LOAN" else "MAKE BID", w / 2f,
-                bidBtn.y + bidBtn.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-            y -= 64f + 18f
-            if (status == NegotiationStatus.CLUB_COUNTER && !isLoanMode) {
-                drawCentered("ACCEPT COUNTER  $${"%,d".format(offer.counterFee)}",
-                    w / 2f, acceptCounterBtn.y + acceptCounterBtn.height / 2f, 1.05f, Palette.TEXT_PRIMARY)
-            }
-        } else if (isPlayerStage) {
-            drawCentered("WAGE  $${"%,d".format(draftWage)}/wk", w / 2f, y + btnSize / 2f, 1.1f, Palette.TEXT_PRIMARY)
-            drawCentered("-", wageMinus.x + wageMinus.width / 2f, wageMinus.y + wageMinus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-            drawCentered("+", wagePlus.x + wagePlus.width / 2f, wagePlus.y + wagePlus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-            y -= btnSize + 18f
-            drawCentered("CONTRACT  $draftYears YEARS", w / 2f, y + btnSize / 2f, 1.1f, Palette.TEXT_PRIMARY)
-            drawCentered("-", yearsMinus.x + yearsMinus.width / 2f, yearsMinus.y + yearsMinus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-            drawCentered("+", yearsPlus.x + yearsPlus.width / 2f, yearsPlus.y + yearsPlus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-            y -= btnSize + 18f
-            drawCentered("SUBMIT CONTRACT", w / 2f, submitContractBtn.y + submitContractBtn.height / 2f,
-                1.15f, Palette.TEXT_PRIMARY)
-        } else if (isReady) {
-            drawCentered("FINALIZE  $${"%,d".format(offer.fee)}  ·  $${"%,d".format(offer.wage)}/wk  ·  ${offer.years}yr",
-                w / 2f, finalizeBtn.y + finalizeBtn.height / 2f, 1.05f, Palette.TEXT_PRIMARY)
         }
 
-        if (offer.message.isNotBlank()) {
-            drawCentered(fitText(offer.message, w - margin * 2f - pad * 2f, 0.92f),
-                w / 2f, contentBottom + 86f, 0.92f, Palette.ACCENT_GOLD)
+        var y = cardY - 56f
+        if (loanToggleBtn.width > 0f) y -= 64f
+        if (!isLoanMode) {
+            drawCentered("$${"%,d".format(draftFee)}", w / 2f, y + 27f, 1.35f, Palette.ACCENT_GOLD)
+            drawCentered("-25M", feeMinusBig.x + feeMinusBig.width / 2f, y + 27f, 0.76f, Palette.TEXT_PRIMARY)
+            drawCentered("-5M", feeMinus.x + feeMinus.width / 2f, y + 27f, 0.76f, Palette.TEXT_PRIMARY)
+            drawCentered("+5M", feePlus.x + feePlus.width / 2f, y + 27f, 0.76f, Palette.TEXT_PRIMARY)
+            drawCentered("+25M", feePlusBig.x + feePlusBig.width / 2f, y + 27f, 0.76f, Palette.TEXT_PRIMARY)
+            y -= 72f
         }
-        drawCentered(if (status == NegotiationStatus.COMPLETED) "BACK TO BROWSE" else "CANCEL OFFER",
-            w / 2f, cancelBtn.y + cancelBtn.height / 2f, 1.05f, Palette.TEXT_PRIMARY)
+        drawCentered(if (isLoanMode) "SUBMIT LOAN REQUEST" else "SUBMIT BID (MON -> TUE)", w / 2f, y + 31f, 1.05f, Palette.TEXT_PRIMARY)
+        if (offer.message.isNotBlank()) drawCentered(fitText(offer.message, w - 80f, 0.9f), w / 2f, contentBottom + 86f, 0.9f, Palette.ACCENT_GOLD)
+        drawCentered("CANCEL / BACK", w / 2f, cancelBtn.y + 26f, 1.0f, Palette.TEXT_PRIMARY)
     }
 
-    // ============ INCOMING / CONTRACTS / RENEWAL / LOG ============
+    // ============ INCOMING (ACCEPT / ADVANCE / REJECT) ============
 
     private fun drawIncomingShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         ml.pendingIncomingOffers().forEachIndexed { i, offer ->
             val y = contentTop - 110f - i * 110f + scroll.offset
             if (y + 100f < contentBottom || y > contentTop) return@forEachIndexed
             Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 100f, 12f, Palette.SURFACE, Palette.BORDER, 1.5f)
-            Ui.roundedRectFilled(game.shapes, margin + 4f, y + 8f, 6f, 84f, 3f, Palette.ACCENT_GOLD)
-            val btnW = 180f
-            val acceptRect = Rectangle(w - margin - 12f - btnW, y + 12f, btnW, 36f)
-            val rejectRect = Rectangle(w - margin - 12f - btnW, y + 52f, btnW, 36f)
+            val btnW = 150f
+            val acceptRect = Rectangle(w - margin - 12f - btnW * 3f - 16f, y + 30f, btnW, 40f)
+            val advanceRect = Rectangle(w - margin - 12f - btnW * 2f - 8f, y + 30f, btnW, 40f)
+            val rejectRect = Rectangle(w - margin - 12f - btnW, y + 30f, btnW, 40f)
             incomingAcceptRects.add(acceptRect to offer)
+            incomingAdvanceRects.add(advanceRect to offer)
             incomingRejectRects.add(rejectRect to offer)
-            Ui.roundedRectBordered(game.shapes, acceptRect.x, acceptRect.y, acceptRect.width, acceptRect.height, 8f,
-                Color(0.24f, 0.76f, 0.34f, 1f), Color(0.5f, 0.95f, 0.55f, 0.4f), 1.5f)
-            Ui.roundedRectBordered(game.shapes, rejectRect.x, rejectRect.y, rejectRect.width, rejectRect.height, 8f,
-                Color(0.55f, 0.20f, 0.20f, 1f), Color(0.85f, 0.4f, 0.4f, 0.4f), 1.5f)
+            Ui.roundedRectBordered(game.shapes, acceptRect.x, acceptRect.y, btnW, 40f, 8f, Color(0.24f, 0.76f, 0.34f, 1f), Palette.BORDER, 1.2f)
+            Ui.roundedRectBordered(game.shapes, advanceRect.x, advanceRect.y, btnW, 40f, 8f, Color(0.24f, 0.60f, 0.98f, 1f), Palette.ACCENT_GOLD, 1.2f)
+            Ui.roundedRectBordered(game.shapes, rejectRect.x, rejectRect.y, btnW, 40f, 8f, Color(0.55f, 0.20f, 0.20f, 1f), Palette.BORDER, 1.2f)
         }
     }
 
@@ -1333,17 +1212,62 @@ class TransferScreen(private val game: UdlGame) : Screen {
         offers.forEachIndexed { i, offer ->
             val y = contentTop - 110f - i * 110f + scroll.offset
             if (y + 100f < contentBottom || y > contentTop) return@forEachIndexed
-            drawLeft(fitText("${offer.fromTeam.name} want ${offer.player.name}", w - 250f, 1.05f),
-                margin + 22f, y + 72f, 1.05f, Palette.TEXT_PRIMARY)
-            drawLeft("${offer.player.position}  ·  ${offer.player.rating} OVR  ·  Age ${offer.player.age}",
-                margin + 22f, y + 46f, 0.82f, Palette.TEXT_MUTED)
-            drawLeft("Bid: $${"%,d".format(offer.fee)}", margin + 22f, y + 20f, 0.95f, Palette.ACCENT_GOLD)
+            drawLeft(fitText("${offer.fromTeam.name} -> ${offer.player.name}", w - 540f, 1.0f), margin + 22f, y + 66f, 1.0f, Palette.TEXT_PRIMARY)
+            drawLeft("Bid: $${"%,d".format(offer.fee)}", margin + 22f, y + 32f, 0.92f, Palette.ACCENT_GOLD)
         }
-        incomingAcceptRects.forEach { (rect, _) ->
-            drawCentered("ACCEPT", rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.95f, Palette.TEXT_PRIMARY)
+        incomingAcceptRects.forEach { (r, _) -> drawCentered("ACCEPT", r.x + r.width / 2f, r.y + r.height / 2f, 0.85f, Palette.TEXT_PRIMARY) }
+        incomingAdvanceRects.forEach { (r, _) -> drawCentered("ADVANCE", r.x + r.width / 2f, r.y + r.height / 2f, 0.85f, Palette.TEXT_PRIMARY) }
+        incomingRejectRects.forEach { (r, _) -> drawCentered("REJECT", r.x + r.width / 2f, r.y + r.height / 2f, 0.85f, Palette.TEXT_PRIMARY) }
+    }
+
+    private fun drawIncomingCounterShapes(ml: MasterLeagueState, w: Float, contentTop: Float) {
+        val offer = activeIncomingCounter ?: return
+        val pad = 16f; val cardH = 100f; val cardY = contentTop - cardH
+        Ui.roundedRectBordered(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f, Palette.SURFACE, Palette.BORDER, 2f)
+        val rowY = cardY - 88f; val btnSize = 58f
+        editPriceMinusBig.set(margin + pad, rowY, btnSize * 1.3f, btnSize)
+        editPriceMinus.set(margin + pad + btnSize * 1.3f + 8f, rowY, btnSize, btnSize)
+        editPricePlus.set(w - margin - pad - btnSize * 2.3f - 8f, rowY, btnSize, btnSize)
+        editPricePlusBig.set(w - margin - pad - btnSize * 1.3f, rowY, btnSize * 1.3f, btnSize)
+        listOf(editPriceMinusBig, editPriceMinus, editPricePlus, editPricePlusBig).forEach { drawMiniButton(it, false) }
+        counterSwapCycleBtn.set(margin + pad, rowY - 78f, w - margin * 2f - pad * 2f, 54f)
+        Ui.roundedRectBordered(game.shapes, counterSwapCycleBtn.x, counterSwapCycleBtn.y, counterSwapCycleBtn.width, 54f, 10f, Color(0.18f, 0.28f, 0.44f, 1f), Palette.ACCENT_GOLD, 1.5f)
+        counterSendBtn.set(margin + pad, counterSwapCycleBtn.y - 74f, (w - margin * 2f - pad * 3f) / 2f, 58f)
+        counterCancelBtn.set(counterSendBtn.x + counterSendBtn.width + pad, counterSendBtn.y, counterSendBtn.width, 58f)
+        Ui.roundedRectBordered(game.shapes, counterSendBtn.x, counterSendBtn.y, counterSendBtn.width, 58f, 10f, Color(0.24f, 0.76f, 0.34f, 1f), Palette.BORDER, 1.5f)
+        Ui.roundedRectBordered(game.shapes, counterCancelBtn.x, counterCancelBtn.y, counterCancelBtn.width, 58f, 10f, Color(0.55f, 0.20f, 0.20f, 1f), Palette.BORDER, 1.5f)
+    }
+
+    private fun drawIncomingCounterText(w: Float, contentTop: Float) {
+        val offer = activeIncomingCounter ?: return
+        val cardH = 100f; val cardY = contentTop - cardH; val rowY = cardY - 88f
+        drawLeft("COUNTER ${offer.fromTeam.name} FOR ${offer.player.name}", margin + 24f, cardY + 60f, 1.15f, Palette.TEXT_PRIMARY)
+        drawCentered("$${"%,d".format(draftAskingPrice)}", w / 2f, rowY + 29f, 1.3f, Palette.ACCENT_GOLD)
+        val swapText = if (counterSwapIndex in counterSwapCandidates.indices) "SWAP PLAYER: ${counterSwapCandidates[counterSwapIndex]}" else "SWAP PLAYER: NONE (TAP TO SELECT)"
+        drawCentered(fitText(swapText, w - 80f, 0.9f), counterSwapCycleBtn.x + counterSwapCycleBtn.width / 2f, counterSwapCycleBtn.y + 27f, 0.9f, Palette.ACCENT_GOLD)
+        drawCentered("SEND COUNTER", counterSendBtn.x + counterSendBtn.width / 2f, counterSendBtn.y + 29f, 1.0f, Palette.TEXT_PRIMARY)
+        drawCentered("CANCEL", counterCancelBtn.x + counterCancelBtn.width / 2f, counterCancelBtn.y + 29f, 1.0f, Palette.TEXT_PRIMARY)
+    }
+
+    // ============ OFFERS / CONTRACTS / RENEWAL / LOG ============
+
+    private fun drawOffersShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
+        ml.activeOffers().forEachIndexed { i, offer ->
+            val y = contentTop - 100f - i * 100f + scroll.offset
+            if (y + 96f < contentBottom || y > contentTop) return@forEachIndexed
+            offerRects.add(Rectangle(margin, y, w - margin * 2f, 96f) to offer)
+            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 96f, 12f, Palette.SURFACE, Palette.BORDER, 1.5f)
         }
-        incomingRejectRects.forEach { (rect, _) ->
-            drawCentered("REJECT", rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.95f, Palette.TEXT_PRIMARY)
+    }
+
+    private fun drawOffersText(w: Float, contentTop: Float, contentBottom: Float) {
+        val offers = game.masterLeague?.activeOffers().orEmpty()
+        if (offers.isEmpty()) { drawCentered("NO OPEN NEGOTIATIONS", w / 2f, contentTop - 100f, 1.1f, Palette.TEXT_MUTED); return }
+        offers.forEachIndexed { i, offer ->
+            val y = contentTop - 100f - i * 100f + scroll.offset
+            if (y + 96f < contentBottom || y > contentTop) return@forEachIndexed
+            drawLeft(fitText(offer.player.name, w - 400f, 1.1f), margin + 22f, y + 66f, 1.1f, Palette.TEXT_PRIMARY)
+            drawLeft("${offer.fromTeam.name}  ·  ${offer.status.label}", margin + 22f, y + 32f, 0.85f, Palette.ACCENT_GOLD)
         }
     }
 
@@ -1353,13 +1277,6 @@ class TransferScreen(private val game: UdlGame) : Screen {
             if (y + 64f < contentBottom || y > contentTop) return@forEachIndexed
             contractRects.add(Rectangle(margin, y, w - margin * 2f, 64f) to p)
             Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, 64f, 10f, Palette.SURFACE, Palette.BORDER, 1.5f)
-            val years = ml.contractYears[p.name] ?: 2
-            val col = when {
-                years <= 1 -> Color(0.9f, 0.35f, 0.35f, 1f)
-                years == 2 -> Palette.ACCENT_GOLD
-                else -> Color(0.35f, 0.85f, 0.45f, 1f)
-            }
-            Ui.roundedRectFilled(game.shapes, margin + 4f, y + 6f, 6f, 52f, 3f, col)
         }
     }
 
@@ -1367,75 +1284,38 @@ class TransferScreen(private val game: UdlGame) : Screen {
         ml.playerTeam.players.sortedBy { ml.contractYears[it.name] ?: 99 }.forEachIndexed { i, p ->
             val y = contentTop - 68f - i * 68f + scroll.offset
             if (y + 64f < contentBottom || y > contentTop) return@forEachIndexed
-            val cy = y + 32f
-            val years = ml.contractYears[p.name] ?: 2
-            val wage = ml.playerWage(p)
-            drawLeft(fitText(p.name, w - 500f, 1.05f), margin + 20f, cy + 12f, 1.05f, Palette.TEXT_PRIMARY)
-            drawLeft("${p.position}  ·  ${p.rating} OVR  ·  Age ${p.age}", margin + 20f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
-            drawRight("$years yr", w - margin - 220f, cy + 10f, 1.0f, Palette.ACCENT_GOLD)
-            drawRight("$${"%,d".format(wage)}/wk", w - margin - 220f, cy - 14f, 0.72f, Palette.TEXT_MUTED)
-            drawRight("TAP TO RENEW", w - margin - 20f, cy, 0.85f, Palette.ACCENT_GOLD)
+            drawLeft(fitText(p.name, w - 400f, 1.05f), margin + 20f, y + 32f, 1.05f, Palette.TEXT_PRIMARY)
+            drawRight("${ml.contractYears[p.name] ?: 2} yr · TAP TO RENEW", w - margin - 20f, y + 32f, 0.85f, Palette.ACCENT_GOLD)
         }
     }
 
     private fun drawRenewalShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         val player = renewPlayer ?: return
-        val pad = 16f
-        val cardH = 110f
-        val cardY = contentTop - cardH
+        val pad = 16f; val cardH = 110f; val cardY = contentTop - cardH
         Ui.roundedRectBordered(game.shapes, margin, cardY, w - margin * 2f, cardH, 14f, Palette.SURFACE, Palette.BORDER, 2f)
-        Ui.roundedRectFilled(game.shapes, margin + 6f, cardY + 12f, 8f, cardH - 24f, 4f, ml.playerTeam.primary)
-
-        var y = cardY - 24f
-        val btnSize = 56f
-        renewWageMinus.set(margin + pad, y, btnSize, btnSize)
-        renewWagePlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
-        drawMiniButton(renewWageMinus, pressedKey == "wMinus")
-        drawMiniButton(renewWagePlus, pressedKey == "wPlus")
-        y -= btnSize + 18f
-
-        renewYearsMinus.set(margin + pad, y, btnSize, btnSize)
-        renewYearsPlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
-        drawMiniButton(renewYearsMinus, pressedKey == "yMinus")
-        drawMiniButton(renewYearsPlus, pressedKey == "yPlus")
-        y -= btnSize + 18f
-
+        var y = cardY - 76f; val btnSize = 56f
+        renewWageMinus.set(margin + pad, y, btnSize, btnSize); renewWagePlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
+        drawMiniButton(renewWageMinus, false); drawMiniButton(renewWagePlus, false)
+        y -= 74f
+        renewYearsMinus.set(margin + pad, y, btnSize, btnSize); renewYearsPlus.set(w - margin - pad - btnSize, y, btnSize, btnSize)
+        drawMiniButton(renewYearsMinus, false); drawMiniButton(renewYearsPlus, false)
+        y -= 82f
         renewSubmitBtn.set(margin + pad, y, w - margin * 2f - pad * 2f, 64f)
-        Ui.roundedRectBordered(game.shapes, renewSubmitBtn.x, renewSubmitBtn.y, renewSubmitBtn.width, renewSubmitBtn.height,
-            12f, Color(0.24f, 0.76f, 0.34f, 1f), Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
-
+        Ui.roundedRectBordered(game.shapes, renewSubmitBtn.x, renewSubmitBtn.y, renewSubmitBtn.width, 64f, 12f, Color(0.24f, 0.76f, 0.34f, 1f), Palette.BORDER, 2f)
         renewCancelBtn.set(margin + pad, contentBottom + 12f, w - margin * 2f - pad * 2f, 52f)
-        Ui.roundedRectBordered(game.shapes, renewCancelBtn.x, renewCancelBtn.y, renewCancelBtn.width, renewCancelBtn.height,
-            12f, Color(0.55f, 0.20f, 0.20f, 1f), Color(0.85f, 0.4f, 0.4f, 0.4f), 2f)
+        Ui.roundedRectBordered(game.shapes, renewCancelBtn.x, renewCancelBtn.y, renewCancelBtn.width, 52f, 12f, Color(0.55f, 0.20f, 0.20f, 1f), Palette.BORDER, 2f)
     }
 
     private fun drawRenewalText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         val player = renewPlayer ?: return
-        val cardH = 110f
-        val cardY = contentTop - cardH
-        val years = ml.contractYears[player.name] ?: 2
-        val wage = ml.playerWage(player)
-        val demanded = effectiveDemandedWage(ml, player, ml.playerTeam, ml.playerTeam)
-
-        drawLeft(fitText(player.name, w - 400f, 1.4f), margin + 26f, cardY + 78f, 1.4f, Palette.TEXT_PRIMARY)
-        drawLeft("${player.position}  ·  ${player.rating} OVR  ·  Age ${player.age}  ·  Contract $years yr",
-            margin + 26f, cardY + 48f, 0.82f, Palette.TEXT_MUTED)
-        drawLeft("Current wage: $${"%,d".format(wage)}/wk  ·  Demands $${"%,d".format(demanded)}/wk",
-            margin + 26f, cardY + 22f, 0.82f, Palette.ACCENT_GOLD)
-
-        var y = cardY - 24f
-        val btnSize = 56f
-        drawCentered("WAGE  $${"%,d".format(renewDraftWage)}/wk", w / 2f, y + btnSize / 2f, 1.15f, Palette.TEXT_PRIMARY)
-        drawCentered("-", renewWageMinus.x + renewWageMinus.width / 2f, renewWageMinus.y + renewWageMinus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-        drawCentered("+", renewWagePlus.x + renewWagePlus.width / 2f, renewWagePlus.y + renewWagePlus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-        y -= btnSize + 18f
-
-        drawCentered("YEARS  $renewDraftYears", w / 2f, y + btnSize / 2f, 1.15f, Palette.TEXT_PRIMARY)
-        drawCentered("-", renewYearsMinus.x + renewYearsMinus.width / 2f, renewYearsMinus.y + renewYearsMinus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-        drawCentered("+", renewYearsPlus.x + renewYearsPlus.width / 2f, renewYearsPlus.y + renewYearsPlus.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-
-        drawCentered("SUBMIT RENEWAL", renewSubmitBtn.x + renewSubmitBtn.width / 2f, renewSubmitBtn.y + renewSubmitBtn.height / 2f, 1.15f, Palette.TEXT_PRIMARY)
-        drawCentered("CANCEL", renewCancelBtn.x + renewCancelBtn.width / 2f, renewCancelBtn.y + renewCancelBtn.height / 2f, 1.05f, Palette.TEXT_PRIMARY)
+        val cardH = 110f; val cardY = contentTop - cardH
+        drawLeft(fitText(player.name, w - 300f, 1.35f), margin + 26f, cardY + 60f, 1.35f, Palette.TEXT_PRIMARY)
+        var y = cardY - 76f
+        drawCentered("WAGE $${"%,d".format(renewDraftWage)}/wk", w / 2f, y + 28f, 1.15f, Palette.ACCENT_GOLD)
+        y -= 74f
+        drawCentered("YEARS $renewDraftYears", w / 2f, y + 28f, 1.15f, Palette.TEXT_PRIMARY)
+        drawCentered("SUBMIT RENEWAL", w / 2f, renewSubmitBtn.y + 32f, 1.15f, Palette.TEXT_PRIMARY)
+        drawCentered("CANCEL", w / 2f, renewCancelBtn.y + 26f, 1.0f, Palette.TEXT_PRIMARY)
     }
 
     private fun drawLogShapes(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
@@ -1448,28 +1328,24 @@ class TransferScreen(private val game: UdlGame) : Screen {
 
     private fun drawLogText(ml: MasterLeagueState, w: Float, contentTop: Float, contentBottom: Float) {
         val log = ml.transferLog.reversed()
-        if (log.isEmpty()) {
-            drawCentered("NO TRANSFERS YET", w / 2f, contentTop - 100f, 1.1f, Palette.TEXT_MUTED)
-            return
-        }
+        if (log.isEmpty()) { drawCentered("NO TRANSFERS YET", w / 2f, contentTop - 100f, 1.1f, Palette.TEXT_MUTED); return }
         log.forEachIndexed { i, rec ->
             val y = contentTop - 60f - i * 60f + scroll.offset
             if (y + 56f < contentBottom || y > contentTop) return@forEachIndexed
-            drawLeft(fitText(rec.playerName, w - 400f, 1.0f), margin + 16f, y + 38f, 1.0f, Palette.TEXT_PRIMARY)
-            drawLeft("${rec.fromTeam}  →  ${rec.toTeam}", margin + 16f, y + 16f, 0.78f, Palette.TEXT_MUTED)
-            drawRight("$${"%,d".format(rec.fee)}", w - margin - 16f, y + 30f, 1.0f, Palette.ACCENT_GOLD)
-            drawRight("W${rec.week} · S${rec.season}", w - margin - 16f, y + 8f, 0.7f, Palette.TEXT_MUTED)
+            drawLeft(fitText("${rec.playerName} (${rec.fromTeam} -> ${rec.toTeam})", w - 260f, 0.95f), margin + 16f, y + 28f, 0.95f, Palette.TEXT_PRIMARY)
+            drawRight("$${"%,d".format(rec.fee)}", w - margin - 16f, y + 28f, 0.95f, Palette.ACCENT_GOLD)
         }
     }
 
     // ============ HELPERS ============
 
+    private fun drawMiniButton(rect: Rectangle, pressed: Boolean) {
+        Ui.roundedRectBordered(game.shapes, rect.x, rect.y, rect.width, rect.height, 10f,
+            if (pressed) Color(0.14f, 0.42f, 0.62f, 1f) else Color(0.20f, 0.55f, 0.82f, 1f), Color(1f, 1f, 1f, 0.4f), 2f)
+    }
+
     private fun drawRatingPill(x: Float, y: Float, rating: Int) {
-        val c = when {
-            rating >= 85 -> Color(1f, 0.84f, 0.25f, 1f)
-            rating >= 75 -> Color(0.78f, 0.85f, 0.9f, 1f)
-            else -> Color(0.82f, 0.58f, 0.36f, 1f)
-        }
+        val c = when { rating >= 85 -> Color(1f, 0.84f, 0.25f, 1f); rating >= 75 -> Color(0.78f, 0.85f, 0.9f, 1f); else -> Color(0.82f, 0.58f, 0.36f, 1f) }
         Ui.roundedRectFilled(game.shapes, x, y, 52f, 28f, 8f, c)
     }
 
@@ -1480,47 +1356,27 @@ class TransferScreen(private val game: UdlGame) : Screen {
         else -> Color(1f, 0.35f, 0.35f, 1f)
     }
 
-    private fun contrastText(bg: Color): Color {
-        val lum = 0.299f * bg.r + 0.587f * bg.g + 0.114f * bg.b
-        return if (lum > 0.55f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE
-    }
-
     private fun fitText(str: String, maxW: Float, scale: Float): String {
-        game.font.data.setScale(scale)
-        layout.setText(game.font, str)
+        game.font.data.setScale(scale); layout.setText(game.font, str)
         if (layout.width <= maxW) { game.font.data.setScale(1f); return str }
         var s = str
-        while (s.length > 3) {
-            s = s.dropLast(1)
-            layout.setText(game.font, "$s..")
-            if (layout.width <= maxW) { game.font.data.setScale(1f); return "$s.." }
-        }
-        game.font.data.setScale(1f)
-        return "$s.."
+        while (s.length > 3) { s = s.dropLast(1); layout.setText(game.font, "$s.."); if (layout.width <= maxW) { game.font.data.setScale(1f); return "$s.." } }
+        game.font.data.setScale(1f); return "$s.."
     }
 
     private fun drawCentered(str: String, cx: Float, centerY: Float, scale: Float, color: Color) {
-        game.font.data.setScale(scale)
-        game.font.color.set(color)
-        layout.setText(game.font, str)
-        game.font.draw(game.batch, layout, cx - layout.width / 2f, centerY + layout.height / 2f)
-        game.font.data.setScale(1f)
+        game.font.data.setScale(scale); game.font.color.set(color); layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, cx - layout.width / 2f, centerY + layout.height / 2f); game.font.data.setScale(1f)
     }
 
     private fun drawLeft(str: String, x: Float, centerY: Float, scale: Float, color: Color) {
-        game.font.data.setScale(scale)
-        game.font.color.set(color)
-        layout.setText(game.font, str)
-        game.font.draw(game.batch, layout, x, centerY + layout.height / 2f)
-        game.font.data.setScale(1f)
+        game.font.data.setScale(scale); game.font.color.set(color); layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, x, centerY + layout.height / 2f); game.font.data.setScale(1f)
     }
 
     private fun drawRight(str: String, rightX: Float, centerY: Float, scale: Float, color: Color) {
-        game.font.data.setScale(scale)
-        game.font.color.set(color)
-        layout.setText(game.font, str)
-        game.font.draw(game.batch, layout, rightX - layout.width, centerY + layout.height / 2f)
-        game.font.data.setScale(1f)
+        game.font.data.setScale(scale); game.font.color.set(color); layout.setText(game.font, str)
+        game.font.draw(game.batch, layout, rightX - layout.width, centerY + layout.height / 2f); game.font.data.setScale(1f)
     }
 
     override fun resize(width: Int, height: Int) { viewport.update(width, height, true) }
