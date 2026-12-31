@@ -2766,7 +2766,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
                 sin(p * PI.toFloat()).coerceIn(0f, 1f)
             } else 0f
             val diveLiftY = 0.42f * diveAmt
-            val diveRollDeg = -76f * gkDiveDir * diveAmt
+            val sideSign = if (e.faceX >= 0f) 1f else -1f
+            val diveRollDeg = -76f * gkDiveDir * sideSign * diveAmt
 
             mi.transform.setToTranslation(p3.x, 0.02f + strideBounce - 0.24f * slideAmt + diveLiftY, p3.z)
             mi.transform.rotate(Vector3.Y, angleDeg)
