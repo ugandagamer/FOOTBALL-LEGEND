@@ -34,11 +34,13 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     private val leagueRects = mutableListOf<Pair<Rectangle, String>>()
     private val tabRects = mutableListOf<Pair<Rectangle, Int>>()
     private val chipRects = mutableListOf<Pair<Rectangle, String>>()
+    private val betPickRects = mutableListOf<Pair<Rectangle, Triple<LeagueFixtureBetItem, BetOutcome, Long>>>()
 
     private var mode = 0 // 0 select league/team, 1 dashboard
     private var selectedLeague: String? = null
-    private var dashTab = 0 // 0 My League, 1 All Leagues, 2 Results, 3 News, 4 Scorers, 5 Qualified
+    private var dashTab = 0 // 0 My League, 1 All Leagues, 2 Results, 3 News, 4 Scorers, 5 Qualified, 6 Bets
     private var viewLeague: String? = null
+    private var betStake: Long = 250_000L
 
     private var activeToast: OfferToast? = null
     private var lastTotw: TeamOfWeekEntry? = null
@@ -55,7 +57,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     private val tileGap = 12f
     private val cols = 2
 
-    private val tabNames = listOf("MY LEAGUE", "ALL LEAGUES", "RESULTS", "NEWS", "SCORERS", "QUALIFIED")
+    private val tabNames = listOf("MY LEAGUE", "ALL LEAGUES", "RESULTS", "NEWS", "SCORERS", "QUALIFIED", "BETS")
 
     private data class InfoRow(
         val kind: Int,
@@ -85,7 +87,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         downAction = null
         activeToast = null
 
-        // Auto-load save if there is no active world
         if (game.masterLeague == null && game.masterWorld == null) {
             val loaded = loadMasterLeagueFromFile()
             if (loaded != null) {
@@ -101,9 +102,10 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
         if (ml != null) {
             MasterLeagueLoopHooks.onSessionLoaded(ml)
+            MasterLeagueCalendarOps.load(ml)
             syncCommittedLineup(ml)
             mode = 1
-            if (dashTab !in 0..5) dashTab = 0
+            if (dashTab !in 0..6) dashTab = 0
             if (viewLeague == null || ml.allLeagues[viewLeague] == null) {
                 viewLeague = ml.userLeagueName
             }
@@ -113,18 +115,28 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             game.lastResult?.let { res ->
                 ml.advanceWeek(res)
                 game.lastResult = null
-
-                // AI + development + free agents + TOTW + save
-                ml.developPlayers()
-                ml.simulateAiTransfers()
-                simulateAiFreeAgentSignings(ml)
-                lastTotw = buildTeamOfWeek(ml)
-                MasterLeagueLoopHooks.onSaveAll(ml)
+                MasterLeagueCalendarOps.markMatchdayCompleted(ml)
 
                 val pName = ml.playerTeam.name
                 val pScore = if (res.homeTeam.name == pName) res.homeScore else res.awayScore
                 val oScore = if (res.homeTeam.name == pName) res.awayScore else res.homeScore
                 game.career.recordMatch(pScore, oScore)
+
+                val userOutcome = when {
+                    pScore > oScore -> BetOutcome.HOME_WIN
+                    pScore < oScore -> BetOutcome.AWAY_WIN
+                    else -> BetOutcome.DRAW
+                }
+                val userMatchKey = "${ml.userLeagueName}:R${ml.currentWeek}:${res.homeTeam.name}v${res.awayTeam.name}"
+                ManagerBoardOps.settleMatchBets(ml, userMatchKey, userOutcome)
+                settleOtherFixtureBets(ml)
+
+                ml.developPlayers()
+                ml.simulateAiTransfers()
+                simulateAiFreeAgentSignings(ml)
+                lastTotw = buildTeamOfWeek(ml)
+                MasterLeagueLoopHooks.onSaveAll(ml)
+                MasterLeagueCalendarOps.save(ml)
 
                 checkSeasonEnd()
             }
@@ -174,8 +186,46 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                         val lg = it.second
                         pressedKey = "chip:$lg"
                         downAction = {
-                            viewLeague = lg
-                            scroll.reset()
+                            if (lg.startsWith("STAKE:")) {
+                                betStake = lg.removePrefix("STAKE:").toLongOrNull() ?: 250_000L
+                            } else {
+                                viewLeague = lg
+                                scroll.reset()
+                            }
+                        }
+                        return true
+                    }
+                    betPickRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let { (rect, payload) ->
+                        val (item, pick, stake) = payload
+                        val key = "bet:${item.matchKey}:${pick.name}"
+                        pressedKey = key
+                        downAction = {
+                            val activeMl = game.masterLeague ?: return@downAction
+                            val res = ManagerBoardOps.placeBet(
+                                ml = activeMl,
+                                matchKey = item.matchKey,
+                                pool = BetPool.MANAGER_WALLET,
+                                pick = pick,
+                                stake = stake,
+                                homeOverall = item.homeTeam.overall,
+                                awayOverall = item.awayTeam.overall
+                            )
+                            activeToast = if (res.isSuccess) {
+                                BoardOpsPersistence.save(activeMl)
+                                OfferToast(
+                                    id = res.getOrThrow().id,
+                                    title = "BET PLACED (${pick.name})",
+                                    subtitle = "${item.homeTeam.short} vs ${item.awayTeam.short} · $${"%,d".format(stake)}",
+                                    remainingSeconds = 4f
+                                )
+                            } else {
+                                OfferToast(
+                                    id = "ERR",
+                                    title = "BET FAILED",
+                                    subtitle = res.exceptionOrNull()?.message ?: "Unable to place bet",
+                                    remainingSeconds = 3.5f
+                                )
+                            }
                         }
                         return true
                     }
@@ -206,7 +256,14 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     }
                     if (simRect.contains(tmp.x, tmp.y)) {
                         pressedKey = "sim"
-                        downAction = { advanceNextDay() }
+                        downAction = {
+                            val activeMl = game.masterLeague
+                            if (activeMl != null && MasterLeagueCalendarOps.isMatchday(activeMl)) {
+                                startNextMatch()
+                            } else {
+                                advanceNextDay()
+                            }
+                        }
                         return true
                     }
                 } else {
@@ -243,6 +300,34 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 pressedKey = null
                 return true
             }
+        }
+    }
+
+    private fun settleOtherFixtureBets(ml: MasterLeagueState) {
+        val st = ManagerBoardOps.stateFor(ml)
+        val unsettledKeys = st.slips.filter { !it.settled }.map { it.matchKey }.distinct()
+        for (key in unsettledKeys) {
+            val parts = key.split(":")
+            if (parts.size < 3) continue
+            val lgName = parts[0]
+            val roundNum = parts[1].removePrefix("R").toIntOrNull() ?: continue
+            val teamsPart = parts.drop(2).joinToString(":")
+            val splitIdx = teamsPart.indexOf("v")
+            if (splitIdx <= 0) continue
+            val homeName = teamsPart.substring(0, splitIdx)
+            val awayName = teamsPart.substring(splitIdx + 1)
+
+            val roundResults = ml.allResults[lgName]?.getOrNull(roundNum - 1) ?: continue
+            val matchRes = roundResults.firstOrNull {
+                it.homeTeam.name == homeName && it.awayTeam.name == awayName
+            } ?: continue
+
+            val outcome = when {
+                matchRes.homeScore > matchRes.awayScore -> BetOutcome.HOME_WIN
+                matchRes.homeScore < matchRes.awayScore -> BetOutcome.AWAY_WIN
+                else -> BetOutcome.DRAW
+            }
+            ManagerBoardOps.settleMatchBets(ml, key, outcome)
         }
     }
 
@@ -367,7 +452,10 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     private fun handleBack() {
         when {
             mode == 1 -> {
-                game.masterLeague?.let { MasterLeagueLoopHooks.onSaveAll(it) }
+                game.masterLeague?.let {
+                    MasterLeagueLoopHooks.onSaveAll(it)
+                    MasterLeagueCalendarOps.save(it)
+                }
                 game.setScreen(MenuScreen(game))
             }
             selectedLeague != null -> { selectedLeague = null; scroll.reset() }
@@ -392,6 +480,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         viewLeague = world.league.name
         scroll.reset()
         MasterLeagueLoopHooks.onSaveAll(world)
+        MasterLeagueCalendarOps.save(world)
     }
 
     private fun checkSeasonEnd() {
@@ -417,6 +506,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         dashTab = 0
         scroll.reset()
         MasterLeagueLoopHooks.onSaveAll(newWorld)
+        MasterLeagueCalendarOps.save(newWorld)
     }
 
     private fun startNextMatch() {
@@ -434,7 +524,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         game.opponentTeam = ls.teams[oppIdx]
         game.matchContext = MatchContext.MASTER_LEAGUE
 
-        // Show pre-match LineupScreen before launching MatchScreen
         game.setScreen(LineupScreen(game))
     }
 
@@ -446,7 +535,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val queue = ScreenCalendarBridge.negotiations(ml)
         val activeSponsors = ScreenCalendarBridge.sponsors(ml).filter { it.active }.take(5)
 
-        cal.advanceOneDay()
+        cal.advanceDay()
 
         var sponsorIncome = 0L
         for (deal in activeSponsors) {
@@ -473,30 +562,19 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             onToast = { toast -> activeToast = toast }
         )
 
-        val isMatchday = cal.dayIndex % 7 == 0 && ml.userFixture() != null
-        if (isMatchday) {
-            ml.advanceWeek(null)
-            ml.developPlayers()
-            ml.simulateAiTransfers()
-            simulateAiFreeAgentSignings(ml)
-            lastTotw = buildTeamOfWeek(ml)
-            MasterLeagueLoopHooks.onSaveAll(ml)
-
-            val latest = ml.latestResults(ml.userLeagueName)
-            val pName = ml.playerTeam.name
-            val userRes = latest.firstOrNull {
-                it.homeTeam.name == pName || it.awayTeam.name == pName
-            }
-            if (userRes != null) {
-                val pScore = if (userRes.homeTeam.name == pName) userRes.homeScore else userRes.awayScore
-                val oScore = if (userRes.homeTeam.name == pName) userRes.awayScore else userRes.homeScore
-                game.career.recordMatch(pScore, oScore)
-            }
-            checkSeasonEnd()
-        } else {
-            MasterLeagueLoopHooks.onSaveAll(ml)
+        val resolvedNegs = MasterLeagueCalendarOps.advanceDay(ml)
+        if (resolvedNegs.isNotEmpty()) {
+            val latest = resolvedNegs.last()
+            activeToast = OfferToast(
+                id = latest.id,
+                title = "TRANSFER ${latest.status.name}",
+                subtitle = latest.resolutionNote.ifBlank { latest.playerName },
+                remainingSeconds = 5f
+            )
         }
 
+        MasterLeagueLoopHooks.onSaveAll(ml)
+        MasterLeagueCalendarOps.save(ml)
         scroll.reset()
     }
 
@@ -546,13 +624,13 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val h = viewport.worldHeight
 
         val ml = game.masterLeague
-        val cal = ml?.let { ScreenCalendarBridge.date(it) }
+        val isMatchday = ml != null && MasterLeagueCalendarOps.isMatchday(ml)
+        val actionLabel = ml?.let { MasterLeagueCalendarOps.actionButtonLabel(it) } ?: "NEXT DAY"
         val lgName = selectedLeague
         val selectedLeagueTeams = if (mode == 0 && lgName != null) {
             Db.leagueTeams(lgName, Int.MAX_VALUE)
         } else emptyList()
 
-        // Mode 1 geometry
         val tabsY = h - headerH - 10f - 44f
         val tabsH = 44f
         val infoY = tabsY - 12f - 58f
@@ -580,7 +658,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             if (ml?.allLeagues?.containsKey(it) == true) it else ml?.userLeagueName ?: it
         }
 
-        // Scroll metrics
         var contentH = 0f
         var visibleH = 1f
         var trackBottom = contentBottom
@@ -592,6 +669,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val chipH = 32f
         val newsItemH = 70f
         val newsStep = 76f
+        val betRowH = 58f
 
         if (mode == 1 && ml != null) {
             when (dashTab) {
@@ -646,6 +724,14 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     trackTop = contentTop
                     trackBottom = contentBottom
                 }
+                6 -> {
+                    val fixtures = MasterLeagueCalendarOps.bettableFixtures(ml)
+                    val listTop = contentTop - chipH - 8f
+                    contentH = fixtures.size * (betRowH + 8f)
+                    visibleH = (listTop - contentBottom).coerceAtLeast(1f)
+                    trackTop = listTop
+                    trackBottom = contentBottom
+                }
             }
             scroll.maxOffset = maxOf(0f, contentH - visibleH)
             scroll.offset = scroll.offset.coerceIn(0f, scroll.maxOffset)
@@ -680,6 +766,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         teamRects.clear()
         tabRects.clear()
         chipRects.clear()
+        betPickRects.clear()
         playRect.set(0f, 0f, 0f, 0f)
         simRect.set(0f, 0f, 0f, 0f)
         transfersRect.set(0f, 0f, 0f, 0f)
@@ -713,7 +800,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val actionTotalW = (w - margin - actionX).coerceAtLeast(160f)
         val mlFixture = if (mode == 1 && ml != null) ml.userFixture() else null
 
-        // ============ SHAPES ============
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
@@ -815,6 +901,10 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     drawScorersShapes(ml, activeLeague, w, contentTop - chipH - 8f, contentBottom)
                 }
                 5 -> drawQualifiedShapes(ml, w, contentTop, contentBottom)
+                6 -> {
+                    drawStakeChipsShapes(w, contentTop - chipH, chipH)
+                    drawFixtureBetsShapes(ml, w, contentTop - chipH - 8f, contentBottom, betRowH)
+                }
             }
 
             if (mlFixture != null) {
@@ -846,8 +936,8 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             teamMgmtRect.set(btn4X, btnY, tBtnW, btnH)
 
             if (mlFixture != null) {
-                val simW = (actionTotalW * 0.38f).coerceAtLeast(135f)
-                val playW = (actionTotalW - 10f - simW).coerceAtLeast(150f)
+                val simW = (actionTotalW * 0.42f).coerceAtLeast(145f)
+                val playW = (actionTotalW - 10f - simW).coerceAtLeast(145f)
                 playRect.set(actionX, btnY, playW, btnH)
                 simRect.set(actionX + playW + 10f, btnY, simW, btnH)
             }
@@ -868,8 +958,13 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 val pBg = if (playPressed) Color(0.16f, 0.56f, 0.24f, 1f) else Color(0.22f, 0.72f, 0.30f, 1f)
                 Ui.roundedRectBordered(game.shapes, playRect.x, playRect.y + pYOff, playRect.width, playRect.height, 12f, pBg, Color(0.5f, 0.95f, 0.55f, 0.4f), 2f)
 
-                val sBg = if (simPressed) Color(0.40f, 0.30f, 0.10f, 1f) else Color(0.55f, 0.42f, 0.14f, 1f)
-                Ui.roundedRectBordered(game.shapes, simRect.x, simRect.y + sYOff, simRect.width, simRect.height, 12f, sBg, Color(0.9f, 0.75f, 0.4f, 0.4f), 2f)
+                val sBg = when {
+                    isMatchday && simPressed -> Color(0.75f, 0.48f, 0.08f, 1f)
+                    isMatchday -> Color(0.92f, 0.62f, 0.10f, 1f)
+                    simPressed -> Color(0.40f, 0.30f, 0.10f, 1f)
+                    else -> Color(0.55f, 0.42f, 0.14f, 1f)
+                }
+                Ui.roundedRectBordered(game.shapes, simRect.x, simRect.y + sYOff, simRect.width, simRect.height, 12f, sBg, Palette.ACCENT_GOLD, 2f)
             }
         }
 
@@ -901,9 +996,8 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             game.shapes.color = ml.playerTeam.primary
             game.shapes.circle(crestCx, crestCy, 21f, 26)
 
-            // Non-intrusive Offer Toast
             activeToast?.let { toast ->
-                val toastW = 390f
+                val toastW = 410f
                 val toastH = 62f
                 val toastX = w - margin - toastW
                 val toastY = h - headerH - toastH - 12f
@@ -919,7 +1013,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
         game.shapes.end()
 
-        // ============ TEXT ============
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
@@ -936,6 +1029,9 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 drawCentered("${team.overall}", bx + 30f, rect.y + rect.height / 2f, 1.1f, Color(0.08f, 0.10f, 0.14f, 1f))
             }
         } else if (mode == 1 && ml != null) {
+            val boardSt = ManagerBoardOps.stateFor(ml)
+            val pendingNegs = MasterLeagueCalendarOps.stateFor(ml).negotiations.count { it.status == NegotiationStatus.PENDING }
+
             tabRects.forEach { (rect, idx) ->
                 drawCentered(fitText(tabNames[idx], rect.width - 10f, 0.78f), rect.x + rect.width / 2f, rect.y + rect.height / 2f, 0.78f, Palette.TEXT_PRIMARY)
             }
@@ -943,26 +1039,23 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             drawLeft("BUDGET", budgetCardX + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
             drawLeft("$${"%,d".format(ml.budget)}", budgetCardX + 22f, infoY + 18f, 0.95f, Palette.TEXT_PRIMARY)
 
-            drawLeft("WAGES / WK", wageCardX + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
-            drawLeft("$${"%,d".format(ml.weeklyWageBill())}", wageCardX + 22f, infoY + 18f, 0.88f, Palette.TEXT_PRIMARY)
-            drawRight("/ $${"%,d".format(ml.wageBudget)}", wageCardX + cardW - 14f, infoY + 18f, 0.58f, Palette.TEXT_MUTED)
+            drawLeft("WALLET", wageCardX + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
+            drawLeft("$${"%,d".format(boardSt.managerWallet)}", wageCardX + 22f, infoY + 18f, 0.88f, Color(0.3f, 0.85f, 0.55f, 1f))
 
             drawLeft("CALENDAR", seasonCardX + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
             drawLeft(
-                fitText(cal?.format() ?: "S${ml.seasonNumber} · R${ml.league.currentRound + 1}", cardW - 36f, 0.78f),
-                seasonCardX + 22f, infoY + 18f, 0.78f, Palette.TEXT_PRIMARY
+                fitText(MasterLeagueCalendarOps.calendarLabel(ml), cardW - 36f, 0.76f),
+                seasonCardX + 22f, infoY + 18f, 0.76f, Palette.TEXT_PRIMARY
             )
 
-            drawLeft("WINDOW", windowCardX + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
-            drawLeft(fitText(ml.currentWindow.label, cardW - 40f, 0.88f), windowCardX + 22f, infoY + 18f, 0.88f, windowColor(ml))
+            drawLeft("NEGOTIATIONS", windowCardX + 22f, infoY + infoH - 16f, 0.68f, Palette.TEXT_MUTED)
+            val negText = if (pendingNegs > 0) "$pendingNegs PENDING" else ml.currentWindow.label
+            drawLeft(fitText(negText, cardW - 40f, 0.84f), windowCardX + 22f, infoY + 18f, 0.84f, windowColor(ml))
 
             if (dashTab == 0) {
                 val ls = ml.allLeagues[ml.userLeagueName] ?: ml.league
-                val sorted = ml.standingsSorted(ls.name)
-                val pIdx = ls.playerTeamIdx
-                val pRow = sorted.firstOrNull { it.teamIdx == pIdx }
-                val pRank = sorted.indexOfFirst { it.teamIdx == pIdx } + 1
-                if (pRow != null && pRank > 0) {
+                val pRow = ml.standingsSorted(ls.name).firstOrNull { it.teamIdx == ls.playerTeamIdx }
+                if (pRow != null) {
                     drawLeft("LEAGUE POSITION", margin + 22f, posY + posH - 12f, 0.70f, Palette.TEXT_MUTED)
                     drawLeft("#$pRank", margin + 22f, posY + 10f, 1.30f, Palette.ACCENT_GOLD)
                     val gdStr = if (pRow.gd >= 0) "+${pRow.gd}" else "${pRow.gd}"
@@ -987,6 +1080,10 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     drawScorersText(ml, activeLeague, w, contentTop - chipH - 8f, contentBottom)
                 }
                 5 -> drawQualifiedText(ml, w, contentTop, contentBottom)
+                6 -> {
+                    drawStakeChipsText(w, contentTop - chipH, chipH)
+                    drawFixtureBetsText(ml, w, contentTop - chipH - 8f, contentBottom, betRowH)
+                }
             }
 
             if (mlFixture != null) {
@@ -1017,7 +1114,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             drawCentered(fitText("TEAM", teamMgmtRect.width - 10f, 0.92f), teamMgmtRect.x + teamMgmtRect.width / 2f, teamMgmtRect.y + tmYOff + teamMgmtRect.height / 2f, 0.92f, Palette.TEXT_PRIMARY)
             if (mlFixture != null) {
                 drawCentered("PLAY", playRect.x + playRect.width / 2f, playRect.y + pYOff + playRect.height / 2f, 1.2f, Palette.TEXT_PRIMARY)
-                drawCentered("NEXT DAY", simRect.x + simRect.width / 2f, simRect.y + sYOff + simRect.height / 2f, 1.0f, Palette.TEXT_PRIMARY)
+                drawCentered(actionLabel, simRect.x + simRect.width / 2f, simRect.y + sYOff + simRect.height / 2f, 1.0f, Color(0.06f, 0.08f, 0.12f, 1f).takeIf { isMatchday } ?: Palette.TEXT_PRIMARY)
             }
 
             activeToast?.let { toastText ->
@@ -1049,7 +1146,100 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
-    // ============ CONTENT SHAPES & TEXT ============
+    // ============ BETTING TAB (OTHER FIXTURES ONLY) ============
+
+    private fun drawStakeChipsShapes(w: Float, chipY: Float, chipH: Float) {
+        val stakes = listOf(100_000L, 250_000L, 500_000L, 1_000_000L)
+        val gap = 8f
+        val chipW = (w - margin * 2f - gap * (stakes.size - 1)) / stakes.size
+        stakes.forEachIndexed { i, amt ->
+            val x = margin + i * (chipW + gap)
+            val rect = Rectangle(x, chipY, chipW, chipH)
+            chipRects.add(rect to "STAKE:$amt")
+            val sel = amt == betStake
+            val bg = if (sel) Color(0.24f, 0.60f, 0.98f, 1f) else Palette.SURFACE
+            Ui.roundedRectBordered(game.shapes, x, chipY, chipW, chipH, 8f, bg, if (sel) Palette.ACCENT_GOLD else Palette.BORDER, 1.5f)
+        }
+    }
+
+    private fun drawStakeChipsText(w: Float, chipY: Float, chipH: Float) {
+        chipRects.filter { it.second.startsWith("STAKE:") }.forEach { (rect, tag) ->
+            val amt = tag.removePrefix("STAKE:").toLongOrNull() ?: 0L
+            drawCentered("STAKE $${"%,d".format(amt)}", rect.x + rect.width / 2f, chipY + chipH / 2f, 0.72f, Palette.TEXT_PRIMARY)
+        }
+    }
+
+    private fun drawFixtureBetsShapes(ml: MasterLeagueState, w: Float, listTop: Float, contentBottom: Float, rowH: Float) {
+        val fixtures = MasterLeagueCalendarOps.bettableFixtures(ml)
+        val st = ManagerBoardOps.stateFor(ml)
+        fixtures.forEachIndexed { i, item ->
+            val rowTop = listTop - i * (rowH + 8f) + scroll.offset
+            val rowBottom = rowTop - rowH
+            if (rowTop <= contentBottom || rowBottom >= listTop) return@forEachIndexed
+            val y = maxOf(rowBottom, contentBottom)
+            val hh = (minOf(rowTop, listTop) - y).coerceAtLeast(12f)
+
+            Ui.roundedRectBordered(game.shapes, margin, y, w - margin * 2f, hh, 10f, Palette.SURFACE, Palette.BORDER, 1.5f)
+
+            val btnW = 86f
+            val btnGap = 8f
+            val rightStart = w - margin - 14f - (btnW * 3f + btnGap * 2f)
+            val picks = listOf(
+                Triple(BetOutcome.HOME_WIN, "1", item.homeOdds),
+                Triple(BetOutcome.DRAW, "X", item.drawOdds),
+                Triple(BetOutcome.AWAY_WIN, "2", item.awayOdds)
+            )
+            picks.forEachIndexed { pIdx, (outcome, _, _) ->
+                val bx = rightStart + pIdx * (btnW + btnGap)
+                val bRect = Rectangle(bx, y + 8f, btnW, hh - 16f)
+                betPickRects.add(bRect to Triple(item, outcome, betStake))
+                val alreadyPlaced = st.slips.any { !it.settled && it.matchKey == item.matchKey && it.pick == outcome }
+                val isPressed = pressedKey == "bet:${item.matchKey}:${outcome.name}"
+                val bg = when {
+                    alreadyPlaced -> Color(0.18f, 0.55f, 0.32f, 1f)
+                    isPressed -> Color(0.24f, 0.60f, 0.98f, 1f)
+                    else -> Color(0.12f, 0.19f, 0.32f, 1f)
+                }
+                Ui.roundedRectBordered(game.shapes, bRect.x, bRect.y, bRect.width, bRect.height, 7f, bg, Palette.ACCENT_GOLD, 1.2f)
+            }
+        }
+    }
+
+    private fun drawFixtureBetsText(ml: MasterLeagueState, w: Float, listTop: Float, contentBottom: Float, rowH: Float) {
+        val fixtures = MasterLeagueCalendarOps.bettableFixtures(ml)
+        fixtures.forEachIndexed { i, item ->
+            val rowTop = listTop - i * (rowH + 8f) + scroll.offset
+            val rowBottom = rowTop - rowH
+            if (rowTop <= contentBottom || rowBottom >= listTop) return@forEachIndexed
+            val y = maxOf(rowBottom, contentBottom)
+            val hh = (minOf(rowTop, listTop) - y).coerceAtLeast(12f)
+            val cy = y + hh / 2f
+
+            drawLeft(
+                fitText("${item.homeTeam.name} vs ${item.awayTeam.name}", 520f, 0.92f),
+                margin + 18f, cy + 11f, 0.92f, Palette.TEXT_PRIMARY
+            )
+            drawLeft(
+                "${item.leagueName} · R${item.round} · OVR ${item.homeTeam.overall}-${item.awayTeam.overall}",
+                margin + 18f, cy - 12f, 0.68f, Palette.TEXT_MUTED
+            )
+
+            val btnW = 86f
+            val btnGap = 8f
+            val rightStart = w - margin - 14f - (btnW * 3f + btnGap * 2f)
+            val picks = listOf(
+                Triple("1", item.homeOdds, BetOutcome.HOME_WIN),
+                Triple("X", item.drawOdds, BetOutcome.DRAW),
+                Triple("2", item.awayOdds, BetOutcome.AWAY_WIN)
+            )
+            picks.forEachIndexed { pIdx, (lbl, odds, _) ->
+                val bx = rightStart + pIdx * (btnW + btnGap)
+                drawCentered("$lbl @ ${"%.2f".format(odds)}", bx + btnW / 2f, cy, 0.72f, Palette.ACCENT_GOLD)
+            }
+        }
+    }
+
+    // ============ EXISTING TABS ============
 
     private fun drawChipsShapes(ml: MasterLeagueState, active: String, w: Float, chipY: Float, chipH: Float) {
         val leagues = ml.allLeagues.keys.toList()
@@ -1074,7 +1264,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     }
 
     private fun drawChipsText(w: Float, chipY: Float, chipH: Float) {
-        chipRects.forEach { (rect, lg) ->
+        chipRects.filterNot { it.second.startsWith("STAKE:") }.forEach { (rect, lg) ->
             drawCentered(fitText(lg, rect.width - 8f, 0.72f), rect.x + rect.width / 2f, chipY + chipH / 2f, 0.72f, Palette.TEXT_PRIMARY)
         }
     }
