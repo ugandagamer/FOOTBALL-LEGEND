@@ -27,7 +27,7 @@ import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
-import com.badlogic.gdx.utils.JsonReader
+import com.badlogic.gdx.utils.UBJsonReader
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import java.util.Locale
 import kotlin.math.PI
@@ -133,10 +133,10 @@ object Match3D {
     private fun tryLoadSkinnedPlayerModel(): Model? {
         val fh = Gdx.files.internal("models/player_skinned.g3db")
         if (!fh.exists()) return null
-        return runCatching {
-            G3dModelLoader(JsonReader()).load(fh)
-        }.getOrElse {
-            Gdx.app.log("Match3D", "Skinned player fallback: ${it.message}")
+        return try {
+            G3dModelLoader(UBJsonReader()).load(fh)
+        } catch (t: Throwable) {
+            Gdx.app.log("Match3D", "Skinned player fallback: ${t.message}")
             null
         }
     }
@@ -1014,7 +1014,11 @@ class MatchScreen(private val game: UdlGame) : Screen {
             if (skinned != null && skinned.animations.size > 0) {
                 val mi = ModelInstance(skinned)
                 val ctrl = AnimationController(mi)
-                val idleClip = skinned.animations.firstOrNull { it.id.contains("idle", true) }?.id ?: skinned.animations.first().id
+                var idleClip = skinned.animations.get(0).id
+                for (i in 0 until skinned.animations.size) {
+                    val id = skinned.animations.get(i).id
+                    if (id.contains("idle", true)) { idleClip = id; break }
+                }
                 ctrl.setAnimation(idleClip, -1)
                 e.modelInstance = mi; e.animController = ctrl; e.currentClip = idleClip; e.isSkinned = true
             } else {
@@ -1522,7 +1526,7 @@ class MatchScreen(private val game: UdlGame) : Screen {
         }
     }
 
-        private fun drawLeagueEmblem(shapes: ShapeRenderer, cx: Float, cy: Float, r: Float) {
+    private fun drawLeagueEmblem(shapes: ShapeRenderer, cx: Float, cy: Float, r: Float) {
         shapes.setColor(0f, 0f, 0f, 0.55f); shapes.circle(cx, cy, r + 4f, 36)
         shapes.setColor(Palette.ACCENT_GOLD.r, Palette.ACCENT_GOLD.g, Palette.ACCENT_GOLD.b, 0.95f); shapes.circle(cx, cy, r, 36)
         shapes.setColor(0.06f, 0.09f, 0.15f, 0.96f); shapes.circle(cx, cy, r - 3.5f, 36)
@@ -1942,7 +1946,14 @@ class MatchScreen(private val game: UdlGame) : Screen {
                     e.moveBlend > 0.12f -> "run"
                     else -> "idle"
                 }
-                val matched = mi.model.animations.firstOrNull { it.id.equals(desired, true) }?.id ?: e.currentClip
+                var matched = e.currentClip
+                for (i in 0 until mi.animations.size) {
+                    val anim = mi.animations.get(i)
+                    if (anim.id.equals(desired, true)) {
+                        matched = anim.id
+                        break
+                    }
+                }
                 if (matched.isNotEmpty() && matched != e.currentClip) {
                     ctrlAnim.animate(matched, -1, 1f, null, 0.18f)
                     e.currentClip = matched
