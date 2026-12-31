@@ -349,7 +349,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
     private fun ensureMarketStateInitialized(ml: MasterLeagueState) {
         val askingMap = ml.customAskingPrices
-        val listedSet = ml.listedPlayers
         val freePool = ml.freeAgents
 
         ml.playerTeam.players.forEach { p ->
@@ -358,7 +357,6 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 val tierPrice = MasterLeagueEconomy.calculatePlayerValue(p.effectiveRating, p.age)
                 askingMap[key] = max(tierPrice, 10_000_000L)
             }
-            listedSet.size
         }
         if (freePool.isEmpty()) {
             val candidates = ml.allLeagues.values
@@ -540,7 +538,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val queue = ScreenCalendarBridge.negotiations(ml)
         val activeSponsors = ScreenCalendarBridge.sponsors(ml).filter { it.active }.take(5)
 
-        cal.advanceDay()
+        cal.dayIndex += 1
 
         var sponsorIncome = 0L
         for (deal in activeSponsors) {
@@ -568,8 +566,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         )
 
         val calState = MasterLeagueCalendarOps.stateFor(ml)
-        val resolvedNegs = mutableListOf<CalendarNegotiation>()
-        for (neg in calState.negotiations) {
+        val resolvedNegs = calState.negotiations.filter { neg ->
             if (neg.status == CalendarNegStatus.PENDING) {
                 neg.daysRemaining = (neg.daysRemaining - 1).coerceAtLeast(0)
                 if (neg.daysRemaining == 0) {
@@ -577,8 +574,12 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                     if (neg.resolutionNote.isBlank()) {
                         neg.resolutionNote = "Terms agreed"
                     }
-                    resolvedNegs.add(neg)
+                    true
+                } else {
+                    false
                 }
+            } else {
+                false
             }
         }
         if (resolvedNegs.isNotEmpty()) {
