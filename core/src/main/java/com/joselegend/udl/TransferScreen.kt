@@ -28,7 +28,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
     private val mySquadPriceRects = mutableListOf<Pair<Rectangle, Pair<Player, Long>>>()
     private val mySquadListRects = mutableListOf<Pair<Rectangle, Player>>()
     private val offerRects = mutableListOf<Pair<Rectangle, TransferOffer>>()
-    private val queuedCommitRects = mutableListOf<Pair<Rectangle, CalendarNegotiation>>()
+    private val queuedCommitRects = mutableListOf<Pair<Rectangle, PendingNegotiation>>()
     private val incomingAcceptRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
     private val incomingAdvanceRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
     private val incomingRejectRects = mutableListOf<Pair<Rectangle, IncomingOffer>>()
@@ -153,15 +153,12 @@ class TransferScreen(private val game: UdlGame) : Screen {
         val player = foundPair?.first ?: fallbackPlayer ?: return false
         val sourceTeam = foundPair?.second
 
-        // Remove from free agents if present
         ml.freeAgents.removeAll { it.name == player.name }
 
-        // Remove from selling club (unless loan, where club keeps ownership reference if desired)
         if (!isLoan && sourceTeam != null && sourceTeam.name != myTeam.name) {
             sourceTeam.players.removeAll { it.name == player.name }
         }
 
-        // Add once to player's squad
         if (myTeam.players.none { it.name == player.name }) {
             myTeam.players.add(player)
         }
@@ -180,6 +177,8 @@ class TransferScreen(private val game: UdlGame) : Screen {
             runCatching {
                 ml.transferLog.add(
                     TransferRecord(
+                        season = ml.seasonNumber,
+                        week = ml.currentWeek,
                         playerName = player.name,
                         fromTeam = originLabel,
                         toTeam = myTeam.name,
@@ -682,7 +681,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                         CalendarNegKind.LOAN_IN -> (effectiveAskingPrice(ml, offer.player, offer.fromTeam) * 0.05).roundToLong()
                         else -> draftFee
                     }
-                    if (kind != CalendarNegKind.FREE_AGENT && ml.budget < feeToQueue) {
+                    if (kind != CalendarNegKind.FREE_AGENT && ml.budget.toLong() < feeToQueue) {
                         setBanner("Insufficient budget for $${"%,d".format(feeToQueue)} bid")
                     } else {
                         val neg = MasterLeagueCalendarOps.queueNegotiation(
@@ -746,7 +745,7 @@ class TransferScreen(private val game: UdlGame) : Screen {
                         draftFee
                     }
                     if (feeUsed > 0L && ml.budget >= feeUsed) {
-                        ml.budget = (ml.budget - feeUsed).coerceAtLeast(0)
+                        ml.budget = (ml.budget - feeUsed).coerceAtLeast(0L).toInt()
                     }
                     if (offer.type == TransferType.LOAN || isLoanMode) {
                         runCatching { ml.finalizeLoan(offer) }
