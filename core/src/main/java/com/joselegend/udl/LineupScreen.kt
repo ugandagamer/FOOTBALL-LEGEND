@@ -440,18 +440,29 @@ class LineupScreen(private val game: UdlGame) : Screen {
         if (animTime > T_TOTAL) animTime = T_TOTAL
         if (formSwitchFlash > 0f) formSwitchFlash = (formSwitchFlash - delta * 1.8f).coerceAtLeast(0f)
 
-        Gdx.gl.glClearColor(0.03f, 0.04f, 0.06f, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
+        game.camera.update()
+        val proj = game.camera.combined
+        val w = viewport.worldWidth
+        val h = viewport.worldHeight
+
+        ScreenArt.drawScreenBackground(
+            batch = game.batch,
+            shapes = game.shapes,
+            proj = proj,
+            w = w,
+            h = h,
+            fileName = "lineup.png",
+            fallbackColor = Color(0.035f, 0.080f, 0.055f, 1f),
+            scrimAlpha = 0.52f
+        )
+
         Gdx.gl.glEnable(GL20.GL_BLEND)
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
 
-        game.camera.update()
-        val proj = game.camera.combined
+        val hasBgPng = ScreenArt.get("lineup.png") != null
         game.shapes.projectionMatrix = proj
         game.batch.projectionMatrix = proj
 
-        val w = viewport.worldWidth
-        val h = viewport.worldHeight
         val b = bounds()
         val side = sideMetrics()
 
@@ -484,7 +495,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
 
         // ═════ FILLED PASS (all ShapeRenderer calls) ═════
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-        drawBackground(w, h)
+        if (!hasBgPng) drawBackground(w, h)
         drawPitchStadiumFill(pitchRect, showingTeam, chromeEase)
         drawLeftPanel(side, sidebarOffX, chromeEase)
         drawLeftSideFills(side, sidebarOffX, showingTeam, showingBench, tt, teamAlpha)
@@ -501,12 +512,12 @@ class LineupScreen(private val game: UdlGame) : Screen {
         drawPitchStadiumLines(pitchRect, chromeEase)
         game.shapes.end()
 
-        // ═════ TEXT PASS (font only — NO ShapeRenderer calls here) ═════
+        // ═════ ART + TEXT PASS ═════
         game.batch.begin()
         drawHeaderTexts(w, h, teamIndexLabel)
-        drawLeftSideTexts(side, sidebarOffX, showingTeam, showingBench, tt, teamAlpha)
-        drawRightSideTexts(b, rightOffX, showingTeam, showingForm, tt, teamAlpha)
-        drawPlayersTexts(pitchRect, showingPairs, tt, teamAlpha, captain)
+        drawLeftSideArtAndTexts(side, sidebarOffX, showingTeam, showingBench, tt, teamAlpha)
+        drawRightSideArtAndTexts(b, rightOffX, showingTeam, showingForm, tt, teamAlpha)
+        drawPlayersArtAndTexts(pitchRect, showingPairs, tt, teamAlpha, captain)
         drawKickoffTexts(b, rightOffX, teamAlpha)
         drawSkipTexts(w)
         game.batch.end()
@@ -752,7 +763,9 @@ class LineupScreen(private val game: UdlGame) : Screen {
                 val e = easeOutCubic(t); val a = e * teamAlpha
                 val sc = 0.65f + 0.35f * easeOutBack(t)
                 val cx = x0 + w / 2f; val cy = side.crestY + side.crestH / 2f
-                if (a > 0.004f) drawClubCrest(cx, cy, 46f * sc, team, a)
+                if (a > 0.004f && ScreenArt.getTeamBadge(team.name, team.short) == null) {
+                    drawClubCrest(cx, cy, 46f * sc, team, a)
+                }
             }
         }
 
@@ -809,7 +822,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    private fun drawLeftSideTexts(
+    private fun drawLeftSideArtAndTexts(
         side: SideMetrics, offX: Float, team: Team,
         bench: List<Player>, tt: Float, teamAlpha: Float
     ) {
@@ -822,7 +835,22 @@ class LineupScreen(private val game: UdlGame) : Screen {
                 val e = easeOutCubic(t); val a = e * teamAlpha
                 val sc = 0.65f + 0.35f * easeOutBack(t)
                 val cx = x0 + w / 2f; val cy = side.crestY + side.crestH / 2f
-                if (a > 0.004f) drawCentered(team.short, cx, cy + 10f * sc, 1.10f * sc, Color(1f, 1f, 1f, a))
+                if (a > 0.004f) {
+                    val rBadge = 46f * sc
+                    game.batch.setColor(1f, 1f, 1f, a)
+                    val drewBadge = ScreenArt.drawTeamBadge(
+                        batch = game.batch,
+                        teamName = team.name,
+                        cx = cx,
+                        cy = cy,
+                        r = rBadge,
+                        shortCode = team.short
+                    )
+                    game.batch.setColor(Color.WHITE)
+                    if (!drewBadge) {
+                        drawCentered(team.short, cx, cy + 10f * sc, 1.10f * sc, Color(1f, 1f, 1f, a))
+                    }
+                }
             }
         }
 
@@ -874,7 +902,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
     }
 
     // ═══════════════════════════════════════════════════════
-    // RIGHT SIDEBAR (filled pass)
+    // RIGHT SIDEBAR
     // ═══════════════════════════════════════════════════════
     private fun drawRightPanel(
         b: Bounds, offX: Float, theme: Color,
@@ -941,12 +969,15 @@ class LineupScreen(private val game: UdlGame) : Screen {
             }
         }
 
-        val lcx = leagueCard.x + offX + leagueCard.width / 2f
-        val lcy = leagueCard.y + 80f
-        drawLeagueEmblem(lcx, lcy, 38f, team, e)
+        val leagueSlug = team.league.lowercase().replace(' ', '_')
+        if (ScreenArt.get("leagues/$leagueSlug.png") == null) {
+            val lcx = leagueCard.x + offX + leagueCard.width / 2f
+            val lcy = leagueCard.y + 80f
+            drawLeagueEmblem(lcx, lcy, 38f, team, e)
+        }
     }
 
-    private fun drawRightSideTexts(
+    private fun drawRightSideArtAndTexts(
         b: Bounds, offX: Float,
         team: Team, form: Formation,
         tt: Float, teamAlpha: Float
@@ -986,6 +1017,15 @@ class LineupScreen(private val game: UdlGame) : Screen {
         }
 
         val lcx = leagueCard.x + offX + leagueCard.width / 2f
+        val lcy = leagueCard.y + 80f
+        val leagueSlug = team.league.lowercase().replace(' ', '_')
+        val leagueTex = ScreenArt.get("leagues/$leagueSlug.png")
+        if (leagueTex != null) {
+            val size = 76f
+            game.batch.setColor(1f, 1f, 1f, e)
+            game.batch.draw(leagueTex, lcx - size / 2f, lcy - size / 2f, size, size)
+            game.batch.setColor(Color.WHITE)
+        }
         val code = team.league.uppercase().take(3)
         drawCentered(code, lcx, leagueCard.y + 20f, 0.72f, Color(1f, 1f, 1f, 0.92f * e))
     }
@@ -1237,7 +1277,14 @@ class LineupScreen(private val game: UdlGame) : Screen {
             val isGK = roleOf(slot.role) == "GK" || roleOf(p.position) == "GK"
             val isCap = captain != null && p.name == captain.name && p.number == captain.number
 
-            drawPortrait(cx, py, scale, p, team, alphaP, isGK, isCap, pulse)
+            if (ScreenArt.getPlayerPortrait(p.name) == null) {
+                drawPortrait(cx, py, scale, p, team, alphaP, isGK, isCap, pulse)
+            } else if (isCap) {
+                val g = Palette.ACCENT_GOLD
+                val bodyW = 52f * scale
+                game.shapes.color.set(g.r, g.g, g.b, (0.22f + 0.25f * pulse) * alphaP)
+                game.shapes.ellipse(cx - bodyW * 0.85f, py - 8f * scale, bodyW * 1.70f, 15f * scale, 20)
+            }
 
             val cardT = local(lt, 0.22f, 1.0f)
             val cardE = easeOutCubic(cardT)
@@ -1274,7 +1321,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
         }
     }
 
-    private fun drawPlayersTexts(
+    private fun drawPlayersArtAndTexts(
         pitch: Rectangle, pairs: List<Pair<FormPos, Player>>,
         tt: Float, teamAlpha: Float, captain: Player?
     ) {
@@ -1283,10 +1330,27 @@ class LineupScreen(private val game: UdlGame) : Screen {
             val lt = local(tt, R_PLAYER_START + i * R_PLAYER_STAGGER, R_PLAYER_DUR)
             if (lt <= 0f) return@forEachIndexed
             val eased = easeOutCubic(lt)
+            val bounce = easeOutBack(lt.coerceIn(0f, 1f))
+            val scale = 0.55f + 0.45f * bounce
+            val alphaP = eased * teamAlpha
+            if (alphaP <= 0.004f) return@forEachIndexed
             val yOff = (1f - eased) * -26f
             val (cx, by) = playerPos(pitch, slot)
             val py = by + yOff
             val isCap = captain != null && p.name == captain.name && p.number == captain.number
+
+            val portraitSize = 58f * scale
+            game.batch.setColor(1f, 1f, 1f, alphaP)
+            ScreenArt.drawPlayerPortrait(
+                batch = game.batch,
+                playerName = p.name,
+                x = cx - portraitSize / 2f,
+                y = py + 2f * scale,
+                w = portraitSize,
+                h = portraitSize
+            )
+            game.batch.setColor(Color.WHITE)
+
             val cardT = local(lt, 0.22f, 1.0f)
             val cardE = easeOutCubic(cardT)
             val cardA = cardE * teamAlpha
