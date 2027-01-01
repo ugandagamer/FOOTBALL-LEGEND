@@ -839,13 +839,14 @@ class LineupScreen(private val game: UdlGame) : Screen {
                     val rBadge = 46f * sc
                     game.batch.setColor(1f, 1f, 1f, a)
                     val drewBadge = ScreenArt.drawTeamBadge(
-                        batch = game.batch,
-                        teamName = team.name,
-                        cx = cx,
-                        cy = cy,
-                        radius = rBadge,
-                        fallbackLabel = team.short
-                    )
+    batch = game.batch,
+    teamName = team.name,
+    cx = cx,
+    cy = cy,
+    r = rBadge,
+    shortCode = team.short
+)
+
                     game.batch.setColor(Color.WHITE)
                     if (!drewBadge) {
                         drawCentered(team.short, cx, cy + 10f * sc, 1.10f * sc, Color(1f, 1f, 1f, a))
@@ -1342,14 +1343,15 @@ class LineupScreen(private val game: UdlGame) : Screen {
             val portraitSize = 58f * scale
             game.batch.setColor(1f, 1f, 1f, alphaP)
             ScreenArt.drawPlayerPortrait(
-                batch = game.batch,
-                x = cx - portraitSize / 2f,
-                y = py + 2f * scale,
-                width = portraitSize,
-                height = portraitSize,
-                playerName = p.name,
-                teamName = team.name
-            )
+    batch = game.batch,
+    x = cx - portraitSize / 2f,
+    y = py + 2f * scale,
+    w = portraitSize,
+    h = portraitSize,
+    playerName = p.name,
+    teamName = team.name
+)
+
             game.batch.setColor(Color.WHITE)
 
             val cardT = local(lt, 0.22f, 1.0f)
