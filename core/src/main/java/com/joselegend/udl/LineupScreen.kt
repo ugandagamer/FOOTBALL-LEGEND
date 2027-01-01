@@ -517,7 +517,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
         drawHeaderTexts(w, h, teamIndexLabel)
         drawLeftSideArtAndTexts(side, sidebarOffX, showingTeam, showingBench, tt, teamAlpha)
         drawRightSideArtAndTexts(b, rightOffX, showingTeam, showingForm, tt, teamAlpha)
-        drawPlayersArtAndTexts(pitchRect, showingPairs, tt, teamAlpha, captain)
+        drawPlayersArtAndTexts(pitchRect, showingPairs, showingTeam, tt, teamAlpha, captain)
         drawKickoffTexts(b, rightOffX, teamAlpha)
         drawSkipTexts(w)
         game.batch.end()
@@ -763,7 +763,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
                 val e = easeOutCubic(t); val a = e * teamAlpha
                 val sc = 0.65f + 0.35f * easeOutBack(t)
                 val cx = x0 + w / 2f; val cy = side.crestY + side.crestH / 2f
-                if (a > 0.004f && ScreenArt.getTeamBadge(team.name, team.short) == null) {
+                if (a > 0.004f && ScreenArt.getTeamBadge(team.name) == null) {
                     drawClubCrest(cx, cy, 46f * sc, team, a)
                 }
             }
@@ -843,8 +843,8 @@ class LineupScreen(private val game: UdlGame) : Screen {
                         teamName = team.name,
                         cx = cx,
                         cy = cy,
-                        r = rBadge,
-                        shortCode = team.short
+                        radius = rBadge,
+                        fallbackLabel = team.short
                     )
                     game.batch.setColor(Color.WHITE)
                     if (!drewBadge) {
@@ -1277,7 +1277,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
             val isGK = roleOf(slot.role) == "GK" || roleOf(p.position) == "GK"
             val isCap = captain != null && p.name == captain.name && p.number == captain.number
 
-            if (ScreenArt.getPlayerPortrait(p.name) == null) {
+            if (ScreenArt.getPlayerPortrait(p.name, team.name) == null) {
                 drawPortrait(cx, py, scale, p, team, alphaP, isGK, isCap, pulse)
             } else if (isCap) {
                 val g = Palette.ACCENT_GOLD
@@ -1323,7 +1323,7 @@ class LineupScreen(private val game: UdlGame) : Screen {
 
     private fun drawPlayersArtAndTexts(
         pitch: Rectangle, pairs: List<Pair<FormPos, Player>>,
-        tt: Float, teamAlpha: Float, captain: Player?
+        team: Team, tt: Float, teamAlpha: Float, captain: Player?
     ) {
         if (teamAlpha <= 0.004f) return
         pairs.forEachIndexed { i, (slot, p) ->
@@ -1343,11 +1343,12 @@ class LineupScreen(private val game: UdlGame) : Screen {
             game.batch.setColor(1f, 1f, 1f, alphaP)
             ScreenArt.drawPlayerPortrait(
                 batch = game.batch,
-                playerName = p.name,
                 x = cx - portraitSize / 2f,
                 y = py + 2f * scale,
-                w = portraitSize,
-                h = portraitSize
+                width = portraitSize,
+                height = portraitSize,
+                playerName = p.name,
+                teamName = team.name
             )
             game.batch.setColor(Color.WHITE)
 
