@@ -183,7 +183,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 ))
             }
             all.takeLast(3).reversed()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             emptyList()
         }
     }
@@ -419,24 +419,22 @@ class MenuScreen(private val game: UdlGame) : Screen {
             drawStar(game.shapes, managerX + 56f + i * 15f, h - 59f, 6.5f, 2.9f)
         }
 
-        val cardArtDrawn = BooleanArray(laid.size)
-        for ((idx, c) in laid.withIndex()) {
+        // Always draw card gradients underneath so transparent/missing PNGs never turn into black boxes
+        for (c in laid) {
             Ui.shadow(game.shapes, c.x, c.y, c.w, c.h, 12f, 0.38f)
-            val hasArt = c.spec.artFile?.let { ScreenArt.get(it) != null } == true
-            cardArtDrawn[idx] = hasArt
-            if (!hasArt) {
-                roundedGradient(game.shapes, c.x, c.y, c.w, c.h, 12f, c.spec.top, c.spec.bottom, 28)
-            }
+            roundedGradient(game.shapes, c.x, c.y, c.w, c.h, 12f, c.spec.top, c.spec.bottom, 28)
         }
         game.shapes.end()
 
         // Draw card images and uploaded club badge PNGs
+        val cardArtDrawn = BooleanArray(laid.size)
         game.batch.projectionMatrix = proj
         game.batch.begin()
+        game.batch.setColor(Color.WHITE)
         for ((idx, c) in laid.withIndex()) {
-            if (cardArtDrawn[idx]) {
-                ScreenArt.drawCardArt(game.batch, c.x, c.y, c.w, c.h, c.spec.artFile, scrimAlpha = 0.14f)
-            }
+            cardArtDrawn[idx] = ScreenArt.drawCardArt(
+                game.batch, c.x, c.y, c.w, c.h, c.spec.artFile, scrimAlpha = 0f
+            )
         }
         val drewBadgePng = ScreenArt.drawTeamBadge(
             batch = game.batch,
