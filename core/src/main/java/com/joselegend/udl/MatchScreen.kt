@@ -1646,10 +1646,12 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
     private fun drawHudText(w: Float, h: Float) {
         val sbW = 560f; val sbX = w / 2f - sbW / 2f; val sbY = h - 78f
-        drawCentered(homeTeam.short, sbX + 68f, sbY + 26f, 0.88f, Color.WHITE)
+        val homeBadgeDrawn = ScreenArt.drawTeamBadge(game.batch, homeTeam.name, sbX + 34f, sbY + 25f, 14f, homeTeam.short)
+        drawCentered(homeTeam.short, sbX + (if (homeBadgeDrawn) 82f else 68f), sbY + 26f, 0.84f, Color.WHITE)
         drawCentered("$playerScore", sbX + 164f, sbY + 26f, 1.35f, Color(0.05f, 0.08f, 0.14f, 1f))
         drawCentered("$opponentScore", sbX + sbW - 164f, sbY + 26f, 1.35f, Color(0.05f, 0.08f, 0.14f, 1f))
-        drawCentered(awayTeam.short, sbX + sbW - 68f, sbY + 26f, 0.88f, Color.WHITE)
+        val awayBadgeDrawn = ScreenArt.drawTeamBadge(game.batch, awayTeam.name, sbX + sbW - 34f, sbY + 25f, 14f, awayTeam.short)
+        drawCentered(awayTeam.short, sbX + sbW - (if (awayBadgeDrawn) 82f else 68f), sbY + 26f, 0.84f, Color.WHITE)
         drawCentered(pesClockText(), w / 2f, sbY - 19f, 0.72f, Color(0.95f, 0.97f, 1f, 0.95f))
 
         drawCentered(if (aiHelpEnabled) "AI: ON" else "AI HELP", aiHelpRect.x + aiHelpRect.width / 2f, aiHelpRect.y + aiHelpRect.height / 2f, 0.62f, Color.WHITE)
@@ -1755,7 +1757,9 @@ class MatchScreen(private val game: UdlGame) : Screen {
 
         game.batch.projectionMatrix = proj
         game.batch.begin()
+        ScreenArt.drawTeamBadge(game.batch, homeTeam.name, w / 2f - 210f, py + ph - 38f, 16f, homeTeam.short)
         drawCentered("HALF-TIME  •  ${homeTeam.short} $playerScore - $opponentScore ${awayTeam.short}", w / 2f, py + ph - 38f, 1.05f, Palette.ACCENT_GOLD)
+        ScreenArt.drawTeamBadge(game.batch, awayTeam.name, w / 2f + 210f, py + ph - 38f, 16f, awayTeam.short)
         val totalP = (homePossessionTime + awayPossessionTime).coerceAtLeast(0.001f)
         val hPct = ((homePossessionTime / totalP) * 100f).toInt()
         drawLeft("FIRST HALF SUMMARY", px + 42f, py + 476f, 0.80f, Palette.ACCENT_GOLD)
@@ -2072,6 +2076,8 @@ class MatchScreen(private val game: UdlGame) : Screen {
         trail.clear()
         trailInstances.clear()
         kitMaterialCache.clear()
-        Match3D.dispose()
+        if (game.screen !is MatchScreen) {
+            Match3D.dispose()
+        }
     }
 }
