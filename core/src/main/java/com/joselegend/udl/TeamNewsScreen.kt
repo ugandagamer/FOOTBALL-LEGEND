@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
+import com.badlogic.gdx.math.Matrix4
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
@@ -201,15 +202,24 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
 
     override fun render(delta: Float) {
         scroll.update(delta)
-        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        Gdx.gl.glEnable(GL20.GL_BLEND)
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
-
         game.camera.update()
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
+
+        ScreenArt.drawScreenBackground(
+            batch = game.batch,
+            shapes = game.shapes,
+            proj = proj,
+            w = w,
+            h = h,
+            fileName = "team_news.png",
+            fallbackColor = Palette.BG_DARK,
+            scrimAlpha = 0.62f
+        )
+
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
 
         backRect.set(16f, h - headerH + 8f, 56f, 54f)
         teamRects.clear()
@@ -220,12 +230,13 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
 
         val backPressed = pressedKey == "back"
         val backYOff = if (backPressed) -2f else 0f
+        val hasBgPng = ScreenArt.get("team_news.png") != null
 
         val team = detailTeam
         if (mode == 0 || team == null) {
-            renderList(proj, w, h, backPressed, backYOff)
+            renderList(proj, w, h, backPressed, backYOff, hasBgPng)
         } else {
-            renderDetail(proj, w, h, team, backPressed, backYOff)
+            renderDetail(proj, w, h, team, backPressed, backYOff, hasBgPng)
         }
 
         game.font.data.setScale(1f)
@@ -235,7 +246,10 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
 
     // ==================== LIST MODE ====================
 
-    private fun renderList(proj: com.badlogic.gdx.math.Matrix4, w: Float, h: Float, backPressed: Boolean, backYOff: Float) {
+    private fun renderList(
+        proj: Matrix4, w: Float, h: Float,
+        backPressed: Boolean, backYOff: Float, hasBgPng: Boolean
+    ) {
         val tabs = leagueTabs()
         val tabsH = 44f
         val tabY = h - headerH - 10f - tabsH
@@ -262,10 +276,12 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        roundedGradient(
-            game.shapes, 0f, 0f, w, h, 0f,
-            Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18
-        )
+        if (!hasBgPng) {
+            roundedGradient(
+                game.shapes, 0f, 0f, w, h, 0f,
+                Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18
+            )
+        }
 
         // Tabs
         tabs.forEachIndexed { i, lg ->
@@ -303,10 +319,12 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
 
             val crestCx = x + 46f
             val crestCy = y + tileH / 2f
-            game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-            game.shapes.circle(crestCx, crestCy, 23f, 26)
-            game.shapes.color = t.primary
-            game.shapes.circle(crestCx, crestCy, 21f, 26)
+            if (ScreenArt.getTeamBadge(t.name, t.short) == null) {
+                game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                game.shapes.circle(crestCx, crestCy, 23f, 26)
+                game.shapes.color = t.primary
+                game.shapes.circle(crestCx, crestCy, 21f, 26)
+            }
 
             val bx = x + tileW - 14f - 58f
             val by = y + (tileH - 38f) / 2f
@@ -338,7 +356,7 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
 
         game.shapes.end()
 
-        // ===== TEXT =====
+        // ===== ART + TEXT =====
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
@@ -359,7 +377,9 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
             val bx = rect.x + rect.width - 14f - 58f
             val by = rect.y + (rect.height - 38f) / 2f
 
-            drawCentered(t.short, crestCx, crestCy, 0.60f, contrastText(t.primary))
+            if (!ScreenArt.drawTeamBadge(game.batch, t.name, crestCx, crestCy, 21f, t.short)) {
+                drawCentered(t.short, crestCx, crestCy, 0.60f, contrastText(t.primary))
+            }
             val nameX = rect.x + 82f
             val nameMaxW = (bx - nameX - 10f).coerceAtLeast(80f)
             drawLeft(fitText(t.name, nameMaxW, 0.98f), nameX, rect.y + rect.height - 28f, 0.98f, Palette.TEXT_PRIMARY)
@@ -385,6 +405,16 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
         Ui.shadow(shapes, infoX, infoY, infoW, infoH, 14f, 0.35f)
         Ui.roundedRectBordered(shapes, infoX, infoY, infoW, infoH, 14f, Palette.SURFACE, Palette.BORDER, 2f)
         Ui.roundedRectFilled(shapes, infoX + 6f, infoY + 12f, 8f, infoH - 24f, 4f, team.primary)
+
+        if (ScreenArt.getTeamBadge(team.name, team.short) == null) {
+            val badgeCx = infoX + 46f
+            val badgeCy = infoY + infoH - 36f
+            shapes.color = Color(1f, 1f, 1f, 0.22f)
+            shapes.circle(badgeCx, badgeCy, 22f, 24)
+            shapes.color = team.primary
+            shapes.circle(badgeCx, badgeCy, 19f, 24)
+        }
+
         for (i in 0 until 4) {
             val bx = boxesX + i * (boxW + boxGap)
             Ui.roundedRectBordered(shapes, bx, boxesY, boxW, boxH, 8f,
@@ -402,20 +432,27 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
         val boxesX = infoX + infoW - 20f - boxesTotalW
         val boxesY = infoY + infoH - 14f - boxH
 
-        val leftX = infoX + 26f
+        val badgeCx = infoX + 46f
+        val badgeCy = infoY + infoH - 36f
+        if (!ScreenArt.drawTeamBadge(game.batch, team.name, badgeCx, badgeCy, 20f, team.short)) {
+            drawCentered(team.short, badgeCx, badgeCy, 0.58f, contrastText(team.primary))
+        }
+
+        val leftX = infoX + 80f
         val maxNameW = (boxesX - leftX - 20f).coerceAtLeast(120f)
 
         drawLeft(fitText(team.name, maxNameW, 1.5f), leftX, infoY + infoH - 34f, 1.5f, Palette.TEXT_PRIMARY)
         drawLeft(fitText("${team.short}  ·  ${team.league}  ·  ${team.country}", maxNameW, 0.85f),
             leftX, infoY + infoH - 64f, 0.85f, Palette.TEXT_MUTED)
 
+        val lineLeftX = infoX + 26f
         val lineMaxW = (infoW - 60f).coerceAtLeast(200f)
         drawLeft(fitText("MANAGER: ${team.manager.ifEmpty { "—" }}", lineMaxW, 0.85f),
-            leftX, infoY + infoH - 92f, 0.85f, Palette.TEXT_PRIMARY)
+            lineLeftX, infoY + infoH - 92f, 0.85f, Palette.TEXT_PRIMARY)
         drawLeft(fitText("STADIUM: ${team.stadium.ifEmpty { "—" }}", lineMaxW, 0.85f),
-            leftX, infoY + infoH - 114f, 0.85f, Palette.TEXT_PRIMARY)
+            lineLeftX, infoY + infoH - 114f, 0.85f, Palette.TEXT_PRIMARY)
         drawLeft(fitText("LEAGUE: ${team.league}    SQUAD: ${team.players.size}", lineMaxW, 0.85f),
-            leftX, infoY + infoH - 136f, 0.85f, Palette.TEXT_PRIMARY)
+            lineLeftX, infoY + infoH - 136f, 0.85f, Palette.TEXT_PRIMARY)
 
         val labels = listOf("OVR", "ATT", "MID", "DEF")
         val values = listOf(team.overall, team.attack, team.midfield, team.defense)
@@ -428,11 +465,9 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
     }
 
     private fun renderDetail(
-        proj: com.badlogic.gdx.math.Matrix4, w: Float, h: Float,
-        team: Team, backPressed: Boolean, backYOff: Float
+        proj: Matrix4, w: Float, h: Float, team: Team,
+        backPressed: Boolean, backYOff: Float, hasBgPng: Boolean
     ) {
-        val infoX = margin
-        val infoW = w - margin * 2f
         val infoH = 160f
         val infoY = h - headerH - 14f - infoH
         val tabW = 200f
@@ -448,10 +483,10 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
 
         if (detailTab == 0) {
             renderDetailSquad(proj, w, h, team, infoY, infoH, tabY, tabH, contentTop, contentBottom,
-                backPressed, backYOff, squadTabRect, formTabRect)
+                backPressed, backYOff, hasBgPng, squadTabRect, formTabRect)
         } else {
             renderDetailFormation(proj, w, h, team, infoY, infoH, tabY, tabH, contentTop, contentBottom,
-                backPressed, backYOff, squadTabRect, formTabRect)
+                backPressed, backYOff, hasBgPng, squadTabRect, formTabRect)
         }
     }
 
@@ -486,10 +521,10 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
     }
 
     private fun renderDetailSquad(
-        proj: com.badlogic.gdx.math.Matrix4, w: Float, h: Float, team: Team,
+        proj: Matrix4, w: Float, h: Float, team: Team,
         infoY: Float, infoH: Float, tabY: Float, tabH: Float,
         contentTop: Float, contentBottom: Float,
-        backPressed: Boolean, backYOff: Float,
+        backPressed: Boolean, backYOff: Float, hasBgPng: Boolean,
         squadTabRect: Rectangle, formTabRect: Rectangle
     ) {
         val players = team.players.sortedWith(
@@ -508,12 +543,13 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
         val pillW = 44f
         val pillH = 22f
 
-        // Shapes pass
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        roundedGradient(game.shapes, 0f, 0f, w, h, 0f,
-            Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18)
+        if (!hasBgPng) {
+            roundedGradient(game.shapes, 0f, 0f, w, h, 0f,
+                Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18)
+        }
 
         drawInfoCardShapes(game.shapes, w, team, infoY, infoH)
         drawDetailTabsShapes(game.shapes, squadTabRect, formTabRect)
@@ -529,23 +565,19 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
                 Palette.SURFACE, Palette.BORDER, 1.5f)
             Ui.roundedRectFilled(game.shapes, margin + 4f, y + 4f, 5f, rowH - 8f, 2.5f, pc)
 
-            // Number badge
             val numCx = margin + 30f
             game.shapes.color = Color(1f, 1f, 1f, 0.14f)
             game.shapes.circle(numCx, cy, 15f, 22)
             game.shapes.color = Palette.SURFACE_HI
             game.shapes.circle(numCx, cy, 13f, 22)
 
-            // Position pill
             val pillX = margin + 52f
             Ui.roundedRectFilled(game.shapes, pillX, cy - pillH / 2f, pillW, pillH, 6f, pc)
 
-            // Rating badge
             val ratingX = margin + rowW - 14f - ratingW
             Ui.roundedRectFilled(game.shapes, ratingX, cy - ratingH / 2f, ratingW, ratingH, 6f, rc)
         }
 
-        // Scrollbar
         if (scroll.maxOffset > 0f) {
             val trackX = w - 12f
             val trackW = 5f
@@ -559,7 +591,6 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
             Ui.roundedRectFilled(game.shapes, trackX, thumbY, trackW, thumbH, trackW / 2f, Color(0.4f, 0.7f, 0.95f, 0.85f))
         }
 
-        // Header
         game.shapes.color = Color(0.03f, 0.05f, 0.09f, 0.96f)
         game.shapes.rect(0f, h - headerH, w, headerH)
         game.shapes.color = Palette.ACCENT_GOLD
@@ -570,7 +601,6 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
 
         game.shapes.end()
 
-        // Text pass
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
@@ -608,10 +638,10 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
     }
 
     private fun renderDetailFormation(
-        proj: com.badlogic.gdx.math.Matrix4, w: Float, h: Float, team: Team,
+        proj: Matrix4, w: Float, h: Float, team: Team,
         infoY: Float, infoH: Float, tabY: Float, tabH: Float,
         contentTop: Float, contentBottom: Float,
-        backPressed: Boolean, backYOff: Float,
+        backPressed: Boolean, backYOff: Float, hasBgPng: Boolean,
         squadTabRect: Rectangle, formTabRect: Rectangle
     ) {
         val formations = Db.formations
@@ -643,21 +673,21 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
         val rowH = ((availListH / 11f) - 2f).coerceIn(18f, 28f)
         val rowGap = 2f
 
-        // Pass 1: background, info card, tabs, right panel, pitch base, formation buttons, header
+        // Pass 1
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        roundedGradient(game.shapes, 0f, 0f, w, h, 0f,
-            Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18)
+        if (!hasBgPng) {
+            roundedGradient(game.shapes, 0f, 0f, w, h, 0f,
+                Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18)
+        }
 
         drawInfoCardShapes(game.shapes, w, team, infoY, infoH)
         drawDetailTabsShapes(game.shapes, squadTabRect, formTabRect)
 
-        // Right panel background
         Ui.shadow(game.shapes, panelX, panelY, panelW, panelH, 14f, 0.32f)
         Ui.roundedRectBordered(game.shapes, panelX, panelY, panelW, panelH, 14f, Palette.SURFACE, Palette.BORDER, 2f)
 
-        // Pitch base
         game.shapes.color = Color(0.11f, 0.42f, 0.16f, 1f)
         game.shapes.rect(pitchX, pitchY, pitchW, pitchH)
         val stripeCount = 12
@@ -667,7 +697,6 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
             game.shapes.rect(pitchX, pitchY + i * stripeH, pitchW, stripeH)
         }
 
-        // Formation L/R buttons
         val lp = pressedKey == "formL"
         val rp = pressedKey == "formR"
         val lYOff = if (lp) -2f else 0f
@@ -677,7 +706,6 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
         Ui.roundedRectBordered(game.shapes, formL.x, formL.y + lYOff, formL.width, formL.height, 10f, lBg, Color(1f, 1f, 1f, 0.25f), 2f)
         Ui.roundedRectBordered(game.shapes, formR.x, formR.y + rYOff, formR.width, formR.height, 10f, rBg, Color(1f, 1f, 1f, 0.25f), 2f)
 
-        // Header
         game.shapes.color = Color(0.03f, 0.05f, 0.09f, 0.96f)
         game.shapes.rect(0f, h - headerH, w, headerH)
         game.shapes.color = Palette.ACCENT_GOLD
@@ -714,7 +742,6 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
         // Pass 3: cards + right panel rows
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        // Player cards on pitch
         val chipPad = 30f
         val cardW = 64f
         val cardH = 52f
@@ -737,7 +764,6 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
             game.shapes.circle(cx, y + 20f, 9f, 16)
         }
 
-        // Right panel rows
         arranged.forEachIndexed { i, player ->
             val rowY = listTop - rowH - i * (rowH + rowGap)
             if (rowY < panelY + 6f) return@forEachIndexed
@@ -749,7 +775,6 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
 
         game.shapes.end()
 
-        // Text pass
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
@@ -759,7 +784,6 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
         drawInfoCardText(w, team, infoY, infoH)
         drawDetailTabsText(squadTabRect, formTabRect)
 
-        // Right panel header
         drawLeft("FORMATION", panelX + 16f, panelTop - 14f, 0.72f, Palette.TEXT_MUTED)
         drawCentered(fitText(formation.name, panelW - 130f, 1.05f),
             panelX + panelW / 2f, formNameCy, 1.05f, Palette.TEXT_PRIMARY)
@@ -769,7 +793,6 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
             formR.y + rYOff + formR.height / 2f, 1.25f, Palette.TEXT_PRIMARY)
         drawLeft("STARTING XI", panelX + 16f, listLabelCy, 0.75f, Palette.TEXT_MUTED)
 
-        // Right panel rows text
         arranged.forEachIndexed { i, player ->
             val rowY = listTop - rowH - i * (rowH + rowGap)
             if (rowY < panelY + 6f) return@forEachIndexed
@@ -784,7 +807,6 @@ class TeamNewsScreen(private val game: UdlGame) : Screen {
             drawRight("${player.rating}", panelX + panelW - 18f, cy, 0.85f, Palette.ACCENT_GOLD)
         }
 
-        // Pitch card text
         arranged.forEachIndexed { i, player ->
             val pos = formation.positions.getOrNull(i) ?: return@forEachIndexed
             val cx = pitchX + chipPad + (1f - pos.y) * (pitchW - chipPad * 2f)
