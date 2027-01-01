@@ -72,51 +72,57 @@ class SplashScreen(private val game: UdlGame) : Screen {
 
     private var centerX = 640f
     private var centerY = 360f
-    private var cardX = 0f
-    private var cardY = 0f
-    private var cardW = 860f
-    private var cardH = 560f
+    private var logoX = 0f
+    private var logoY = 0f
+    private var logoSize = 270f
     private var buttonX = 0f
     private var buttonY = 0f
-    private var buttonW = 480f
-    private var buttonH = 110f
-    private var pillX = 0f
-    private var pillY = 0f
-    private var pillW = 240f
-    private val pillH = 44f
+    private var buttonW = 420f
+    private var buttonH = 92f
 
+    private var logoTex: Texture? = null
+    private var initStarted = false
+    private var assetsReady = false
     private var pressed = false
 
     private fun recompute() {
-        centerX = viewport.worldWidth / 2f
-        centerY = viewport.worldHeight / 2f
+        val w = viewport.worldWidth
+        val h = viewport.worldHeight
+        centerX = w / 2f
+        centerY = h / 2f
 
-        cardW = 860f.coerceAtMost((viewport.worldWidth - 120f).coerceAtLeast(600f))
-        cardH = 560f.coerceAtMost((viewport.worldHeight - 120f).coerceAtLeast(420f))
-        cardX = centerX - cardW / 2f
-        cardY = centerY - cardH / 2f
+        logoSize = (h * 0.36f).coerceIn(190f, 290f)
+        logoX = centerX - logoSize / 2f
+        logoY = h * 0.44f
 
-        buttonW = (cardW * 0.55f).coerceIn(360f, 520f).coerceAtMost(cardW - 100f)
-        buttonH = (cardH * 0.20f).coerceIn(86f, 120f)
+        buttonW = (w * 0.34f).coerceIn(300f, 460f)
+        buttonH = (h * 0.13f).coerceIn(76f, 104f)
         buttonX = centerX - buttonW / 2f
-        buttonY = cardY + cardH * 0.12f
+        buttonY = h * 0.13f
         buttonRect.set(buttonX, buttonY, buttonW, buttonH)
+    }
 
-        pillW = (cardW * 0.32f).coerceIn(200f, 280f)
-        pillX = centerX - pillW / 2f
-        pillY = cardY + cardH * 0.44f - pillH / 2f
+    private fun ensureLogoLoaded() {
+        if (logoTex == null && Gdx.files.internal("logo.png").exists()) {
+            logoTex = runCatching {
+                Texture(Gdx.files.internal("logo.png")).apply {
+                    setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+                }
+            }.getOrNull()
+        }
     }
 
     override fun show() {
         viewport.update(Gdx.graphics.width, Gdx.graphics.height, true)
         recompute()
+        ensureLogoLoaded()
         pressed = false
 
         Gdx.input.inputProcessor = object : InputAdapter() {
             override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
                 tmp.set(screenX.toFloat(), screenY.toFloat(), 0f)
                 viewport.unproject(tmp)
-                if (buttonRect.contains(tmp.x, tmp.y)) {
+                if (assetsReady && buttonRect.contains(tmp.x, tmp.y)) {
                     pressed = true
                 }
                 return true
@@ -127,7 +133,7 @@ class SplashScreen(private val game: UdlGame) : Screen {
                     pressed = false
                     tmp.set(screenX.toFloat(), screenY.toFloat(), 0f)
                     viewport.unproject(tmp)
-                    if (buttonRect.contains(tmp.x, tmp.y)) {
+                    if (assetsReady && buttonRect.contains(tmp.x, tmp.y)) {
                         game.setScreen(MenuScreen(game))
                     }
                 }
@@ -137,12 +143,17 @@ class SplashScreen(private val game: UdlGame) : Screen {
     }
 
     override fun render(delta: Float) {
-        Gdx.gl.glClearColor(
-            Palette.BG_DARK.r,
-            Palette.BG_DARK.g,
-            Palette.BG_DARK.b,
-            1f
-        )
+        if (!initStarted) {
+            initStarted = true
+            ensureLogoLoaded()
+            runCatching { Match3D.ensureInit() }
+            assetsReady = true
+        }
+
+        val w = viewport.worldWidth
+        val h = viewport.worldHeight
+
+        Gdx.gl.glClearColor(0.07f, 0.34f, 0.13f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
 
         game.camera.update()
@@ -154,41 +165,35 @@ class SplashScreen(private val game: UdlGame) : Screen {
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        game.shapes.color = Palette.BG_DARK
-        game.shapes.rect(0f, 0f, viewport.worldWidth, viewport.worldHeight)
-
+        // Green pitch stripes
         val stripes = 12
-        val stripeW = viewport.worldWidth / stripes
-        val stripeColor = Color(0.07f, 0.13f, 0.12f, 1f)
-        for (i in 0 until stripes step 2) {
-            game.shapes.color = stripeColor
-            game.shapes.rect(stripeW * i, 0f, stripeW, viewport.worldHeight)
+        val stripeW = w / stripes
+        for (i in 0 until stripes) {
+            game.shapes.color = if (i % 2 == 0) {
+                Color(0.09f, 0.41f, 0.16f, 1f)
+            } else {
+                Color(0.13f, 0.50f, 0.20f, 1f)
+            }
+            game.shapes.rect(i * stripeW, 0f, stripeW + 1f, h)
         }
 
-        Ui.shadow(game.shapes, cardX, cardY, cardW, cardH, 28f, 0.45f)
-        Ui.roundedRectBordered(
-            game.shapes, cardX, cardY, cardW, cardH,
-            28f, Palette.SURFACE, Palette.BORDER, 2f
-        )
+        // Subtle center circle & touchline accent
+        game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+        game.shapes.circle(centerX, logoY + logoSize / 2f, logoSize * 0.72f, 64)
+        game.shapes.color = Color(0.11f, 0.45f, 0.18f, 1f)
+        game.shapes.circle(centerX, logoY + logoSize / 2f, logoSize * 0.69f, 64)
 
-        Ui.roundedRectFilled(
-            game.shapes, pillX, pillY, pillW, pillH,
-            pillH / 2f, Palette.PITCH_GREEN
-        )
-
+        // Start Game button
         val yOff = if (pressed) -3f else 0f
-        val btnBg = if (pressed) {
-            Palette.ACCENT_GOLD.cpy().lerp(Color.BLACK, 0.22f)
-        } else {
-            Palette.ACCENT_GOLD
+        val btnCol = when {
+            !assetsReady -> Color(0.14f, 0.28f, 0.18f, 0.95f)
+            pressed -> Color(0.09f, 0.55f, 0.25f, 1f)
+            else -> Color(0.14f, 0.74f, 0.34f, 1f)
         }
-        Ui.shadow(
-            game.shapes, buttonX, buttonY + yOff, buttonW, buttonH,
-            16f, if (pressed) 0.18f else 0.35f
-        )
+        Ui.shadow(game.shapes, buttonX, buttonY + yOff, buttonW, buttonH, 16f, 0.35f)
         Ui.roundedRectBordered(
             game.shapes, buttonX, buttonY + yOff, buttonW, buttonH,
-            16f, btnBg, Color(1f, 1f, 1f, 0.28f), 2f
+            16f, btnCol, Color(1f, 1f, 1f, 0.35f), 2f
         )
 
         game.shapes.end()
@@ -196,27 +201,18 @@ class SplashScreen(private val game: UdlGame) : Screen {
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
-        val titleScale = (cardH / 560f * 4.4f).coerceIn(3.0f, 4.6f)
-        val subtitleScale = 1.35f
-        val pillScale = 1.1f
-        val buttonScale = (buttonH / 110f * 2.0f).coerceIn(1.6f, 2.2f)
+        logoTex?.let { tex ->
+            game.batch.draw(tex, logoX, logoY, logoSize, logoSize)
+        }
 
-        val titleCy = cardY + cardH * 0.73f
-        val subtitleCy = cardY + cardH * 0.57f
-
-        drawScaledCentered("UDL", centerX, titleCy, titleScale, Palette.ACCENT_GOLD)
+        val status = if (assetsReady) "READY FOR KICKOFF" else "LOADING PITCH & ASSETS..."
+        drawScaledCentered(status, centerX, buttonY + buttonH + 34f, 1.0f, Color(0.92f, 1f, 0.94f, 1f))
         drawScaledCentered(
-            "UGANDA DREAM LEAGUE",
-            centerX, subtitleCy, subtitleScale, Palette.TEXT_MUTED
-        )
-        drawScaledCentered(
-            "CAREER MODE",
-            centerX, pillY + pillH / 2f, pillScale, Color.WHITE
-        )
-        drawScaledCentered(
-            "START",
-            centerX, buttonY + yOff + buttonH / 2f,
-            buttonScale, Palette.BG_DARK
+            if (assetsReady) "START GAME" else "LOADING...",
+            centerX,
+            buttonY + yOff + buttonH / 2f,
+            1.65f,
+            Color.WHITE
         )
 
         game.batch.end()
@@ -250,5 +246,9 @@ class SplashScreen(private val game: UdlGame) : Screen {
     override fun pause() {}
     override fun resume() {}
     override fun hide() {}
-    override fun dispose() {}
+
+    override fun dispose() {
+        logoTex?.dispose()
+        logoTex = null
+    }
 }
