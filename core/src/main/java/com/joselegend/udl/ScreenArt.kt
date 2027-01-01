@@ -72,6 +72,45 @@ object ScreenArt {
         return true
     }
 
+    /**
+     * Checks team-scoped portrait paths first (when teamName is supplied), then
+     * shared portrait/face/player asset folders.
+     */
+    fun getPlayerPortrait(playerName: String, teamName: String? = null): Texture? {
+        val playerSlug = slugify(playerName)
+        if (playerSlug.isEmpty()) return null
+
+        val teamSlug = teamName?.let(::slugify).orEmpty()
+        if (teamSlug.isNotEmpty()) {
+            get("portraits/${teamSlug}_$playerSlug.png")?.let { return it }
+            get("portraits/$teamSlug/$playerSlug.png")?.let { return it }
+        }
+
+        val candidates = listOf(
+            "portraits/$playerSlug.png",
+            "faces/$playerSlug.png",
+            "players/$playerSlug.png"
+        )
+        for (path in candidates) {
+            get(path)?.let { return it }
+        }
+        return null
+    }
+
+    fun drawPlayerPortrait(
+        batch: SpriteBatch,
+        playerName: String,
+        x: Float,
+        y: Float,
+        w: Float,
+        h: Float,
+        teamName: String? = null
+    ): Boolean {
+        val tex = getPlayerPortrait(playerName, teamName) ?: return false
+        batch.draw(tex, x, y, w, h)
+        return true
+    }
+
     fun drawScreenBackground(
         batch: SpriteBatch,
         shapes: ShapeRenderer,
