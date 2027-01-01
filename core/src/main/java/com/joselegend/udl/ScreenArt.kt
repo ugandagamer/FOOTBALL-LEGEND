@@ -33,10 +33,45 @@ object ScreenArt {
         }
     }
 
+    fun slugify(name: String): String =
+        name.lowercase()
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
+
     /**
-     * Draws a full-bleed background image for a screen if the asset exists in assets/,
-     * otherwise clears with fallbackColor.
+     * Checks badges/<slug>.png first (e.g. badges/chelsea.png), then badges/<short>.png
+     * if provided. Returns null when not uploaded yet so callers can draw the shield fallback.
      */
+    fun getTeamBadge(teamName: String, shortCode: String? = null): Texture? {
+        val slug = slugify(teamName)
+        if (slug.isNotEmpty()) {
+            get("badges/$slug.png")?.let { return it }
+        }
+        val shortSlug = shortCode?.let(::slugify).orEmpty()
+        if (shortSlug.isNotEmpty()) {
+            get("badges/$shortSlug.png")?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * Draws a team badge PNG centered at (cx, cy) with radius r.
+     * Returns true if drawn; false if missing so your ShapeRenderer shield fallback can run.
+     */
+    fun drawTeamBadge(
+        batch: SpriteBatch,
+        teamName: String,
+        cx: Float,
+        cy: Float,
+        r: Float,
+        shortCode: String? = null
+    ): Boolean {
+        val tex = getTeamBadge(teamName, shortCode) ?: return false
+        val size = r * 2f
+        batch.draw(tex, cx - r, cy - r, size, size)
+        return true
+    }
+
     fun drawScreenBackground(
         batch: SpriteBatch,
         shapes: ShapeRenderer,
@@ -71,9 +106,6 @@ object ScreenArt {
         }
     }
 
-    /**
-     * Draws a card's custom art inside (x, y, w, h) if present; returns true if drawn.
-     */
     fun drawCardArt(
         batch: SpriteBatch,
         x: Float,
