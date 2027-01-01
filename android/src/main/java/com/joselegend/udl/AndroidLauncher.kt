@@ -13,7 +13,9 @@ import android.text.method.ScrollingMovementMethod
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -43,8 +45,10 @@ class AndroidLauncher : AndroidApplication() {
 
         // Catch crashes during LibGDX startup
         try {
+            applyCutoutAndImmersiveMode()
+
             val config = AndroidApplicationConfiguration().apply {
-                useImmersiveMode(true)
+                useImmersiveMode = true
                 useAccelerometer = false
                 useCompass = false
                 // Required for 3D MatchScreen (ModelBatch / depth sorting)
@@ -52,6 +56,9 @@ class AndroidLauncher : AndroidApplication() {
                 stencil = 8
             }
             initialize(UdlGame(), config)
+
+            // Re-apply after initialize() in case LibGDX resets window flags
+            applyCutoutAndImmersiveMode()
         } catch (t: Throwable) {
             val report = buildReport("Exception during LibGDX initialize()", t)
             saveCrash(report)
@@ -59,10 +66,18 @@ class AndroidLauncher : AndroidApplication() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!showingError && hasFocus) {
+            applyCutoutAndImmersiveMode()
+        }
+    }
+
     override fun onResume() {
         if (!showingError) {
             try {
                 super.onResume()
+                applyCutoutAndImmersiveMode()
             } catch (t: Throwable) {
                 showErrorScreen(buildReport("Exception in onResume()", t))
             }
@@ -75,6 +90,31 @@ class AndroidLauncher : AndroidApplication() {
 
     override fun onDestroy() {
         if (!showingError) super.onDestroy()
+    }
+
+    private fun applyCutoutAndImmersiveMode() {
+        try {
+            val attrs = window.attributes
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                attrs.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                attrs.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            window.attributes = attrs
+
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        } catch (e: Throwable) {
+            Log.w("UDL_UI", "Failed applying cutout/immersive mode", e)
+        }
     }
 
     private fun buildReport(header: String, t: Throwable): String {
