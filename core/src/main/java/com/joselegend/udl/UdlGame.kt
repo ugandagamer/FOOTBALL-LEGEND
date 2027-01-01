@@ -70,15 +70,10 @@ class SplashScreen(private val game: UdlGame) : Screen {
     private val tmp = Vector3()
     private val buttonRect = Rectangle()
 
-    private var centerX = 640f
-    private var centerY = 360f
-    private var logoX = 0f
-    private var logoY = 0f
-    private var logoSize = 270f
     private var buttonX = 0f
     private var buttonY = 0f
-    private var buttonW = 420f
-    private var buttonH = 92f
+    private var buttonW = 400f
+    private var buttonH = 88f
 
     private var logoTex: Texture? = null
     private var initStarted = false
@@ -88,17 +83,11 @@ class SplashScreen(private val game: UdlGame) : Screen {
     private fun recompute() {
         val w = viewport.worldWidth
         val h = viewport.worldHeight
-        centerX = w / 2f
-        centerY = h / 2f
 
-        logoSize = (h * 0.36f).coerceIn(190f, 290f)
-        logoX = centerX - logoSize / 2f
-        logoY = h * 0.44f
-
-        buttonW = (w * 0.34f).coerceIn(300f, 460f)
-        buttonH = (h * 0.13f).coerceIn(76f, 104f)
-        buttonX = centerX - buttonW / 2f
-        buttonY = h * 0.13f
+        buttonW = (w * 0.32f).coerceIn(280f, 440f)
+        buttonH = (h * 0.12f).coerceIn(70f, 96f)
+        buttonX = (w - buttonW) / 2f
+        buttonY = h * 0.08f
         buttonRect.set(buttonX, buttonY, buttonW, buttonH)
     }
 
@@ -153,65 +142,65 @@ class SplashScreen(private val game: UdlGame) : Screen {
         val w = viewport.worldWidth
         val h = viewport.worldHeight
 
-        Gdx.gl.glClearColor(0.07f, 0.34f, 0.13f, 1f)
+        Gdx.gl.glClearColor(0.05f, 0.07f, 0.06f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
 
         game.camera.update()
         val proj = game.camera.combined
 
+        // 1. Full-bleed launch image (cover-fit so there are no side bars)
+        game.batch.projectionMatrix = proj
+        game.batch.begin()
+        logoTex?.let { tex ->
+            val screenAspect = w / h
+            val texAspect = tex.width.toFloat() / tex.height.toFloat()
+            val drawW: Float
+            val drawH: Float
+            if (texAspect > screenAspect) {
+                drawH = h
+                drawW = h * texAspect
+            } else {
+                drawW = w
+                drawH = w / texAspect
+            }
+            game.batch.draw(tex, (w - drawW) / 2f, (h - drawH) / 2f, drawW, drawH)
+        }
+        game.batch.end()
+
+        // 2. Bottom dark scrim + START GAME button
         Gdx.gl.glEnable(GL20.GL_BLEND)
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
 
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        // Green pitch stripes
-        val stripes = 12
-        val stripeW = w / stripes
-        for (i in 0 until stripes) {
-            game.shapes.color = if (i % 2 == 0) {
-                Color(0.09f, 0.41f, 0.16f, 1f)
-            } else {
-                Color(0.13f, 0.50f, 0.20f, 1f)
-            }
-            game.shapes.rect(i * stripeW, 0f, stripeW + 1f, h)
-        }
+        game.shapes.color = Color(0f, 0f, 0f, 0.45f)
+        game.shapes.rect(0f, 0f, w, buttonY + buttonH + 46f)
 
-        // Subtle center circle & touchline accent
-        game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-        game.shapes.circle(centerX, logoY + logoSize / 2f, logoSize * 0.72f, 64)
-        game.shapes.color = Color(0.11f, 0.45f, 0.18f, 1f)
-        game.shapes.circle(centerX, logoY + logoSize / 2f, logoSize * 0.69f, 64)
-
-        // Start Game button
-        val yOff = if (pressed) -3f else 0f
+        val yOff = if (pressed) -2f else 0f
         val btnCol = when {
-            !assetsReady -> Color(0.14f, 0.28f, 0.18f, 0.95f)
-            pressed -> Color(0.09f, 0.55f, 0.25f, 1f)
-            else -> Color(0.14f, 0.74f, 0.34f, 1f)
+            !assetsReady -> Color(0.20f, 0.24f, 0.22f, 0.90f)
+            pressed -> Color(0.09f, 0.55f, 0.25f, 0.96f)
+            else -> Color(0.14f, 0.74f, 0.34f, 0.96f)
         }
-        Ui.shadow(game.shapes, buttonX, buttonY + yOff, buttonW, buttonH, 16f, 0.35f)
+        Ui.shadow(game.shapes, buttonX, buttonY + yOff, buttonW, buttonH, 14f, 0.40f)
         Ui.roundedRectBordered(
             game.shapes, buttonX, buttonY + yOff, buttonW, buttonH,
-            16f, btnCol, Color(1f, 1f, 1f, 0.35f), 2f
+            14f, btnCol, Color(1f, 1f, 1f, 0.35f), 2f
         )
-
         game.shapes.end()
 
+        // 3. Status + START GAME label
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
-        logoTex?.let { tex ->
-            game.batch.draw(tex, logoX, logoY, logoSize, logoSize)
-        }
-
-        val status = if (assetsReady) "READY FOR KICKOFF" else "LOADING PITCH & ASSETS..."
-        drawScaledCentered(status, centerX, buttonY + buttonH + 34f, 1.0f, Color(0.92f, 1f, 0.94f, 1f))
+        val status = if (assetsReady) "READY" else "LOADING..."
+        drawScaledCentered(status, w / 2f, buttonY + buttonH + 30f, 0.95f, Color(0.92f, 1f, 0.94f, 0.95f))
         drawScaledCentered(
             if (assetsReady) "START GAME" else "LOADING...",
-            centerX,
+            w / 2f,
             buttonY + yOff + buttonH / 2f,
-            1.65f,
+            1.55f,
             Color.WHITE
         )
 
