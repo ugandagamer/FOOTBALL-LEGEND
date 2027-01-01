@@ -10,7 +10,10 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 class ResultsScreen(private val game: UdlGame) : Screen {
     private val viewport = ExtendViewport(1280f, 720f, game.camera)
@@ -34,7 +37,7 @@ class ResultsScreen(private val game: UdlGame) : Screen {
             }
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
-                if (kotlin.math.abs(tmp.x - downX) > 10f || kotlin.math.abs(tmp.y - downY) > 10f) {
+                if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) {
                     touchMoved = true
                     continuePressed = false
                 }
@@ -68,24 +71,37 @@ class ResultsScreen(private val game: UdlGame) : Screen {
     }
 
     override fun render(delta: Float) {
-        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        Gdx.gl.glEnable(GL20.GL_BLEND)
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
-
         game.camera.update()
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
         val result = game.lastResult
 
+        ScreenArt.drawScreenBackground(
+            batch = game.batch,
+            shapes = game.shapes,
+            proj = proj,
+            w = w,
+            h = h,
+            fileName = "results.png",
+            fallbackColor = Palette.BG_DARK,
+            scrimAlpha = 0.62f
+        )
+
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+
+        val hasBgPng = ScreenArt.get("results.png") != null
+
         // ---- NO RESULT fallback ----
         if (result == null) {
-            game.shapes.projectionMatrix = proj
-            game.shapes.begin(ShapeRenderer.ShapeType.Filled)
-            game.shapes.color = Palette.BG_DARK
-            game.shapes.rect(0f, 0f, w, h)
-            game.shapes.end()
+            if (!hasBgPng) {
+                game.shapes.projectionMatrix = proj
+                game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+                game.shapes.color = Palette.BG_DARK
+                game.shapes.rect(0f, 0f, w, h)
+                game.shapes.end()
+            }
 
             game.batch.projectionMatrix = proj
             game.batch.begin()
@@ -128,21 +144,33 @@ class ResultsScreen(private val game: UdlGame) : Screen {
         val statsCardX = goalsCardX + goalsCardW + 20f
         val statsCardW = goalsCardW
 
+        val homeCol = result.homeTeam.primary
+        val awayCol = result.awayTeam.primary
+        val crestR = 52f
+        val leftCrestX = leftTeamX + teamBlockW / 2f
+        val leftCrestY = scoreBottom + scoreH / 2f + 5f
+        val rightCrestX = rightTeamX + teamBlockW / 2f
+        val rightCrestY = scoreBottom + scoreH / 2f + 5f
+
+        val hasHomeBadge = ScreenArt.getTeamBadge(result.homeTeam.name, result.homeTeam.short) != null
+        val hasAwayBadge = ScreenArt.getTeamBadge(result.awayTeam.name, result.awayTeam.short) != null
+
         // =============== SHAPES ===============
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        // Background
-        game.shapes.color = Palette.BG_DARK
-        game.shapes.rect(0f, 0f, w, h)
+        if (!hasBgPng) {
+            game.shapes.color = Palette.BG_DARK
+            game.shapes.rect(0f, 0f, w, h)
 
-        // Subtle pitch stripes
-        val stripes = 14
-        val sw = w / stripes
-        val stripeCol = Color(0.08f, 0.12f, 0.17f, 0.55f)
-        for (i in 0 until stripes step 2) {
-            game.shapes.color = stripeCol
-            game.shapes.rect(sw * i, 0f, sw, h)
+            // Subtle pitch stripes
+            val stripes = 14
+            val sw = w / stripes
+            val stripeCol = Color(0.08f, 0.12f, 0.17f, 0.55f)
+            for (i in 0 until stripes step 2) {
+                game.shapes.color = stripeCol
+                game.shapes.rect(sw * i, 0f, sw, h)
+            }
         }
 
         // Header bar
@@ -158,8 +186,6 @@ class ResultsScreen(private val game: UdlGame) : Screen {
             22f, Palette.SURFACE, Palette.BORDER, 2f
         )
 
-        val homeCol = result.homeTeam.primary
-        val awayCol = result.awayTeam.primary
         val homeTint = Color(homeCol.r * 0.35f, homeCol.g * 0.35f, homeCol.b * 0.35f, 1f)
         val awayTint = Color(awayCol.r * 0.35f, awayCol.g * 0.35f, awayCol.b * 0.35f, 1f)
 
@@ -171,28 +197,27 @@ class ResultsScreen(private val game: UdlGame) : Screen {
         Ui.roundedRectFilled(game.shapes, rightTeamX, scoreBottom + 15f, teamBlockW, scoreH - 30f, 18f, awayTint)
         Ui.roundedRectFilled(game.shapes, rightTeamX + 12f, scoreBottom + scoreH - 24f, teamBlockW - 24f, 5f, 2.5f, awayCol)
 
-        // Left crest
-        val crestR = 52f
-        val leftCrestX = leftTeamX + teamBlockW / 2f
-        val leftCrestY = scoreBottom + scoreH / 2f + 5f
-        game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-        game.shapes.circle(leftCrestX, leftCrestY, crestR + 3f, 44)
-        game.shapes.color = homeCol
-        game.shapes.circle(leftCrestX, leftCrestY, crestR, 44)
-        game.shapes.color = Color(1f, 1f, 1f, 0.16f)
-        game.shapes.circle(leftCrestX, leftCrestY - crestR * 0.35f, crestR * 0.75f, 30)
+        // Left crest fallback
+        if (!hasHomeBadge) {
+            game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+            game.shapes.circle(leftCrestX, leftCrestY, crestR + 3f, 44)
+            game.shapes.color = homeCol
+            game.shapes.circle(leftCrestX, leftCrestY, crestR, 44)
+            game.shapes.color = Color(1f, 1f, 1f, 0.16f)
+            game.shapes.circle(leftCrestX, leftCrestY - crestR * 0.35f, crestR * 0.75f, 30)
+        }
 
-        // Right crest
-        val rightCrestX = rightTeamX + teamBlockW / 2f
-        val rightCrestY = scoreBottom + scoreH / 2f + 5f
-        game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-        game.shapes.circle(rightCrestX, rightCrestY, crestR + 3f, 44)
-        game.shapes.color = awayCol
-        game.shapes.circle(rightCrestX, rightCrestY, crestR, 44)
-        game.shapes.color = Color(1f, 1f, 1f, 0.16f)
-        game.shapes.circle(rightCrestX, rightCrestY - crestR * 0.35f, crestR * 0.75f, 30)
+        // Right crest fallback
+        if (!hasAwayBadge) {
+            game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+            game.shapes.circle(rightCrestX, rightCrestY, crestR + 3f, 44)
+            game.shapes.color = awayCol
+            game.shapes.circle(rightCrestX, rightCrestY, crestR, 44)
+            game.shapes.color = Color(1f, 1f, 1f, 0.16f)
+            game.shapes.circle(rightCrestX, rightCrestY - crestR * 0.35f, crestR * 0.75f, 30)
+        }
 
-        // Score circle
+        // Score box
         val scoreCx = scoreBlockX + scoreBlockW / 2f
         val scoreCy = scoreBottom + scoreH / 2f + 5f
         Ui.shadow(game.shapes, scoreCx - 120f, scoreCy - 75f, 240f, 150f, 40f, 0.42f)
@@ -257,7 +282,7 @@ class ResultsScreen(private val game: UdlGame) : Screen {
 
         game.shapes.end()
 
-        // =============== TEXT ===============
+        // =============== ART + TEXT ===============
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
@@ -271,9 +296,13 @@ class ResultsScreen(private val game: UdlGame) : Screen {
         drawCentered("FULL TIME", w / 2f, h - headerH / 2f, 1.7f, Color.WHITE)
         drawLeft(contextLabel, 24f, h - headerH / 2f, 0.9f, Palette.TEXT_MUTED)
 
-        // Team short names inside crests
-        drawCentered(result.homeTeam.short, leftCrestX, leftCrestY, 1.4f, contrastText(homeCol))
-        drawCentered(result.awayTeam.short, rightCrestX, rightCrestY, 1.4f, contrastText(awayCol))
+        // Team crests (PNG badge if available, else short code)
+        if (!ScreenArt.drawTeamBadge(game.batch, result.homeTeam.name, leftCrestX, leftCrestY, crestR, result.homeTeam.short)) {
+            drawCentered(result.homeTeam.short, leftCrestX, leftCrestY, 1.4f, contrastText(homeCol))
+        }
+        if (!ScreenArt.drawTeamBadge(game.batch, result.awayTeam.name, rightCrestX, rightCrestY, crestR, result.awayTeam.short)) {
+            drawCentered(result.awayTeam.short, rightCrestX, rightCrestY, 1.4f, contrastText(awayCol))
+        }
 
         // Team full names
         drawCentered(Ui.fit(game.font, result.homeTeam.name, teamBlockW - 30f),
@@ -298,7 +327,6 @@ class ResultsScreen(private val game: UdlGame) : Screen {
             val homeColX = goalsCardX + 16f
             val awayColX = goalsCardX + 16f + subColW + 16f
 
-            // Sub-column headers
             drawCentered(result.homeTeam.short, homeColX + subColW / 2f, contentTop - 78f, 0.85f,
                 Color(0.85f, 0.92f, 1f, 0.95f))
             drawCentered(result.awayTeam.short, awayColX + subColW / 2f, contentTop - 78f, 0.85f,
@@ -349,7 +377,6 @@ class ResultsScreen(private val game: UdlGame) : Screen {
         drawCentered("CONTINUE", continueRect.x + continueRect.width / 2f,
             continueRect.y + btnYOff + continueRect.height / 2f, 1.4f, Color.WHITE)
 
-        // Reset font
         game.font.data.setScale(1f)
         game.font.color.set(Color.WHITE)
 
@@ -377,11 +404,11 @@ class ResultsScreen(private val game: UdlGame) : Screen {
                 val distTop = (y + h) - sc
                 if (distBottom < r) {
                     val d = r - distBottom
-                    inset = kotlin.math.max(inset, r - kotlin.math.sqrt(kotlin.math.max(0f, r * r - d * d)))
+                    inset = max(inset, r - sqrt(max(0f, r * r - d * d)))
                 }
                 if (distTop < r) {
                     val d = r - distTop
-                    inset = kotlin.math.max(inset, r - kotlin.math.sqrt(kotlin.math.max(0f, r * r - d * d)))
+                    inset = max(inset, r - sqrt(max(0f, r * r - d * d)))
                 }
             }
             shapes.setColor(cr, cg, cb, ca)
