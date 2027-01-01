@@ -218,7 +218,7 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
         val formLYOff = if (formLPressed) -2f else 0f
         val formRYOff = if (formRPressed) -2f else 0f
         val infoY = h - headerH - infoH
-        val hasTeamBadgePng = ScreenArt.getTeamBadge(t.name, t.short) != null
+        val hasTeamBadgePng = ScreenArt.getTeamBadge(t.name) != null
 
         // ============ PASS 1: BACKGROUND + PITCH BASE ============
         game.shapes.projectionMatrix = proj
@@ -324,7 +324,7 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
             Ui.roundedRectFilled(game.shapes, x + 3f, y + cardH - 18f, 22f, 16f, 6f,
                 ratingTier(player.rating))
             // Shirt disc (if no portrait PNG)
-            if (ScreenArt.getPlayerPortrait(player.name) == null) {
+            if (ScreenArt.getPlayerPortrait(player.name, t.name) == null) {
                 game.shapes.color = t.primary
                 game.shapes.circle(cx, y + 20f, 12f, 16)
                 game.shapes.color = Color(0.05f, 0.08f, 0.12f, 0.85f)
@@ -351,7 +351,7 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
             val badgeS = 48f
             val badgeX = cardX + 8f
             val badgeY = cardY + (subCardH - badgeS) / 2f
-            if (ScreenArt.getPlayerPortrait(player.name) == null) {
+            if (ScreenArt.getPlayerPortrait(player.name, t.name) == null) {
                 Ui.roundedRectFilled(game.shapes, badgeX, badgeY, badgeS, badgeS, 10f,
                     ratingTier(player.rating))
             }
@@ -394,8 +394,8 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
             teamName = t.name,
             cx = infoBadgeX,
             cy = infoCenterY,
-            r = 16f,
-            shortCode = t.short
+            radius = 16f,
+            fallbackLabel = t.short
         )
         val infoTextX = if (drewTeamBadge || hasTeamBadgePng) margin + 56f else margin + 22f
 
@@ -418,19 +418,23 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
             val x = cx - cardW / 2f
             val y = cy - cardH / 2f
 
-            val drewPortrait = ScreenArt.drawPlayerPortrait(
-                batch = game.batch,
-                playerName = player.name,
-                x = cx - 12f,
-                y = y + 8f,
-                w = 24f,
-                h = 24f
-            )
+            val hasPortrait = ScreenArt.getPlayerPortrait(player.name, t.name) != null
+            if (hasPortrait) {
+                ScreenArt.drawPlayerPortrait(
+                    batch = game.batch,
+                    x = cx - 12f,
+                    y = y + 8f,
+                    width = 24f,
+                    height = 24f,
+                    playerName = player.name,
+                    teamName = t.name
+                )
+            }
 
             drawCentered("${player.rating}", x + 14f, y + cardH - 10f, 0.62f,
                 Color(0.06f, 0.08f, 0.12f, 1f))
             drawRight(player.position, x + cardW - 4f, y + cardH - 8f, 0.55f, Palette.TEXT_PRIMARY)
-            if (!drewPortrait) {
+            if (!hasPortrait) {
                 drawCentered("${player.number}", cx, y + 20f, 0.72f, Palette.TEXT_PRIMARY)
             }
             val surname = player.name.trim().split(" ").lastOrNull() ?: player.name
@@ -451,15 +455,18 @@ class TeamManagementScreen(private val game: UdlGame) : Screen {
             val badgeS = 48f
             val badgeX = cardX + 8f
             val badgeY = cardY + (subCardH - badgeS) / 2f
-            val drewPortrait = ScreenArt.drawPlayerPortrait(
-                batch = game.batch,
-                playerName = player.name,
-                x = badgeX,
-                y = badgeY,
-                w = badgeS,
-                h = badgeS
-            )
-            if (!drewPortrait) {
+            val hasPortrait = ScreenArt.getPlayerPortrait(player.name, t.name) != null
+            if (hasPortrait) {
+                ScreenArt.drawPlayerPortrait(
+                    batch = game.batch,
+                    x = badgeX,
+                    y = badgeY,
+                    width = badgeS,
+                    height = badgeS,
+                    playerName = player.name,
+                    teamName = t.name
+                )
+            } else {
                 drawCentered("${player.rating}", badgeX + badgeS / 2f, cardY + subCardH / 2f, 1.15f,
                     Color(0.08f, 0.08f, 0.12f, 1f))
             }
