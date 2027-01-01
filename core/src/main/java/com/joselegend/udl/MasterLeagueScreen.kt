@@ -30,11 +30,19 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
     private val playRect = Rectangle()
     private val simRect = Rectangle()
     private val toastRect = Rectangle()
-    private val teamRects = mutableListOf<Pair<Rectangle, Team>>()
+    private val teamRects = mutableListOf<TeamTileSlot>()
     private val leagueRects = mutableListOf<Pair<Rectangle, String>>()
     private val tabRects = mutableListOf<Pair<Rectangle, Int>>()
     private val chipRects = mutableListOf<Pair<Rectangle, String>>()
     private val betPickRects = mutableListOf<Pair<Rectangle, Triple<LeagueFixtureBetItem, BetOutcome, Long>>>()
+
+    private data class TeamTileSlot(
+        val rect: Rectangle,
+        val team: Team,
+        val badgeCx: Float,
+        val badgeCy: Float,
+        val badgeR: Float
+    )
 
     private var mode = 0
     private var selectedLeague: String? = null
@@ -63,7 +71,8 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val kind: Int,
         val text1: String,
         val text2: String,
-        val color: Color
+        val color: Color,
+        val team: Team? = null
     )
 
     private object ScreenCalendarBridge {
@@ -271,8 +280,8 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                         downAction = { selectedLeague = lg; scroll.reset() }
                         return true
                     }
-                    teamRects.firstOrNull { it.first.contains(tmp.x, tmp.y) }?.let {
-                        val team = it.second
+                    teamRects.firstOrNull { it.rect.contains(tmp.x, tmp.y) }?.let {
+                        val team = it.team
                         pressedKey = "team:${team.name}"
                         downAction = { startMasterLeague(team) }
                         return true
@@ -613,16 +622,26 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             if (toast.remainingSeconds <= 0f) activeToast = null
         }
 
-        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        Gdx.gl.glEnable(GL20.GL_BLEND)
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
-
         game.camera.update()
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
 
+        ScreenArt.drawScreenBackground(
+            batch = game.batch,
+            shapes = game.shapes,
+            proj = proj,
+            w = w,
+            h = h,
+            fileName = "master_league.png",
+            fallbackColor = Palette.BG_DARK,
+            scrimAlpha = 0.58f
+        )
+
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+
+        val hasBgPng = ScreenArt.get("master_league.png") != null
         val ml = game.masterLeague
         val isMatchday = ml != null && MasterLeagueCalendarOps.isMatchday(ml)
         val lgName = selectedLeague
@@ -799,11 +818,25 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val actionTotalW = (w - margin - actionX).coerceAtLeast(160f)
         val mlFixture = if (mode == 1 && ml != null) ml.userFixture() else null
 
+        val headerCrestCx = w - 44f
+        val headerCrestCy = h - headerH / 2f
+        val hasHeaderBadgePng = ml != null && ScreenArt.getTeamBadge(ml.playerTeam.name, ml.playerTeam.short) != null
+
+        val fixCy = fixtureY + 15f
+        val leftCrestX = margin + 26f
+        val rightCrestX = w - margin - 26f
+        val fixHomeTeam = mlFixture?.first
+        val fixAwayTeam = mlFixture?.second
+        val hasFixHomePng = fixHomeTeam != null && ScreenArt.getTeamBadge(fixHomeTeam.name, fixHomeTeam.short) != null
+        val hasFixAwayPng = fixAwayTeam != null && ScreenArt.getTeamBadge(fixAwayTeam.name, fixAwayTeam.short) != null
+
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        roundedGradient(game.shapes, 0f, 0f, w, h, 0f,
-            Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18)
+        if (!hasBgPng) {
+            roundedGradient(game.shapes, 0f, 0f, w, h, 0f,
+                Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18)
+        }
 
         if (mode == 0 && lgName == null) {
             var y = h - headerH - 20f - 76f + scroll.offset
@@ -828,12 +861,18 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 val x = margin + col * (tileW + tileGap)
                 val y = listTop - tileH - row * (tileH + tileGap) + scroll.offset
                 if (y + tileH > 20f && y < listTop) {
-                    teamRects.add(Rectangle(x, y, tileW, tileH) to team)
+                    val badgeR = 18f
+                    val badgeCx = x + 36f
+                    val badgeCy = y + tileH / 2f
+                    teamRects.add(TeamTileSlot(Rectangle(x, y, tileW, tileH), team, badgeCx, badgeCy, badgeR))
                     val isPressed = pressedKey == "team:${team.name}"
                     val bg = if (isPressed) Palette.SURFACE.cpy().lerp(Color.BLACK, 0.2f) else Palette.SURFACE
                     Ui.shadow(game.shapes, x, y, tileW, tileH, 12f, if (isPressed) 0.14f else 0.30f)
                     Ui.roundedRectBordered(game.shapes, x, y, tileW, tileH, 12f, bg, Palette.BORDER, 2f)
                     Ui.roundedRectFilled(game.shapes, x + 6f, y + 10f, 8f, tileH - 20f, 4f, team.primary)
+                    if (ScreenArt.getTeamBadge(team.name, team.short) == null) {
+                        Ui.roundedRectFilled(game.shapes, badgeCx - 5f, y + 16f, 8f, tileH - 32f, 4f, team.primary)
+                    }
                     val bx = x + tileW - 14f - 60f
                     val by = y + (tileH - 40f) / 2f
                     Ui.roundedRectFilled(game.shapes, bx, by, 60f, 40f, 10f, ratingTier(team.overall))
@@ -906,14 +945,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 }
             }
 
-            if (mlFixture != null) {
-                val fixCy = fixtureY + 15f
-                val playerTeam = ml.playerTeam
-                val isPlayerHome = mlFixture.first.name == playerTeam.name
-                val oppTeam = if (isPlayerHome) mlFixture.second else mlFixture.first
-                val leftCrestX = margin + 26f
-                val rightCrestX = w - margin - 26f
-
+            if (mlFixture != null && fixHomeTeam != null && fixAwayTeam != null) {
                 Ui.shadow(game.shapes, margin, fixtureY, w - margin * 2f, fixtureH, 12f, 0.30f)
                 Ui.roundedRectBordered(game.shapes, margin, fixtureY, w - margin * 2f, fixtureH, 12f, Palette.SURFACE, Palette.BORDER, 2f)
                 Ui.roundedRectFilled(game.shapes, margin + 3f, fixtureY + 8f, 4f, fixtureH - 16f, 2f, Palette.ACCENT_GOLD)
@@ -924,15 +956,19 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 val pillY = fixtureY + fixtureH - pillH - 3f
                 Ui.roundedRectFilled(game.shapes, pillX, pillY, pillW, pillH, 6f, Color(0.04f, 0.07f, 0.13f, 0.85f))
 
-                game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-                game.shapes.circle(leftCrestX, fixCy, 18f, 22)
-                game.shapes.color = playerTeam.primary
-                game.shapes.circle(leftCrestX, fixCy, 16f, 22)
+                if (!hasFixHomePng) {
+                    game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                    game.shapes.circle(leftCrestX, fixCy, 18f, 22)
+                    game.shapes.color = fixHomeTeam.primary
+                    game.shapes.circle(leftCrestX, fixCy, 16f, 22)
+                }
 
-                game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-                game.shapes.circle(rightCrestX, fixCy, 18f, 22)
-                game.shapes.color = oppTeam.primary
-                game.shapes.circle(rightCrestX, fixCy, 16f, 22)
+                if (!hasFixAwayPng) {
+                    game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                    game.shapes.circle(rightCrestX, fixCy, 18f, 22)
+                    game.shapes.color = fixAwayTeam.primary
+                    game.shapes.circle(rightCrestX, fixCy, 16f, 22)
+                }
             }
 
             transfersRect.set(btn1X, btnY, tBtnW, btnH)
@@ -994,12 +1030,12 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         Ui.roundedRectBordered(game.shapes, backRect.x, backRect.y + backYOff, backRect.width, backRect.height, 10f, backBg, Palette.BORDER, 2f)
 
         if (mode == 1 && ml != null) {
-            val crestCx = w - 44f
-            val crestCy = h - headerH / 2f
-            game.shapes.color = Color(1f, 1f, 1f, 0.25f)
-            game.shapes.circle(crestCx, crestCy, 24f, 26)
-            game.shapes.color = ml.playerTeam.primary
-            game.shapes.circle(crestCx, crestCy, 21f, 26)
+            if (!hasHeaderBadgePng) {
+                game.shapes.color = Color(1f, 1f, 1f, 0.25f)
+                game.shapes.circle(headerCrestCx, headerCrestCy, 24f, 26)
+                game.shapes.color = ml.playerTeam.primary
+                game.shapes.circle(headerCrestCx, headerCrestCy, 21f, 26)
+            }
 
             activeToast?.let { toast ->
                 val toastW = 410f
@@ -1018,6 +1054,12 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
 
         game.shapes.end()
 
+        // ============ BADGES + TEXT ============
+        var drewHeaderBadgePng = false
+        var drewFixHomePng = false
+        var drewFixAwayPng = false
+        val drewTileBadge = BooleanArray(teamRects.size)
+
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
@@ -1027,9 +1069,22 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 drawRight(">>", rect.x + rect.width - 20f, rect.y + rect.height / 2f, 1.4f, Color(1f, 1f, 1f, 0.5f))
             }
         } else if (mode == 0 && lgName != null) {
-            teamRects.forEach { (rect, team) ->
-                drawLeft(fitText(team.name, rect.width - 110f, 1.05f), rect.x + 22f, rect.y + rect.height - 26f, 1.05f, Palette.TEXT_PRIMARY)
-                drawLeft("ATK ${team.attack}  MID ${team.midfield}  DEF ${team.defense}", rect.x + 22f, rect.y + 26f, 0.72f, Palette.TEXT_MUTED)
+            teamRects.forEachIndexed { idx, slot ->
+                drewTileBadge[idx] = ScreenArt.drawTeamBadge(
+                    batch = game.batch,
+                    teamName = slot.team.name,
+                    cx = slot.badgeCx,
+                    cy = slot.badgeCy,
+                    r = slot.badgeR,
+                    shortCode = slot.team.short
+                )
+            }
+            teamRects.forEachIndexed { idx, slot ->
+                val rect = slot.rect
+                val team = slot.team
+                val textX = if (drewTileBadge[idx]) rect.x + 62f else rect.x + 22f
+                drawLeft(fitText(team.name, rect.width - (textX - rect.x) - 86f, 1.05f), textX, rect.y + rect.height - 26f, 1.05f, Palette.TEXT_PRIMARY)
+                drawLeft("ATK ${team.attack}  MID ${team.midfield}  DEF ${team.defense}", textX, rect.y + 26f, 0.72f, Palette.TEXT_MUTED)
                 val bx = rect.x + rect.width - 14f - 60f
                 drawCentered("${team.overall}", bx + 30f, rect.y + rect.height / 2f, 1.1f, Color(0.08f, 0.10f, 0.14f, 1f))
             }
@@ -1094,18 +1149,36 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
                 }
             }
 
-            if (mlFixture != null) {
-                val fixCy = fixtureY + 15f
+            if (mlFixture != null && fixHomeTeam != null && fixAwayTeam != null) {
                 val playerTeam = ml.playerTeam
-                val isPlayerHome = mlFixture.first.name == playerTeam.name
-                val oppTeam = if (isPlayerHome) mlFixture.second else mlFixture.first
-                val leftCrestX = margin + 26f
-                val rightCrestX = w - margin - 26f
+                val isPlayerHome = fixHomeTeam.name == playerTeam.name
+                val oppTeam = if (isPlayerHome) fixAwayTeam else fixHomeTeam
 
-                val pb = playerTeam.primary.r + playerTeam.primary.g + playerTeam.primary.b
-                drawCentered(playerTeam.short, leftCrestX, fixCy, 0.55f, if (pb > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
-                val ob = oppTeam.primary.r + oppTeam.primary.g + oppTeam.primary.b
-                drawCentered(oppTeam.short, rightCrestX, fixCy, 0.55f, if (ob > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
+                drewFixHomePng = ScreenArt.drawTeamBadge(
+                    batch = game.batch,
+                    teamName = playerTeam.name,
+                    cx = leftCrestX,
+                    cy = fixCy,
+                    r = 18f,
+                    shortCode = playerTeam.short
+                )
+                drewFixAwayPng = ScreenArt.drawTeamBadge(
+                    batch = game.batch,
+                    teamName = oppTeam.name,
+                    cx = rightCrestX,
+                    cy = fixCy,
+                    r = 18f,
+                    shortCode = oppTeam.short
+                )
+
+                if (!drewFixHomePng) {
+                    val pb = playerTeam.primary.r + playerTeam.primary.g + playerTeam.primary.b
+                    drawCentered(playerTeam.short, leftCrestX, fixCy, 0.55f, if (pb > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
+                }
+                if (!drewFixAwayPng) {
+                    val ob = oppTeam.primary.r + oppTeam.primary.g + oppTeam.primary.b
+                    drawCentered(oppTeam.short, rightCrestX, fixCy, 0.55f, if (ob > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
+                }
 
                 val availW = w / 2f - margin - 90f
                 drawLeft(fitText(playerTeam.name, availW, 0.95f), leftCrestX + 22f, fixCy, 0.95f, Palette.TEXT_PRIMARY)
@@ -1150,12 +1223,20 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         drawCentered("<", backRect.x + backRect.width / 2f, backRect.y + backYOff + backRect.height / 2f, 1.4f, Palette.TEXT_PRIMARY)
 
         if (mode == 1 && ml != null) {
-            val crestCx = w - 44f
-            val crestCy = h - headerH / 2f
-            val cb = ml.playerTeam.primary.r + ml.playerTeam.primary.g + ml.playerTeam.primary.b
-            drawCentered(ml.playerTeam.short, crestCx, crestCy, 0.62f, if (cb > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
-            drawRight(fitText(ml.playerTeam.name, 240f, 0.95f), crestCx - 30f, crestCy + 11f, 0.95f, Palette.TEXT_PRIMARY)
-            drawRight("OVR ${ml.playerTeam.overall}", crestCx - 30f, crestCy - 11f, 0.70f, Palette.ACCENT_GOLD)
+            drewHeaderBadgePng = ScreenArt.drawTeamBadge(
+                batch = game.batch,
+                teamName = ml.playerTeam.name,
+                cx = headerCrestCx,
+                cy = headerCrestCy,
+                r = 22f,
+                shortCode = ml.playerTeam.short
+            )
+            if (!drewHeaderBadgePng) {
+                val cb = ml.playerTeam.primary.r + ml.playerTeam.primary.g + ml.playerTeam.primary.b
+                drawCentered(ml.playerTeam.short, headerCrestCx, headerCrestCy, 0.62f, if (cb > 1.6f) Color(0.06f, 0.08f, 0.12f, 1f) else Color.WHITE)
+            }
+            drawRight(fitText(ml.playerTeam.name, 240f, 0.95f), headerCrestCx - 30f, headerCrestCy + 11f, 0.95f, Palette.TEXT_PRIMARY)
+            drawRight("OVR ${ml.playerTeam.overall}", headerCrestCx - 30f, headerCrestCy - 11f, 0.70f, Palette.ACCENT_GOLD)
         }
 
         game.font.data.setScale(1f)
@@ -1316,7 +1397,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         val ls = ml.allLeagues[leagueName] ?: return
         val sorted = ml.standingsSorted(leagueName)
         val rowsTop = listTop - headerH
-        val colX = floatArrayOf(margin + 20f, margin + 100f, w - 580f, w - 510f, w - 440f, w - 370f, w - 290f, w - 210f, w - 130f, w - 60f)
+        val colX = floatArrayOf(margin + 20f, margin + 108f, w - 580f, w - 510f, w - 440f, w - 370f, w - 290f, w - 210f, w - 130f, w - 60f)
         drawCentered("#", colX[0], listTop - headerH / 2f, 0.75f, Palette.TEXT_MUTED)
         drawLeft("TEAM", colX[1], listTop - headerH / 2f, 0.75f, Palette.TEXT_MUTED)
         listOf("P", "W", "D", "L", "GF", "GA", "GD", "PTS").forEachIndexed { j, lbl ->
@@ -1332,8 +1413,20 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             val rank = i + 1
             val isPlayer = leagueName == ml.userLeagueName && row.teamIdx == ls.playerTeamIdx
             val textY = (clipBottom + clipTop) / 2f
+            val badgeCx = margin + 56f
+            val drewPng = ScreenArt.drawTeamBadge(
+                batch = game.batch,
+                teamName = row.team.name,
+                cx = badgeCx,
+                cy = textY,
+                r = 11f,
+                shortCode = row.team.short
+            )
+            if (!drewPng) {
+                drawCentered(row.team.short, badgeCx, textY, 0.56f, row.team.primary)
+            }
             drawCentered("$rank", colX[0], textY, 0.95f, if (isPlayer) Palette.ACCENT_GOLD else zoneColor(rank, sorted.size))
-            drawLeft(fitText(row.team.name, 540f, 0.95f), colX[1], textY, 0.95f, if (isPlayer) Palette.ACCENT_GOLD else Palette.TEXT_PRIMARY)
+            drawLeft(fitText(row.team.name, 520f, 0.95f), colX[1], textY, 0.95f, if (isPlayer) Palette.ACCENT_GOLD else Palette.TEXT_PRIMARY)
             drawCentered("${row.played}", colX[2], textY, 0.90f, Palette.TEXT_PRIMARY)
             drawCentered("${row.won}", colX[3], textY, 0.90f, Palette.TEXT_PRIMARY)
             drawCentered("${row.drawn}", colX[4], textY, 0.90f, Palette.TEXT_PRIMARY)
@@ -1461,7 +1554,7 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
             rows.add(InfoRow(2, leagueName, "", Color(0.78f, 0.85f, 0.9f, 1f)))
             ml.standingsSorted(leagueName).take(4).forEachIndexed { idx, r ->
                 val gdStr = if (r.gd >= 0) "+${r.gd}" else "${r.gd}"
-                rows.add(InfoRow(3, "${idx + 1}. ${r.team.name}", "${r.points} pts · GD $gdStr", r.team.primary))
+                rows.add(InfoRow(3, "${idx + 1}. ${r.team.name}", "${r.points} pts · GD $gdStr", r.team.primary, r.team))
             }
         }
         return rows
@@ -1485,8 +1578,26 @@ class MasterLeagueScreen(private val game: UdlGame) : Screen {
         for (row in rows) {
             val h = if (row.kind == 0) 28f else 24f
             if (y - h >= contentBottom && y <= listTop) {
-                drawLeft(row.text1, margin + 16f, y - h / 2f, 0.8f, row.color)
-                if (row.text2.isNotEmpty()) drawRight(row.text2, w - margin - 20f, y - h / 2f, 0.7f, Palette.TEXT_MUTED)
+                val cy = y - h / 2f
+                val team = row.team
+                if (team != null) {
+                    val badgeCx = margin + 28f
+                    val drewPng = ScreenArt.drawTeamBadge(
+                        batch = game.batch,
+                        teamName = team.name,
+                        cx = badgeCx,
+                        cy = cy,
+                        r = 9f,
+                        shortCode = team.short
+                    )
+                    if (!drewPng) {
+                        drawCentered(team.short, badgeCx, cy, 0.50f, team.primary)
+                    }
+                    drawLeft(row.text1, margin + 46f, cy, 0.8f, Palette.TEXT_PRIMARY)
+                } else {
+                    drawLeft(row.text1, margin + 16f, cy, 0.8f, row.color)
+                }
+                if (row.text2.isNotEmpty()) drawRight(row.text2, w - margin - 20f, cy, 0.7f, Palette.TEXT_MUTED)
             }
             y -= h
         }
