@@ -410,7 +410,10 @@ class MenuScreen(private val game: UdlGame) : Screen {
 
         val badgeCx = managerX + 24f
         val badgeCy = h - topBarH + topBarH / 2f
-        drawShieldBadge(game.shapes, badgeCx, badgeCy, 20f, team.primary)
+        val hasBadgePng = ScreenArt.getTeamBadge(team.name, team.short) != null
+        if (!hasBadgePng) {
+            drawShieldBadge(game.shapes, badgeCx, badgeCy, 20f, team.primary)
+        }
         for (i in 0 until 5) {
             game.shapes.setColor(1f, 0.86f, 0.2f, 1f)
             drawStar(game.shapes, managerX + 56f + i * 15f, h - 59f, 6.5f, 2.9f)
@@ -427,7 +430,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         }
         game.shapes.end()
 
-        // Draw card images where uploaded
+        // Draw card images and uploaded club badge PNGs
         game.batch.projectionMatrix = proj
         game.batch.begin()
         for ((idx, c) in laid.withIndex()) {
@@ -435,6 +438,14 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 ScreenArt.drawCardArt(game.batch, c.x, c.y, c.w, c.h, c.spec.artFile, scrimAlpha = 0.14f)
             }
         }
+        val drewBadgePng = ScreenArt.drawTeamBadge(
+            batch = game.batch,
+            teamName = team.name,
+            cx = badgeCx,
+            cy = badgeCy,
+            r = 20f,
+            shortCode = team.short
+        )
         game.batch.end()
 
         // Header bands, footers, emblems, pressed overlay & ticker
@@ -558,7 +569,9 @@ class MenuScreen(private val game: UdlGame) : Screen {
 
         drawFitted("MANAGER", managerX + 56f, h - 24f, 0.72f, Color(0.8f, 0.86f, 0.92f, 1f), managerW - 60f)
         drawFitted(team.name, managerX + 56f, h - 42f, 0.9f, Color.WHITE, managerW - 60f)
-        drawTextCentered(team.short, badgeCx, badgeCy, 0.72f, Color.WHITE)
+        if (!drewBadgePng) {
+            drawTextCentered(team.short, badgeCx, badgeCy, 0.72f, Color.WHITE)
+        }
 
         for (c in laid) {
             val row3 = !c.big && c.h <= 150f
