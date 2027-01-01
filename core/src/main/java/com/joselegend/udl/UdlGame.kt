@@ -76,6 +76,7 @@ class SplashScreen(private val game: UdlGame) : Screen {
     private var buttonH = 88f
 
     private var logoTex: Texture? = null
+    private var logoLoadError: String? = null
     private var initStarted = false
     private var assetsReady = false
     private var pressed = false
@@ -92,12 +93,20 @@ class SplashScreen(private val game: UdlGame) : Screen {
     }
 
     private fun ensureLogoLoaded() {
-        if (logoTex == null && Gdx.files.internal("logo.png").exists()) {
-            logoTex = runCatching {
-                Texture(Gdx.files.internal("logo.png")).apply {
-                    setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
-                }
-            }.getOrNull()
+        if (logoTex != null) return
+        val handle = Gdx.files.internal("logo.png")
+        if (!handle.exists()) {
+            logoLoadError = "Missing assets/logo.png"
+            return
+        }
+        try {
+            logoTex = Texture(handle).apply {
+                setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+            }
+            logoLoadError = null
+        } catch (e: Exception) {
+            logoLoadError = e.message ?: "Texture decode failed"
+            logoTex = null
         }
     }
 
@@ -148,22 +157,20 @@ class SplashScreen(private val game: UdlGame) : Screen {
         game.camera.update()
         val proj = game.camera.combined
 
-        // 1. Full-bleed launch image (cover-fit so there are no side bars)
+        // 1. True full-bleed launch image
         game.batch.projectionMatrix = proj
         game.batch.begin()
-        logoTex?.let { tex ->
-            val screenAspect = w / h
-            val texAspect = tex.width.toFloat() / tex.height.toFloat()
-            val drawW: Float
-            val drawH: Float
-            if (texAspect > screenAspect) {
-                drawH = h
-                drawW = h * texAspect
-            } else {
-                drawW = w
-                drawH = w / texAspect
-            }
-            game.batch.draw(tex, (w - drawW) / 2f, (h - drawH) / 2f, drawW, drawH)
+        val tex = logoTex
+        if (tex != null) {
+            game.batch.draw(tex, 0f, 0f, w, h)
+        } else if (logoLoadError != null) {
+            drawScaledCentered(
+                "LOGO ERR: ${logoLoadError!!.take(36)}",
+                w / 2f,
+                h * 0.62f,
+                1.1f,
+                Color.YELLOW
+            )
         }
         game.batch.end()
 
@@ -234,7 +241,9 @@ class SplashScreen(private val game: UdlGame) : Screen {
 
     override fun pause() {}
     override fun resume() {}
-    override fun hide() {}
+    override fun hide() {
+        dispose()
+    }
 
     override fun dispose() {
         logoTex?.dispose()
