@@ -10,7 +10,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.ExtendViewport
-import kotlin.math.min
+import kotlin.math.abs
 
 class CareerScreen(private val game: UdlGame) : Screen {
     private val viewport = ExtendViewport(1280f, 720f, game.camera)
@@ -45,7 +45,7 @@ class CareerScreen(private val game: UdlGame) : Screen {
 
             override fun touchDragged(screenX: Int, screenY: Int, pointer: Int): Boolean {
                 Ui.toWorld(viewport, screenX, screenY, tmp)
-                if (kotlin.math.abs(tmp.x - downX) > 10f || kotlin.math.abs(tmp.y - downY) > 10f) {
+                if (abs(tmp.x - downX) > 10f || abs(tmp.y - downY) > 10f) {
                     touchMoved = true
                     backPressed = false
                 }
@@ -61,18 +61,27 @@ class CareerScreen(private val game: UdlGame) : Screen {
     }
 
     override fun render(delta: Float) {
-        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-
-        Gdx.gl.glEnable(GL20.GL_BLEND)
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
-
         game.camera.update()
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
         val c = game.career
 
+        ScreenArt.drawScreenBackground(
+            batch = game.batch,
+            shapes = game.shapes,
+            proj = proj,
+            w = w,
+            h = h,
+            fileName = "career.png",
+            fallbackColor = Palette.BG_DARK,
+            scrimAlpha = 0.62f
+        )
+
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+
+        val hasBgPng = ScreenArt.get("career.png") != null
         val headerH = 92f
         val margin = 40f
         val gap = 20f
@@ -100,9 +109,10 @@ class CareerScreen(private val game: UdlGame) : Screen {
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        // Background
-        game.shapes.color = Palette.BG_DARK
-        game.shapes.rect(0f, 0f, w, h)
+        if (!hasBgPng) {
+            game.shapes.color = Palette.BG_DARK
+            game.shapes.rect(0f, 0f, w, h)
+        }
 
         // Subtle stadium glow behind header
         Ui.roundedRectFilled(
@@ -147,16 +157,30 @@ class CareerScreen(private val game: UdlGame) : Screen {
 
         game.shapes.end()
 
-        // ====================== BATCH TEXT ======================
+        // ====================== BATCH ART + TEXT ======================
         game.batch.projectionMatrix = proj
         game.batch.begin()
 
         // Header title
         drawCentered("CAREER", w / 2f, h - headerH / 2f + 12f, 2.0f, Palette.TEXT_PRIMARY)
 
-        // Header subtitle
+        // Header subtitle + club badge
         val subtitle = "${team.name}  ·  ${team.short}"
-        drawCentered(subtitle, w / 2f, h - headerH / 2f - 22f, 0.85f, Palette.TEXT_MUTED)
+        game.font.data.setScale(0.85f)
+        layout.setText(game.font, subtitle)
+        game.font.data.setScale(1f)
+        val subY = h - headerH / 2f - 22f
+        val badgeR = 12f
+        val badgeX = w / 2f - layout.width / 2f - badgeR - 10f
+        ScreenArt.drawTeamBadge(
+            batch = game.batch,
+            teamName = team.name,
+            cx = badgeX,
+            cy = subY,
+            r = badgeR,
+            shortCode = team.short
+        )
+        drawCentered(subtitle, w / 2f, subY, 0.85f, Palette.TEXT_MUTED)
 
         // Back chevron
         drawCentered("<", backRect.x + backRect.width / 2f, backRect.y + backYOff + backRect.height / 2f, 1.5f, Palette.TEXT_PRIMARY)
