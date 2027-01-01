@@ -505,16 +505,26 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
 
     override fun render(delta: Float) {
         scroll.update(delta)
-        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-        Gdx.gl.glEnable(GL20.GL_BLEND)
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
-
         game.camera.update()
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
 
+        ScreenArt.drawScreenBackground(
+            batch = game.batch,
+            shapes = game.shapes,
+            proj = proj,
+            w = w,
+            h = h,
+            fileName = "tournaments.png",
+            fallbackColor = Palette.BG_DARK,
+            scrimAlpha = 0.58f
+        )
+
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+
+        val hasBgPng = ScreenArt.get("tournaments.png") != null
         val contentTop = h - headerH - 20f
         val contentBottom = 20f
 
@@ -578,12 +588,19 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
         exitRect.set(0f, 0f, 0f, 0f)
         backRect.set(16f, h - headerH + 8f, 56f, 54f)
 
+        val headerCrestCx = w - 44f
+        val headerCrestCy = h - headerH / 2f
+        val hasHeaderBadgePng = (mode == 2 || mode == 3) && state != null &&
+            ScreenArt.getTeamBadge(state!!.playerTeam.name, state!!.playerTeam.short) != null
+
         try {
             // ============ SHAPES ============
             beginShapes(proj)
             try {
-                roundedGradient(game.shapes, 0f, 0f, w, h, 0f,
-                    Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18)
+                if (!hasBgPng) {
+                    roundedGradient(game.shapes, 0f, 0f, w, h, 0f,
+                        Color(0.10f, 0.15f, 0.24f, 1f), Color(0.05f, 0.08f, 0.14f, 1f), 18)
+                }
 
                 when (mode) {
                     0 -> {
@@ -637,12 +654,14 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                                 val bx = x + tileW - 14f - 58f
                                 val by = y + (tileH - 38f) / 2f
                                 Ui.roundedRectFilled(game.shapes, bx, by, 58f, 38f, 10f, ratingTier(team.overall))
-                                val crestCx = x + 46f
-                                val crestCy = y + tileH / 2f
-                                game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-                                game.shapes.circle(crestCx, crestCy, 23f, 26)
-                                game.shapes.color = team.primary
-                                game.shapes.circle(crestCx, crestCy, 21f, 26)
+                                if (ScreenArt.getTeamBadge(team.name, team.short) == null) {
+                                    val crestCx = x + 46f
+                                    val crestCy = y + tileH / 2f
+                                    game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                                    game.shapes.circle(crestCx, crestCy, 23f, 26)
+                                    game.shapes.color = team.primary
+                                    game.shapes.circle(crestCx, crestCy, 21f, 26)
+                                }
                             }
                         }
                     }
@@ -686,14 +705,18 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                                 val crestCy = rect.y + cardH / 2f
                                 val leftCrestX = rect.x + 46f
                                 val rightCrestX = rect.x + rect.width - 46f
-                                game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-                                game.shapes.circle(leftCrestX, crestCy, 18f, 22)
-                                game.shapes.color = m.home.primary
-                                game.shapes.circle(leftCrestX, crestCy, 16f, 22)
-                                game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-                                game.shapes.circle(rightCrestX, crestCy, 18f, 22)
-                                game.shapes.color = m.away.primary
-                                game.shapes.circle(rightCrestX, crestCy, 16f, 22)
+                                if (ScreenArt.getTeamBadge(m.home.name, m.home.short) == null) {
+                                    game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                                    game.shapes.circle(leftCrestX, crestCy, 18f, 22)
+                                    game.shapes.color = m.home.primary
+                                    game.shapes.circle(leftCrestX, crestCy, 16f, 22)
+                                }
+                                if (ScreenArt.getTeamBadge(m.away.name, m.away.short) == null) {
+                                    game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                                    game.shapes.circle(rightCrestX, crestCy, 18f, 22)
+                                    game.shapes.color = m.away.primary
+                                    game.shapes.circle(rightCrestX, crestCy, 16f, 22)
+                                }
 
                                 if (isPlayer && !m.played) {
                                     playRect.set(rect.x + rect.width / 2f - 130f, rect.y - 58f, 260f, 52f)
@@ -732,14 +755,18 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                                     val crestCy = matchY + 60f
                                     val leftCrestX = margin + 44f
                                     val rightCrestX = w - margin - 44f
-                                    game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-                                    game.shapes.circle(leftCrestX, crestCy, 22f, 22)
-                                    game.shapes.color = m.home.primary
-                                    game.shapes.circle(leftCrestX, crestCy, 20f, 22)
-                                    game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-                                    game.shapes.circle(rightCrestX, crestCy, 22f, 22)
-                                    game.shapes.color = m.away.primary
-                                    game.shapes.circle(rightCrestX, crestCy, 20f, 22)
+                                    if (ScreenArt.getTeamBadge(m.home.name, m.home.short) == null) {
+                                        game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                                        game.shapes.circle(leftCrestX, crestCy, 22f, 22)
+                                        game.shapes.color = m.home.primary
+                                        game.shapes.circle(leftCrestX, crestCy, 20f, 22)
+                                    }
+                                    if (ScreenArt.getTeamBadge(m.away.name, m.away.short) == null) {
+                                        game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                                        game.shapes.circle(rightCrestX, crestCy, 22f, 22)
+                                        game.shapes.color = m.away.primary
+                                        game.shapes.circle(rightCrestX, crestCy, 20f, 22)
+                                    }
 
                                     playRect.set(w / 2f - 140f, 60f, 280f, 64f)
                                     val topC = if (playPressed) Color(0.16f, 0.56f, 0.24f, 1f) else Color(0.24f, 0.76f, 0.34f, 1f)
@@ -788,19 +815,17 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                 Ui.roundedRectBordered(game.shapes, backRect.x, backRect.y + backYOff,
                     backRect.width, backRect.height, 10f, backBg, Palette.BORDER, 2f)
 
-                if ((mode == 2 || mode == 3) && state != null) {
-                    val crestCx = w - 44f
-                    val crestCy = h - headerH / 2f
+                if ((mode == 2 || mode == 3) && state != null && !hasHeaderBadgePng) {
                     game.shapes.color = Color(1f, 1f, 1f, 0.25f)
-                    game.shapes.circle(crestCx, crestCy, 24f, 26)
+                    game.shapes.circle(headerCrestCx, headerCrestCy, 24f, 26)
                     game.shapes.color = state!!.playerTeam.primary
-                    game.shapes.circle(crestCx, crestCy, 21f, 26)
+                    game.shapes.circle(headerCrestCx, headerCrestCy, 21f, 26)
                 }
             } finally {
                 endShapes()
             }
 
-            // ============ TEXT ============
+            // ============ BADGES + TEXT ============
             beginBatch(proj)
             try {
                 when (mode) {
@@ -821,8 +846,19 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                     1 -> {
                         itemRects.forEach { (rect, item) ->
                             val team = item as? Team ?: return@forEach
-                            drawCentered(team.short, rect.x + 46f, rect.y + rect.height / 2f,
-                                0.55f, contrastText(team.primary))
+                            val crestCx = rect.x + 46f
+                            val crestCy = rect.y + rect.height / 2f
+                            val drewPng = ScreenArt.drawTeamBadge(
+                                batch = game.batch,
+                                teamName = team.name,
+                                cx = crestCx,
+                                cy = crestCy,
+                                r = 21f,
+                                shortCode = team.short
+                            )
+                            if (!drewPng) {
+                                drawCentered(team.short, crestCx, crestCy, 0.55f, contrastText(team.primary))
+                            }
                             drawLeft(fitText(team.name, rect.width - 160f, 0.95f), rect.x + 82f,
                                 rect.y + rect.height - 34f, 0.95f, Palette.TEXT_PRIMARY)
                             drawLeft(fitText("${team.league}  ·  ${team.country}", rect.width - 160f, 0.68f),
@@ -860,8 +896,28 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                                 val leftCrestX = margin + 46f
                                 val rightCrestX = w - margin - 46f
 
-                                drawCentered(m.home.short, leftCrestX, cardCy, 0.55f, contrastText(m.home.primary))
-                                drawCentered(m.away.short, rightCrestX, cardCy, 0.55f, contrastText(m.away.primary))
+                                val drewHome = ScreenArt.drawTeamBadge(
+                                    batch = game.batch,
+                                    teamName = m.home.name,
+                                    cx = leftCrestX,
+                                    cy = cardCy,
+                                    r = 17f,
+                                    shortCode = m.home.short
+                                )
+                                val drewAway = ScreenArt.drawTeamBadge(
+                                    batch = game.batch,
+                                    teamName = m.away.name,
+                                    cx = rightCrestX,
+                                    cy = cardCy,
+                                    r = 17f,
+                                    shortCode = m.away.short
+                                )
+                                if (!drewHome) {
+                                    drawCentered(m.home.short, leftCrestX, cardCy, 0.55f, contrastText(m.home.primary))
+                                }
+                                if (!drewAway) {
+                                    drawCentered(m.away.short, rightCrestX, cardCy, 0.55f, contrastText(m.away.primary))
+                                }
 
                                 val nameAvailW = w / 2f - margin - 90f
                                 drawLeft(fitText(m.home.name, nameAvailW, 0.95f),
@@ -901,8 +957,28 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
                                     val crestCy = matchY + 60f
                                     val leftCrestX = margin + 44f
                                     val rightCrestX = w - margin - 44f
-                                    drawCentered(m.home.short, leftCrestX, crestCy, 0.62f, contrastText(m.home.primary))
-                                    drawCentered(m.away.short, rightCrestX, crestCy, 0.62f, contrastText(m.away.primary))
+                                    val drewHome = ScreenArt.drawTeamBadge(
+                                        batch = game.batch,
+                                        teamName = m.home.name,
+                                        cx = leftCrestX,
+                                        cy = crestCy,
+                                        r = 21f,
+                                        shortCode = m.home.short
+                                    )
+                                    val drewAway = ScreenArt.drawTeamBadge(
+                                        batch = game.batch,
+                                        teamName = m.away.name,
+                                        cx = rightCrestX,
+                                        cy = crestCy,
+                                        r = 21f,
+                                        shortCode = m.away.short
+                                    )
+                                    if (!drewHome) {
+                                        drawCentered(m.home.short, leftCrestX, crestCy, 0.62f, contrastText(m.home.primary))
+                                    }
+                                    if (!drewAway) {
+                                        drawCentered(m.away.short, rightCrestX, crestCy, 0.62f, contrastText(m.away.primary))
+                                    }
 
                                     val availW = w / 2f - margin - 100f
                                     drawLeft(fitText(m.home.name, availW, 1.05f), leftCrestX + 26f, crestCy, 1.05f, Palette.TEXT_PRIMARY)
@@ -933,11 +1009,19 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
 
                 if ((mode == 2 || mode == 3) && state != null) {
                     val pt = state!!.playerTeam
-                    val crestCx = w - 44f
-                    val crestCy = h - headerH / 2f
-                    drawCentered(pt.short, crestCx, crestCy, 0.62f, contrastText(pt.primary))
-                    drawRight(fitText(pt.name, 240f, 0.95f), crestCx - 30f, crestCy + 11f, 0.95f, Palette.TEXT_PRIMARY)
-                    drawRight("OVR ${pt.overall}", crestCx - 30f, crestCy - 11f, 0.70f, Palette.ACCENT_GOLD)
+                    val drewHeader = ScreenArt.drawTeamBadge(
+                        batch = game.batch,
+                        teamName = pt.name,
+                        cx = headerCrestCx,
+                        cy = headerCrestCy,
+                        r = 22f,
+                        shortCode = pt.short
+                    )
+                    if (!drewHeader) {
+                        drawCentered(pt.short, headerCrestCx, headerCrestCy, 0.62f, contrastText(pt.primary))
+                    }
+                    drawRight(fitText(pt.name, 240f, 0.95f), headerCrestCx - 30f, headerCrestCy + 11f, 0.95f, Palette.TEXT_PRIMARY)
+                    drawRight("OVR ${pt.overall}", headerCrestCx - 30f, headerCrestCy - 11f, 0.70f, Palette.ACCENT_GOLD)
                 }
             } finally {
                 endBatch()
@@ -1066,10 +1150,12 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             game.shapes.color = rankCol
             game.shapes.circle(x + 28f, badgeCy, 12f, 22)
 
-            game.shapes.color = Color(1f, 1f, 1f, 0.22f)
-            game.shapes.circle(x + 62f, badgeCy, 14f, 22)
-            game.shapes.color = entry.team.primary
-            game.shapes.circle(x + 62f, badgeCy, 12f, 22)
+            if (ScreenArt.getTeamBadge(entry.team.name, entry.team.short) == null) {
+                game.shapes.color = Color(1f, 1f, 1f, 0.22f)
+                game.shapes.circle(x + 62f, badgeCy, 14f, 22)
+                game.shapes.color = entry.team.primary
+                game.shapes.circle(x + 62f, badgeCy, 12f, 22)
+            }
 
             y -= rowH + 4f
         }
@@ -1089,7 +1175,17 @@ class TournamentsScreen(private val game: UdlGame) : Screen {
             val textY = y - rowH / 2f
 
             drawCentered("${i + 1}", x + 28f, textY, 0.80f, Color(0.06f, 0.08f, 0.12f, 1f))
-            drawCentered(entry.team.short, x + 62f, textY, 0.52f, contrastText(entry.team.primary))
+            val drewBadge = ScreenArt.drawTeamBadge(
+                batch = game.batch,
+                teamName = entry.team.name,
+                cx = x + 62f,
+                cy = textY,
+                r = 13f,
+                shortCode = entry.team.short
+            )
+            if (!drewBadge) {
+                drawCentered(entry.team.short, x + 62f, textY, 0.52f, contrastText(entry.team.primary))
+            }
             drawLeft(fitText(entry.team.name, width - 240f, 0.90f), x + 84f, textY, 0.90f,
                 if (isPlayer) Palette.ACCENT_GOLD else Palette.TEXT_PRIMARY)
 
