@@ -53,6 +53,7 @@ class UdlGame : Game() {
     override fun dispose() {
         masterLeague?.saveToFile()
         SaveManager.saveAll(this)
+        ScreenArt.disposeAll()
         batch.dispose()
         shapes.dispose()
         font.dispose()
