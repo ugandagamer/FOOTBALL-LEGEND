@@ -50,6 +50,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
         val top: Color,
         val bottom: Color,
         val emblem: Emblem,
+        val artFile: String? = null,
         val action: (UdlGame) -> Unit
     )
 
@@ -63,12 +64,12 @@ class MenuScreen(private val game: UdlGame) : Screen {
 
     private val careerCard = CardSpec(
         "CAREER", "Your chance to build the best team on the planet",
-        Color(1f, 0.63f, 0.25f, 1f), Color(0.93f, 0.2f, 0.16f, 1f), Emblem.CAREER
+        Color(1f, 0.63f, 0.25f, 1f), Color(0.93f, 0.2f, 0.16f, 1f), Emblem.CAREER, "career.png"
     ) { it.setScreen(CareerScreen(it)) }
 
     private val quickCard = CardSpec(
         "QUICK MATCH", "Pick teams and play",
-        Color(0.24f, 0.56f, 0.98f, 1f), Color(0.07f, 0.32f, 0.78f, 1f), Emblem.BALL
+        Color(0.24f, 0.56f, 0.98f, 1f), Color(0.07f, 0.32f, 0.78f, 1f), Emblem.BALL, "quick_match.png"
     ) {
         it.matchContext = MatchContext.QUICK
         it.setScreen(MatchSetupScreen(it))
@@ -76,12 +77,12 @@ class MenuScreen(private val game: UdlGame) : Screen {
 
     private val settingsCard = CardSpec(
         "SETTINGS", "Difficulty, duration, camera",
-        Color(0.22f, 0.83f, 0.96f, 1f), Color(0.05f, 0.56f, 0.82f, 1f), Emblem.GEAR
+        Color(0.22f, 0.83f, 0.96f, 1f), Color(0.05f, 0.56f, 0.82f, 1f), Emblem.GEAR, "settings.png"
     ) { it.setScreen(SettingsScreen(it)) }
 
     private val leagueCard = CardSpec(
         "PLAY LEAGUE", "Premier League, La Liga & more",
-        Color(0.25f, 0.68f, 1f, 1f), Color(0.06f, 0.36f, 0.78f, 1f), Emblem.SHIELD
+        Color(0.25f, 0.68f, 1f, 1f), Color(0.06f, 0.36f, 0.78f, 1f), Emblem.SHIELD, "league.png"
     ) { game ->
         val savedLeague = game.leagueState
         if (savedLeague != null && !savedLeague.isComplete()) {
@@ -94,31 +95,30 @@ class MenuScreen(private val game: UdlGame) : Screen {
 
     private val transferCard = CardSpec(
         "TRANSFERS", "Improve your squad",
-        Color(0.98f, 0.34f, 0.36f, 1f), Color(0.78f, 0.09f, 0.15f, 1f), Emblem.CARD
+        Color(0.98f, 0.34f, 0.36f, 1f), Color(0.78f, 0.09f, 0.15f, 1f), Emblem.CARD, "transfers.png"
     ) { it.setScreen(TransferScreen(it)) }
 
     private val tournamentsCard = CardSpec(
         "TOURNAMENTS", "Champions League, World Cup, AFCON",
-        Color(0.2f, 0.26f, 0.4f, 1f), Color(0.08f, 0.11f, 0.19f, 1f), Emblem.CUP
+        Color(0.2f, 0.26f, 0.4f, 1f), Color(0.08f, 0.11f, 0.19f, 1f), Emblem.CUP, "tournaments.png"
     ) { it.setScreen(TournamentsScreen(it)) }
 
     private val teamCard = CardSpec(
         "TEAM MANAGEMENT", "Squad, formation, subs",
-        Color(0.24f, 0.3f, 0.42f, 1f), Color(0.11f, 0.15f, 0.24f, 1f), Emblem.JERSEY
+        Color(0.24f, 0.3f, 0.42f, 1f), Color(0.11f, 0.15f, 0.24f, 1f), Emblem.JERSEY, "team_management.png"
     ) { it.setScreen(TeamManagementScreen(it)) }
 
     private val teamNewsCard = CardSpec(
         "TEAM NEWS", "Every club, squad & formation",
-        Color(0.55f, 0.35f, 0.90f, 1f), Color(0.30f, 0.15f, 0.60f, 1f), Emblem.NEWS
+        Color(0.55f, 0.35f, 0.90f, 1f), Color(0.30f, 0.15f, 0.60f, 1f), Emblem.NEWS, "team_news.png"
     ) { it.setScreen(TeamNewsScreen(it)) }
 
     private val masterCard = CardSpec(
         "MASTER LEAGUE", "Build your dream team",
-        Color(0.96f, 0.76f, 0.28f, 1f), Color(0.72f, 0.5f, 0.12f, 1f), Emblem.CROWN
+        Color(0.96f, 0.76f, 0.28f, 1f), Color(0.72f, 0.5f, 0.12f, 1f), Emblem.CROWN, "master_league.png"
     ) { it.setScreen(MasterLeagueScreen(it)) }
 
     override fun show() {
-        // Refresh ticker cache each time we enter the menu
         val ml = game.masterLeague
         cachedTransfers = if (ml != null) {
             ml.transferLog.takeLast(3).reversed()
@@ -195,16 +195,25 @@ class MenuScreen(private val game: UdlGame) : Screen {
     }
 
     override fun render(delta: Float) {
-        Gdx.gl.glClearColor(Palette.BG_DARK.r, Palette.BG_DARK.g, Palette.BG_DARK.b, 1f)
-        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
-
-        Gdx.gl.glEnable(GL20.GL_BLEND)
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
-
         game.camera.update()
         val proj = game.camera.combined
         val w = viewport.worldWidth
         val h = viewport.worldHeight
+
+        // Menu background image (falls back to Palette.BG_DARK if menu.png is not uploaded yet)
+        ScreenArt.drawScreenBackground(
+            batch = game.batch,
+            shapes = game.shapes,
+            proj = proj,
+            w = w,
+            h = h,
+            fileName = "menu.png",
+            fallbackColor = Palette.BG_DARK,
+            scrimAlpha = 0.25f
+        )
+
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
 
         hitTargets.clear()
 
@@ -295,10 +304,12 @@ class MenuScreen(private val game: UdlGame) : Screen {
         game.shapes.projectionMatrix = proj
         game.shapes.begin(ShapeRenderer.ShapeType.Filled)
 
-        roundedGradient(
-            game.shapes, 0f, 0f, w, h, 0f,
-            Color(0.13f, 0.18f, 0.28f, 1f), Color(0.07f, 0.1f, 0.16f, 1f), 20
-        )
+        if (ScreenArt.get("menu.png") == null) {
+            roundedGradient(
+                game.shapes, 0f, 0f, w, h, 0f,
+                Color(0.13f, 0.18f, 0.28f, 1f), Color(0.07f, 0.1f, 0.16f, 1f), 20
+            )
+        }
 
         game.shapes.setColor(0.04f, 0.06f, 0.1f, 0.94f)
         game.shapes.rect(0f, h - topBarH, w, topBarH)
@@ -405,12 +416,36 @@ class MenuScreen(private val game: UdlGame) : Screen {
             drawStar(game.shapes, managerX + 56f + i * 15f, h - 59f, 6.5f, 2.9f)
         }
 
-        for (c in laid) {
+        val cardArtDrawn = BooleanArray(laid.size)
+        for ((idx, c) in laid.withIndex()) {
             Ui.shadow(game.shapes, c.x, c.y, c.w, c.h, 12f, 0.38f)
-            roundedGradient(game.shapes, c.x, c.y, c.w, c.h, 12f, c.spec.top, c.spec.bottom, 28)
-            topRoundedBand(game.shapes, c.x, c.y + c.h - 34f, c.w, 34f, 12f, Color(0f, 0f, 0f, 0.26f), 8)
-            bottomRoundedBand(game.shapes, c.x, c.y, c.w, 26f, 12f, Color(0.96f, 0.97f, 0.98f, 1f), 8)
-            drawEmblem(game.shapes, c.spec.emblem, c.emblemCx, c.emblemCy, c.emblemR)
+            val hasArt = c.spec.artFile?.let { ScreenArt.get(it) != null } == true
+            cardArtDrawn[idx] = hasArt
+            if (!hasArt) {
+                roundedGradient(game.shapes, c.x, c.y, c.w, c.h, 12f, c.spec.top, c.spec.bottom, 28)
+            }
+        }
+        game.shapes.end()
+
+        // Draw card images where uploaded
+        game.batch.projectionMatrix = proj
+        game.batch.begin()
+        for ((idx, c) in laid.withIndex()) {
+            if (cardArtDrawn[idx]) {
+                ScreenArt.drawCardArt(game.batch, c.x, c.y, c.w, c.h, c.spec.artFile, scrimAlpha = 0.14f)
+            }
+        }
+        game.batch.end()
+
+        // Header bands, footers, emblems, pressed overlay & ticker
+        game.shapes.projectionMatrix = proj
+        game.shapes.begin(ShapeRenderer.ShapeType.Filled)
+        for ((idx, c) in laid.withIndex()) {
+            topRoundedBand(game.shapes, c.x, c.y + c.h - 34f, c.w, 34f, 12f, Color(0f, 0f, 0f, 0.42f), 8)
+            bottomRoundedBand(game.shapes, c.x, c.y, c.w, 26f, 12f, Color(0.96f, 0.97f, 0.98f, 0.95f), 8)
+            if (!cardArtDrawn[idx]) {
+                drawEmblem(game.shapes, c.spec.emblem, c.emblemCx, c.emblemCy, c.emblemR)
+            }
         }
 
         pressedSpec?.let { spec ->
@@ -429,7 +464,6 @@ class MenuScreen(private val game: UdlGame) : Screen {
             }
         }
 
-        // ==================== TRANSFER TICKER (shapes) ====================
         if (tickerTransfers.isNotEmpty()) {
             val tX = margin
             val tY = 32f
@@ -585,7 +619,6 @@ class MenuScreen(private val game: UdlGame) : Screen {
             }
         }
 
-        // ==================== TRANSFER TICKER (text) ====================
         if (tickerTransfers.isNotEmpty()) {
             val tX = margin
             val tY = 32f
@@ -605,12 +638,10 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 val feeStr = if (isLoan) "LOAN" else formatFeeShort(tr.fee)
                 val feeCol = if (isLoan) dotCol else Palette.ACCENT_GOLD
 
-                // Line 1: name + fee
                 val nameW = (itemW - 16f - 70f).coerceAtLeast(60f)
                 drawFitted(cleanName, itemX + 16f, tY + 28f, 0.85f, Palette.TEXT_PRIMARY, nameW)
                 drawTextRight(feeStr, itemX + itemW - 4f, tY + 28f, 0.78f, feeCol)
 
-                // Line 2: from → to
                 drawFitted("${tr.fromTeam} → ${tr.toTeam}", itemX + 16f, tY + 10f, 0.62f, Palette.TEXT_MUTED, itemW - 16f)
             }
         }
@@ -788,9 +819,7 @@ class MenuScreen(private val game: UdlGame) : Screen {
     private fun drawEmblem(shapes: ShapeRenderer, emblem: Emblem, cx: Float, cy: Float, r: Float) {
         when (emblem) {
             Emblem.CAREER -> drawTrophy(shapes, cx, cy, r, true)
-
             Emblem.CUP -> drawTrophy(shapes, cx, cy, r, false)
-
             Emblem.BALL -> {
                 shapes.setColor(0.97f, 0.97f, 0.98f, 1f)
                 shapes.circle(cx, cy, r, 24)
@@ -805,7 +834,6 @@ class MenuScreen(private val game: UdlGame) : Screen {
                     )
                 }
             }
-
             Emblem.GEAR -> {
                 shapes.setColor(0.92f, 0.95f, 1f, 1f)
                 shapes.circle(cx, cy, r * 0.92f, 24)
@@ -819,7 +847,6 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 shapes.setColor(0.08f, 0.6f, 0.8f, 1f)
                 shapes.circle(cx, cy, r * 0.4f, 16)
             }
-
             Emblem.SHIELD -> {
                 val w = r * 0.86f
                 shapes.setColor(0.96f, 0.8f, 0.3f, 1f)
@@ -832,7 +859,6 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 shapes.setColor(0.96f, 0.8f, 0.3f, 1f)
                 drawStar(shapes, cx, cy + r * 0.28f, r * 0.3f, r * 0.13f)
             }
-
             Emblem.CARD -> {
                 val cw = r * 0.78f
                 val chh = r * 1.05f
@@ -844,7 +870,6 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 shapes.setColor(0.85f, 0.65f, 0.48f, 1f)
                 roundedRect(shapes, cx - r * 0.5f, cy - chh * 0.72f, r * 1.0f, r * 0.6f, r * 0.2f, Color(0.85f, 0.65f, 0.48f, 1f))
             }
-
             Emblem.JERSEY -> {
                 shapes.setColor(0.9f, 0.94f, 1f, 1f)
                 shapes.rect(cx - r * 0.5f, cy - r * 0.85f, r * 1.0f, r * 1.35f)
@@ -854,7 +879,6 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 shapes.circle(cx, cy + r * 0.42f, r * 0.16f, 10)
                 shapes.rect(cx - r * 0.18f, cy - r * 0.3f, r * 0.36f, r * 0.4f)
             }
-
             Emblem.CROWN -> {
                 shapes.setColor(0.98f, 0.82f, 0.25f, 1f)
                 shapes.rect(cx - r * 0.8f, cy - r * 0.6f, r * 1.6f, r * 0.4f)
@@ -866,7 +890,6 @@ class MenuScreen(private val game: UdlGame) : Screen {
                 shapes.circle(cx - r * 0.5f, cy - r * 0.4f, r * 0.08f, 8)
                 shapes.circle(cx + r * 0.5f, cy - r * 0.4f, r * 0.08f, 8)
             }
-
             Emblem.NEWS -> {
                 val nw = r * 0.95f
                 val nh = r * 0.80f
